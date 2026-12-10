@@ -29,6 +29,7 @@
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
   function lerp(a, b, t) { return a + (b - a) * t; }
   function easeOut(t) { return 1 - Math.pow(1 - t, 3); }
+  function easeInOutSine(t) { return -(Math.cos(Math.PI * t) - 1) / 2; }
   function now() { return performance.now(); }
 
   function hexToRgb(h) {
@@ -554,43 +555,105 @@
   }
 
   /* ------------------------------------------------------------ 효과 */
-  var fx = { ctx: null, dpr: 1, running: false, shots: [], sparks: [], confetti: [], pulses: [] };
+  var fx = { ctx: null, dpr: 1, running: false, pulls: [], confetti: [], pulses: [] };
 
   function startFx() {
     if (fx.running) return;
     fx.running = true;
     requestAnimationFrame(fxTick);
   }
-  function shootThread(idx, colorIdx) {
-    var t = now();
-    if (t - (shootThread.last || 0) < 45) return;
-    shootThread.last = t;
-    var target = cellScreenPos(idx);
-    var srcEl = el.tray.querySelector('.spool[data-n="' + colorIdx + '"] .spool-art');
-    var srect = srcEl ? srcEl.getBoundingClientRect() : { left: window.innerWidth / 2, top: window.innerHeight - 40, width: 0, height: 0 };
-    fx.shots.push({
-      x0: srect.left + srect.width / 2,
-      y0: srect.top + 8,
-      x1: target.x,
-      y1: target.y,
+
+  // 화면을 옮길 때 남아 있던 실 가닥은 지운다
+  function clearThreads() {
+    fx.pulls.length = 0;
+  }
+
+  /* 아래 실타래에서 실이 스르륵 딸려 올라오는 효과.
+     쏘아 보내는 궤적이나 반짝임 대신, 여유 있게 늘어진 실 가닥이 천천히 뽑혀 나와
+     한 땀에 닿으면 천으로 스며들듯 사그라진다. */
+  var THREAD_HOLD = 140;   // 한 땀에 닿은 뒤 잠깐 머무는 시간
+  var THREAD_SINK = 330;   // 천으로 스며들며 사라지는 시간
+  var THREAD_TAU = 46;     // 목표에 가까워질수록 천천히 미끄러지는 정도
+  var THREAD_RAMP = 130;   // 처음에 부드럽게 떠나는 시간 (급하게 튀어나가지 않게)
+  var THREAD_ACCEL = 95;   // 속도가 붙는 데 걸리는 시간
+  var THREAD_VMAX = 2500;  // 너무 멀어도 너무 빨라지지 않게
+
+  function newThread(ax, ay, target, hex, t) {
+    return {
+      ax: ax, ay: ay,
+      tipX: ax, tipY: ay,
+      tx: target.x, ty: target.y,
+      vel: 0,
+      sinkAt: 0,
+      phase: 'draw',
+      hex: hex,
       t0: t,
-      dur: 200,
-      color: G.palette[colorIdx - 1].hex
-    });
-    if (fx.shots.length > 8) fx.shots.shift();
-    startFx();
+      lastTargetAt: t,
+      side: Math.random() < 0.5 ? -1 : 1
+    };
   }
-  function sparklesAt(x, y, hex, n) {
-    for (var i = 0; i < (n || 6); i++) {
-      var a = Math.random() * Math.PI * 2, sp = 40 + Math.random() * 110;
-      fx.sparks.push({
-        x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 18,
-        t0: now(), life: 340 + Math.random() * 220, color: hex,
-        r: 1.5 + Math.random() * 2.2, rot: Math.random() * Math.PI
-      });
+
+  function spoolAnchor(colorIdx) {
+    var srcEl = el.tray.querySelector('.spool[data-n="' + colorIdx + '"] .spool-art');
+    var r = srcEl ? srcEl.getBoundingClientRect() : null;
+    if (!r || !r.width) return { x: window.innerWidth / 2, y: window.innerHeight - 30 };
+    return { x: r.left + r.width / 2, y: r.top + Math.min(10, r.height * 0.24) };
+  }
+
+  function pullThread(idx, colorIdx) {
+    if (!G || !G.palette[colorIdx - 1]) return;
+    var t = now();
+    var target = cellScreenPos(idx);
+    var hex = G.palette[colorIdx - 1].hex;
+
+    // 같은 실이 이미 뽑혀 나오고 있으면 새로 쏘지 않고 실끝만 옮긴다
+    for (var i = fx.pulls.length - 1; i >= 0; i--) {
+      var cur = fx.pulls[i];
+      if (cur.hex !== hex || cur.phase === 'settle') continue;
+      if (t - cur.t0 > 1400) continue;
+      if (Math.hypot(target.x - cur.tx, target.y - cur.ty) > 260) break;
+      moveThreadTip(cur, target.x, target.y, t);
+      return;
     }
+
+    var a = spoolAnchor(colorIdx);
+    fx.pulls.push(newThread(a.x, a.y, target, hex, t));
+    if (fx.pulls.length > 4) fx.pulls.shift();
     startFx();
   }
+
+  // 이어진 칸이 물결처럼 번질 때, 실끝이 그 물결을 따라 미끄러지듯 움직인다
+  function moveThreadTip(p, tx, ty, t) {
+    if (Math.hypot(tx - p.tipX, ty - p.tipY) < 2) return;
+    p.tx = tx; p.ty = ty;
+    p.lastTargetAt = t;
+    p.phase = 'draw';
+    startFx();
+  }
+
+  // 화면 밖으로 나간 칸까지 실을 끌고 가면 가닥이 화면을 가로지르므로,
+  // 보이는 범위 안에 있는 칸으로만 실끝을 옮긴다
+  function onStage(x, y) {
+    var m = 18;
+    return x > m && y > m && x < window.innerWidth - m && y < window.innerHeight - m;
+  }
+
+  // 물결이 번지는 동안 이미 뽑혀 나온 실 가닥을 찾아 실끝만 그 자리로 옮긴다
+  function moveThreadTipLive(color, idx) {
+    if (!G || !G.palette[color - 1]) return;
+    var hex = G.palette[color - 1].hex;
+    var t = now();
+    var target = cellScreenPos(idx);
+    if (!onStage(target.x, target.y)) return;
+    for (var i = fx.pulls.length - 1; i >= 0; i--) {
+      var p = fx.pulls[i];
+      if (p.hex !== hex || p.phase === 'settle') continue;
+      if (Math.hypot(target.x - p.tipX, target.y - p.tipY) > 230) return;
+      moveThreadTip(p, target.x, target.y, t);
+      return;
+    }
+  }
+
   function pulseAt(x, y, hex) {
     fx.pulses.push({ x: x, y: y, t0: now(), dur: 3600, color: hex });
     startFx();
@@ -612,6 +675,110 @@
     startFx();
   }
 
+  /* 실 가닥 하나를 그린다. 실타래에서 한 땀으로 여유 있게 늘어지고,
+     끝은 가늘게 사그라들며 천에 스며든다. */
+  function drawThreadStrand(ctx, p, t) {
+    var ax = p.ax, ay = p.ay, bx = p.tipX, by = p.tipY;
+    var dx = bx - ax, dy = by - ay;
+    var len = Math.hypot(dx, dy);
+    if (len < 1.5) return;
+
+    // 늘어짐 방향 — 아래로 처지듯, 미세하게 흔들린다
+    var side = p.side;
+    var nx = -dy / len, ny = dx / len;
+    if (Math.abs(ny) > 0.3 && ny * side < 0) side = -side;
+    var sag = Math.min(94, 17 + len * 0.17) * (1 + 0.05 * Math.sin((t - p.t0) / 280));
+    var c1x = ax + dx * 0.26 + nx * sag * side;
+    var c1y = ay + dy * 0.26 + ny * sag * side;
+    var c2x = ax + dx * 0.68 + nx * sag * 0.88 * side;
+    var c2y = ay + dy * 0.68 + ny * sag * 0.88 * side;
+
+    var u0 = 0, alpha = 1, sink = 0;
+    if (p.phase === 'settle') {
+      sink = clamp((t - p.sinkAt) / THREAD_SINK, 0, 1);
+      u0 = easeInOutSine(sink) * 0.92;   // 실타래 쪽부터 천으로 빨려 들어간다
+      alpha = 1 - easeInOutSine(sink);
+    }
+
+    var N = 22, k;
+    var pts = [], lw = [];
+    for (k = 0; k <= N; k++) {
+      var u = u0 + (1 - u0) * (k / N);
+      var v = 1 - u;
+      var x = v * v * v * ax + 3 * v * v * u * c1x + 3 * v * u * u * c2x + u * u * u * bx;
+      var y = v * v * v * ay + 3 * v * v * u * c1y + 3 * v * u * u * c2y + u * u * u * by;
+      var dvx = 3 * v * v * (c1x - ax) + 6 * v * u * (c2x - c1x) + 3 * u * u * (bx - c2x);
+      var dvy = 3 * v * v * (c1y - ay) + 6 * v * u * (c2y - c1y) + 3 * u * u * (by - c2y);
+      var tl = Math.hypot(dvx, dvy) || 1;
+      pts.push({ x: x, y: y, nx: -dvy / tl, ny: dvx / tl });
+      lw.push(3.2 * (1 - 0.60 * Math.pow(k / N, 1.6)));   // 실끝으로 갈수록 가늘게
+    }
+
+    // 보푸라기처럼 번지는 테 — 가닥이 딱딱한 선으로 보이지 않게
+    ctx.save();
+    ctx.globalAlpha = alpha * 0.20;
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (k = 1; k <= N; k++) ctx.lineTo(pts[k].x, pts[k].y);
+    ctx.strokeStyle = p.hex;
+    ctx.lineWidth = 7.5;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+    ctx.restore();
+
+    // 실 가닥 본체
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    var grad = ctx.createLinearGradient(pts[0].x, pts[0].y, pts[N].x, pts[N].y);
+    grad.addColorStop(0, rgba(p.hex, 0.97));
+    grad.addColorStop(0.7, rgba(p.hex, 0.93));
+    grad.addColorStop(1, rgba(p.hex, 0.42));
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x + pts[0].nx * lw[0] / 2, pts[0].y + pts[0].ny * lw[0] / 2);
+    for (k = 1; k <= N; k++) ctx.lineTo(pts[k].x + pts[k].nx * lw[k] / 2, pts[k].y + pts[k].ny * lw[k] / 2);
+    for (k = N; k >= 0; k--) ctx.lineTo(pts[k].x - pts[k].nx * lw[k] / 2, pts[k].y - pts[k].ny * lw[k] / 2);
+    ctx.closePath();
+    ctx.fill();
+    // 밝은 실도 천에 묻히지 않게 가장자리를 살짝 눌러 준다
+    var lum = luminance(p.hex);
+    ctx.globalAlpha = alpha * (lum > 0.8 ? 0.5 : (lum > 0.6 ? 0.34 : 0.22));
+    ctx.strokeStyle = shade(p.hex, -0.34);
+    ctx.lineWidth = 0.85;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+    ctx.restore();
+
+    // 실의 결 — 은은한 하이라이트
+    ctx.save();
+    ctx.globalAlpha = alpha * 0.55;
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (k = 1; k <= N; k++) ctx.lineTo(pts[k].x, pts[k].y);
+    ctx.strokeStyle = 'rgba(255,255,255,.5)';
+    ctx.lineWidth = 1.0;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+    ctx.restore();
+
+    // 실끝 — 작고 둥글게. 흰 점이 번쩍이지 않는다
+    var nub = 2.4 * (1 - sink * 0.85);
+    if (nub > 0.3) {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.beginPath();
+      ctx.arc(bx, by, nub, 0, Math.PI * 2);
+      ctx.fillStyle = rgba(p.hex, 0.95);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(bx - 0.4, by - 0.4, nub * 0.4, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,255,255,.55)';
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
   function fxTick() {
     var ctx = fx.ctx;
     if (!ctx) { fx.running = false; return; }
@@ -620,70 +787,33 @@
     ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
 
     var alive = 0;
+    var dt = clamp(t - (fx.lastT || t), 8, 48);
+    fx.lastT = t;
 
-    // 실 궤적
-    for (var i = fx.shots.length - 1; i >= 0; i--) {
-      var s = fx.shots[i];
-      var p = (t - s.t0) / s.dur;
-      if (p >= 1) {
-        fx.shots.splice(i, 1);
-        sparklesAt(s.x1, s.y1, s.color, 6);
+    // 실타래에서 딸려 올라오는 실 가닥
+    for (var i = fx.pulls.length - 1; i >= 0; i--) {
+      var p = fx.pulls[i];
+      alive++;
+      if (p.phase === 'draw') {
+        var dd = Math.hypot(p.tx - p.tipX, p.ty - p.tipY);
+        if (dd > 0.6) {
+          var ramp = clamp((t - p.t0) / THREAD_RAMP, 0, 1);
+          var want = Math.min(dd * (1000 / THREAD_TAU), THREAD_VMAX) * ramp;
+          p.vel += (want - p.vel) * clamp(dt / THREAD_ACCEL, 0, 1);
+          var step = Math.min(dd, p.vel * dt / 1000);
+          p.tipX += (p.tx - p.tipX) / dd * step;
+          p.tipY += (p.ty - p.tipY) / dd * step;
+        } else {
+          p.tipX = p.tx; p.tipY = p.ty; p.vel = 0;
+        }
+        if (Math.hypot(p.tx - p.tipX, p.ty - p.tipY) < 1.6 && t - p.lastTargetAt > THREAD_HOLD) {
+          p.phase = 'settle'; p.sinkAt = t; p.vel = 0;
+        }
+      } else if (t - p.sinkAt >= THREAD_SINK) {
+        fx.pulls.splice(i, 1);
         continue;
       }
-      alive++;
-      var e = easeOut(clamp(p, 0, 1));
-      var mx = (s.x0 + s.x1) / 2, my = (s.y0 + s.y1) / 2 + Math.min(70, Math.abs(s.y1 - s.y0) * 0.18);
-      var cx = lerp(lerp(s.x0, mx, e), lerp(mx, s.x1, e), e);
-      var cy = lerp(lerp(s.y0, my, e), lerp(my, s.y1, e), e);
-      ctx.beginPath();
-      ctx.moveTo(s.x0, s.y0);
-      for (var k = 1; k <= 12; k++) {
-        var q = e * k / 12;
-        var qx = lerp(lerp(s.x0, mx, q), lerp(mx, s.x1, q), q);
-        var qy = lerp(lerp(s.y0, my, q), lerp(my, s.y1, q), q);
-        ctx.lineTo(qx, qy);
-      }
-      ctx.strokeStyle = rgba(s.color, 0.85);
-      ctx.lineWidth = 2;
-      ctx.lineCap = 'round';
-      ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,255,255,.45)';
-      ctx.lineWidth = 0.9;
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(cx, cy, 3.2, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(255,255,255,.9)';
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(cx, cy, 1.8, 0, Math.PI * 2);
-      ctx.fillStyle = s.color;
-      ctx.fill();
-    }
-
-    // 반짝임
-    for (var j = fx.sparks.length - 1; j >= 0; j--) {
-      var sp = fx.sparks[j];
-      var lt = (t - sp.t0) / sp.life;
-      if (lt >= 1) { fx.sparks.splice(j, 1); continue; }
-      alive++;
-      var x = sp.x + sp.vx * lt * 0.5, y = sp.y + sp.vy * lt * 0.5 + 60 * lt * lt;
-      var a = 1 - lt;
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(sp.rot + lt * 2);
-      ctx.globalAlpha = a;
-      ctx.strokeStyle = sp.color;
-      ctx.lineWidth = sp.r * 0.7;
-      ctx.lineCap = 'round';
-      var r = sp.r * (1 + lt);
-      ctx.beginPath();
-      ctx.moveTo(-r, 0); ctx.lineTo(r, 0);
-      ctx.moveTo(0, -r); ctx.lineTo(0, r);
-      ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,255,255,.8)';
-      ctx.lineWidth = sp.r * 0.35;
-      ctx.stroke();
-      ctx.restore();
+      drawThreadStrand(ctx, p, t);
     }
 
     // 힌트 펄스
@@ -892,6 +1022,7 @@
   /* ------------------------------------------------------------ 도안 열기 */
   function openPattern(p) {
     cancelFillWave();
+    clearThreads();
     var entry = entryFor(p);
     var w = p.w, h = p.h;
     var grid = new Uint8Array(w * h);
@@ -1177,7 +1308,7 @@
 
     playStitch(G.total ? G.stitchedCount / G.total : 0);
     if (navigator.vibrate) { try { navigator.vibrate(isFirst ? 8 : 4); } catch (e) { } }
-    shootThread(idx, c);
+    pullThread(idx, c);
     updateProgressUI();
     saveProgress(false);
 
@@ -1260,6 +1391,8 @@
 
     var token = fillWaveToken;
     if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) { } }
+    // 물결 전체를 하나의 실 가닥이 따라간다
+    pullThread(startIdx, color);
 
     function runStep(k) {
       if (token !== fillWaveToken || !G || G.completed) return;
@@ -1267,7 +1400,7 @@
       if (list) {
         for (var j = 0; j < list.length; j++) commitCell(list[j], color);
         if (k % 2 === 0) playStitch(G.total ? G.stitchedCount / G.total : 0);
-        shootThread(list[0], color);
+        moveThreadTipLive(color, list[0]);
         updateProgressUI();
         composite();
       }
@@ -1642,6 +1775,7 @@
   /* ------------------------------------------------------------ 화면 이동 */
   function backToGallery() {
     cancelFillWave();
+    clearThreads();
     if (G) { saveProgress(true); }
     flushProgress();
     el.game.classList.add('hidden');
@@ -1735,9 +1869,19 @@
       finish: function () { if (!G.completed) onComplete(); },
       back: function () { backToGallery(); },
       fxInfo: function () {
-        return { pulses: fx.pulses.length, shots: fx.shots.length, sparks: fx.sparks.length,
-                 running: fx.running, hasCtx: !!fx.ctx, dpr: fx.dpr,
-                 lastPulse: fx.pulses.length ? fx.pulses[0] : null };
+        return {
+          pulses: fx.pulses.length, pulls: fx.pulls.length,
+          running: fx.running, hasCtx: !!fx.ctx, dpr: fx.dpr,
+          threads: fx.pulls.map(function (p) {
+            return {
+              phase: p.phase, hex: p.hex,
+              ax: Math.round(p.ax), ay: Math.round(p.ay),
+              tipX: Math.round(p.tipX), tipY: Math.round(p.tipY),
+              tx: Math.round(p.tx), ty: Math.round(p.ty)
+            };
+          }),
+          lastPulse: fx.pulses.length ? fx.pulses[0] : null
+        };
       },
       hint: function () { useHint(false); },
       cellPoint: function (idx) {
