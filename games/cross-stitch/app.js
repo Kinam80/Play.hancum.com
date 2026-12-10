@@ -812,7 +812,7 @@
       var x = i % p.w, y = (i / p.w) | 0;
       var hex = p.colors[num - 1].hex;
       var stitched = entry && entry.bits[i];
-      ctx.fillStyle = stitched ? hex : mix(hex, FABRIC, 0.45);
+      ctx.fillStyle = stitched ? hex : mix(hex, FABRIC, 0.10);
       ctx.fillRect(ox + x * cellPx, oy + y * cellPx, Math.ceil(cellPx), Math.ceil(cellPx));
     }
   }
