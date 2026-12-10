@@ -14,8 +14,15 @@
   var LS_SETTINGS = 'cs.settings.v3';
   var HINT_MAX = 3;
   var HINT_REGEN_MS = 90 * 1000;
-  var FABRIC = '#f2e9d9';
+  var FABRIC = '#fbf7ee';          // 아이다 천 — 아주 밝은 아이보리
   var GRID_RGB = '120,95,70';
+  // 아직 놓지 않은 칸 / 지금 놓을 칸 — 실 색과 상관없이 늘 같은 대비
+  var CELL_EMPTY = '#ffffff';
+  var CELL_ACTIVE = '#ced9e9';      // 슬레이트 블루그레이 하이라이트
+  var CELL_ACTIVE_EDGE = '#6d7a92';
+  var NUM_IDLE = '#8e867b';         // 놓을 차례가 아닌 숫자 — 흐린 회색
+  var NUM_ACTIVE = '#101318';       // 지금 놓을 숫자 — 또렷한 검정
+  var NUM_FONT = '"Pretendard","Pretendard Variable","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif';
 
   /* ------------------------------------------------------------ 도우미 */
   function $(s, r) { return (r || document).querySelector(s); }
@@ -159,7 +166,7 @@
   /* ------------------------------------------------------------ 캔버스 준비 */
   var board = { ctx: null, dpr: 1, cssW: 0, cssH: 0 };
   var layers = { fabric: null, stitch: null, fctx: null, sctx: null };
-  var fabPattern = null, gridPattern = null;
+  var fabPattern = null;
 
   function makePatterns() {
     var t = document.createElement('canvas');
@@ -167,21 +174,13 @@
     var tc = t.getContext('2d');
     tc.fillStyle = FABRIC;
     tc.fillRect(0, 0, 16, 16);
-    tc.fillStyle = 'rgba(196,175,145,.30)';
+    tc.fillStyle = 'rgba(190,172,148,.16)';
     tc.fillRect(3, 3, 2, 2);
     tc.fillRect(11, 11, 2, 2);
-    tc.fillStyle = 'rgba(255,255,255,.55)';
+    tc.fillStyle = 'rgba(255,255,255,.72)';
     tc.fillRect(11, 3, 2, 2);
     tc.fillRect(3, 11, 2, 2);
     fabPattern = t;
-
-    var g = document.createElement('canvas');
-    g.width = g.height = CELL;
-    var gc = g.getContext('2d');
-    gc.fillStyle = 'rgba(' + GRID_RGB + ',.10)';
-    gc.fillRect(0, 0, CELL, 1);
-    gc.fillRect(0, 0, 1, CELL);
-    gridPattern = g;
   }
 
   function sizeBoard() {
@@ -209,6 +208,11 @@
 
   /* ------------------------------------------------------------ 레이어 그리기 */
   function buildLayers() {
+    cellAnimToken++;                    // 진행 중인 한 땀 애니메이션은 버린다
+    if (cellAnimRAF) cancelAnimationFrame(cellAnimRAF);
+    cellAnimRAF = 0;
+    cellAnims.length = 0;
+
     var w = G.w * CELL, h = G.h * CELL;
     layers.fabric = document.createElement('canvas');
     layers.fabric.width = w; layers.fabric.height = h;
@@ -228,42 +232,82 @@
     f.clearRect(0, 0, w, h);
     f.fillStyle = f.createPattern(fabPattern, 'repeat');
     f.fillRect(0, 0, w, h);
+  }
 
-    var guides = !G.completed;
-    if (guides) {
-      f.fillStyle = f.createPattern(gridPattern, 'repeat');
-      f.fillRect(0, 0, w, h);
+  /* 칸 바탕·격자·숫자 — 오프스크린 천 레이어에 굽지 않고 화면 해상도로 그린다.
+     실이 놓인 칸 위에는 덮이고, 어떤 배율에서도 숫자가 또렷하게 남는다. */
+  function drawGuides(g) {
+    if (!G || G.completed) return;
+    var z = view.zoom, cellPx = CELL * z;
+    if (cellPx < 5) return;
+
+    var x0 = Math.max(0, Math.floor((-view.panX) / cellPx) - 1);
+    var y0 = Math.max(0, Math.floor((-view.panY) / cellPx) - 1);
+    var x1 = Math.min(G.w - 1, Math.ceil((board.cssW - view.panX) / cellPx) + 1);
+    var y1 = Math.min(G.h - 1, Math.ceil((board.cssH - view.panY) / cellPx) + 1);
+    if (x1 < x0 || y1 < y0) return;
+
+    var x, y, idx, c, hair = 1 / z;
+    g.save();
+
+    // 1) 아직 놓지 않은 칸 — 또렷한 흰 바탕
+    g.fillStyle = CELL_EMPTY;
+    for (y = y0; y <= y1; y++) {
+      for (x = x0; x <= x1; x++) {
+        idx = y * G.w + x;
+        c = G.grid[idx];
+        if (!c || G.stitched[idx] || c === G.sel) continue;
+        g.fillRect(x * CELL, y * CELL, CELL, CELL);
+      }
     }
 
-    if (guides) {
-      f.textAlign = 'center';
-      f.textBaseline = 'middle';
-      for (var y = 0; y < G.h; y++) {
-        for (var x = 0; x < G.w; x++) {
-          var idx = y * G.w + x;
-          var c = G.grid[idx];
+    // 2) 칸 경계 — 눈에 거슬리지 않는 가는 격자
+    g.beginPath();
+    for (x = x0; x <= x1 + 1; x++) { g.moveTo(x * CELL, y0 * CELL); g.lineTo(x * CELL, (y1 + 1) * CELL); }
+    for (y = y0; y <= y1 + 1; y++) { g.moveTo(x0 * CELL, y * CELL); g.lineTo((x1 + 1) * CELL, y * CELL); }
+    g.strokeStyle = 'rgba(' + GRID_RGB + ',.13)';
+    g.lineWidth = hair;
+    g.stroke();
+
+    // 3) 지금 놓을 칸 — 실 색이 무엇이든 한눈에 구분되는 하이라이트
+    g.fillStyle = CELL_ACTIVE;
+    for (y = y0; y <= y1; y++) {
+      for (x = x0; x <= x1; x++) {
+        idx = y * G.w + x;
+        if (G.grid[idx] !== G.sel || G.stitched[idx]) continue;
+        g.fillRect(x * CELL, y * CELL, CELL, CELL);
+      }
+    }
+    g.strokeStyle = CELL_ACTIVE_EDGE;
+    g.lineWidth = Math.max(hair, 2 / z);
+    for (y = y0; y <= y1; y++) {
+      for (x = x0; x <= x1; x++) {
+        idx = y * G.w + x;
+        if (G.grid[idx] !== G.sel || G.stitched[idx]) continue;
+        var inset = hair * 1.5;
+        g.strokeRect(x * CELL + inset, y * CELL + inset, CELL - inset * 2, CELL - inset * 2);
+      }
+    }
+
+    // 4) 숫자
+    if (cellPx >= 10) {
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      for (y = y0; y <= y1; y++) {
+        for (x = x0; x <= x1; x++) {
+          idx = y * G.w + x;
+          c = G.grid[idx];
           if (!c || G.stitched[idx]) continue;
           var num = String(c);
           var active = (c === G.sel);
-          var col = G.palette[c - 1].hex;
-          var lum = luminance(col);
-          var tint = lum > 0.86 ? '140,112,80' : null;
-          if (active) {
-            f.fillStyle = tint ? 'rgba(' + tint + ',.20)' : rgba(col, 0.28);
-            f.fillRect(x * CELL, y * CELL, CELL, CELL);
-          }
-          f.font = (active ? '800 ' : '700 ') + Math.round(CELL * (num.length > 1 ? 0.42 : 0.50)) + 'px ' +
-            '"Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif';
-          f.fillStyle = active ? (tint ? 'rgba(46,32,20,.95)' : shade(col, -0.6)) : 'rgba(74,56,38,.68)';
-          f.fillText(num, x * CELL + CELL / 2, y * CELL + CELL / 2 + CELL * 0.02);
-          if (active) {
-            f.strokeStyle = tint ? 'rgba(140,112,80,.55)' : rgba(col, 0.6);
-            f.lineWidth = 2;
-            f.strokeRect(x * CELL + 1, y * CELL + 1, CELL - 2, CELL - 2);
-          }
+          g.font = (active ? '800 ' : '600 ') +
+            Math.round(CELL * (num.length > 1 ? 0.44 : 0.52)) + 'px ' + NUM_FONT;
+          g.fillStyle = active ? NUM_ACTIVE : NUM_IDLE;
+          g.fillText(num, x * CELL + CELL / 2, y * CELL + CELL / 2 + CELL * 0.015);
         }
       }
     }
+    g.restore();
   }
 
   function drawAllStitches() {
@@ -276,10 +320,12 @@
   }
 
   function drawStitchCell(idx) {
-    var s = layers.sctx;
     var x = idx % G.w, y = (idx / G.w) | 0;
-    var px = x * CELL, py = y * CELL;
-    var hex = G.palette[G.grid[idx] - 1].hex;
+    paintStitch(layers.sctx, x * CELL, y * CELL, G.palette[G.grid[idx] - 1].hex);
+  }
+
+  // 한 칸의 십자수를 그린다 (레이어에도, 놓는 순간의 애니메이션에도 같은 그림)
+  function paintStitch(s, px, py, hex) {
     var p = CELL * 0.09;
 
     // 실이 깔린 바탕 (칸 모서리엔 천이 비치는 어두운 결)
@@ -343,7 +389,9 @@
 
     ctx.setTransform(dpr * view.zoom, 0, 0, dpr * view.zoom, dpr * view.panX, dpr * view.panY);
     ctx.drawImage(layers.fabric, 0, 0);
+    drawGuides(ctx);          // 칸 바탕·격자·숫자 (놓인 실 아래로 깔린다)
     ctx.drawImage(layers.stitch, 0, 0);
+    drawCellAnims(ctx);       // 방금 놓은 한 땀 — 부드럽게 자리잡는 애니메이션
 
     // 가장자리 실밥
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -745,6 +793,7 @@
       var done = 0;
       if (e) { for (var i = 0; i < e.bits.length; i++) if (e.bits[i]) done++; }
       var pct = Math.round(done / p.total * 100);
+      if (done > 0 && pct < 1) pct = 1;
       totalStitch += done;
       if (pct >= 100) totalDone++;
       else {
@@ -760,8 +809,9 @@
       card.setAttribute('data-id', p.id);
       card.innerHTML =
         '<div class="card-thumb"><canvas></canvas>' +
-        (pct >= 100 ? '<span class="card-badge">완성</span>'
-          : (pct > 0 ? '<span class="card-badge soft">' + pct + '%</span>' : '')) +
+        (pct >= 100 ? '<span class="card-badge done">완성</span>'
+          : (pct > 0 ? '<span class="card-badge soft">' + pct + '%</span>'
+            : '<span class="card-badge">NEW</span>')) +
         '<span class="card-theme">' + (p.theme || '') + '</span>' +
         '</div>' +
         '<div class="card-title">' + p.emoji + ' ' + p.name + '</div>' +
@@ -787,33 +837,55 @@
     }
   }
 
+  /* 도안 카드 미리보기 — 아직 놓지 않은 칸은 흑백, 놓은 칸은 실 색으로 채워진다.
+     처음에는 흑백 스케치, 다 채우면 원래 그림. */
   function drawThumb(canvas, p, entry) {
     var size = 320;
     canvas.width = size; canvas.height = size;
     var ctx = canvas.getContext('2d');
-    ctx.fillStyle = FABRIC;
+    ctx.fillStyle = '#f2f6fd';
     ctx.fillRect(0, 0, size, size);
-    var cw = size / p.w, ch = size / p.h;
-    var cellPx = Math.min(cw, ch);
+    var cellPx = Math.min(size / p.w, size / p.h);
     var ox = (size - cellPx * p.w) / 2, oy = (size - cellPx * p.h) / 2;
+    var step = cellPx / 7;
 
-    // 아이다 천 결
-    ctx.fillStyle = 'rgba(196,175,145,.22)';
-    for (var gy = 0; gy < size; gy += 8) {
-      for (var gx = 0; gx < size; gx += 8) {
-        if (((gx + gy) / 8) % 3 === 0) ctx.fillRect(gx + 2, gy + 2, 2, 2);
-      }
-    }
-
-    for (var i = 0; i < p.grid.length; i++) {
-      var c = p.grid.charCodeAt(i);
-      var num = c >= 48 && c <= 57 ? c - 48 : (c >= 97 && c <= 122 ? c - 87 : 0);
+    // 도안마다 밝기 범위를 맞춰 흑백 스케치가 멍들지 않게
+    var lmin = 1, lmax = 0, i, code, num;
+    for (i = 0; i < p.grid.length; i++) {
+      code = p.grid.charCodeAt(i);
+      num = code >= 48 && code <= 57 ? code - 48 : (code >= 97 && code <= 122 ? code - 87 : 0);
       if (!num) continue;
-      var x = i % p.w, y = (i / p.w) | 0;
+      var lv = luminance(p.colors[num - 1].hex);
+      if (lv < lmin) lmin = lv;
+      if (lv > lmax) lmax = lv;
+    }
+    var lspan = Math.max(0.18, lmax - lmin);
+
+    for (i = 0; i < p.grid.length; i++) {
+      code = p.grid.charCodeAt(i);
+      num = code >= 48 && code <= 57 ? code - 48 : (code >= 97 && code <= 122 ? code - 87 : 0);
+      if (!num) continue;
+      var px = ox + (i % p.w) * cellPx, py = oy + ((i / p.w) | 0) * cellPx;
+      var w = Math.ceil(cellPx), h = Math.ceil(cellPx);
       var hex = p.colors[num - 1].hex;
       var stitched = entry && entry.bits[i];
-      ctx.fillStyle = stitched ? hex : mix(hex, FABRIC, 0.10);
-      ctx.fillRect(ox + x * cellPx, oy + y * cellPx, Math.ceil(cellPx), Math.ceil(cellPx));
+
+      if (stitched) {
+        ctx.fillStyle = hex;
+        ctx.fillRect(px, py, w, h);
+        // 실이 놓인 결
+        ctx.strokeStyle = 'rgba(255,255,255,.20)';
+        ctx.lineWidth = step * 1.1;
+        ctx.beginPath();
+        ctx.moveTo(px + step, py + step);
+        ctx.lineTo(px + cellPx - step, py + cellPx - step);
+        ctx.stroke();
+      } else {
+        // 흑백 스케치 — 실 색의 밝기만 남긴다
+        var g = Math.round(66 + 170 * clamp((luminance(hex) - lmin) / lspan, 0, 1));
+        ctx.fillStyle = 'rgb(' + g + ',' + g + ',' + (g + 1) + ')';
+        ctx.fillRect(px, py, w, h);
+      }
     }
   }
 
@@ -882,6 +954,7 @@
       setTimeout(function () { el.winOverlay.classList.remove('hidden'); }, 260);
     }
     window.scrollTo(0, 0);
+    scrollTrayToActive();
   }
 
   function pickStartColor() {
@@ -974,7 +1047,8 @@
         var total = countOfColor(n), left = G.left[n];
         var p = total ? (total - left) / total : 0;
         var C = 2 * Math.PI * 14.5;
-        ring.setAttribute('stroke-dashoffset', String(C * (1 - p)));
+        // style 로 넣어야 CSS 트랜지션이 부드럽게 따라간다
+        ring.style.strokeDashoffset = String(C * (1 - p));
       }
       b.querySelector('.ring').style.display = active ? '' : 'none';
     }
@@ -1024,6 +1098,64 @@
   /* ------------------------------------------------------------ 놓기 */
   var lastShotAt = 0;
 
+  /* 방금 놓은 한 땀은 천 레이어에 바로 굽지 않고,
+     170ms 동안 살짝 크게 떠 있다가 제자리에 사그라들며 박힌다. */
+  var CELL_ANIM_MS = 170;
+  var cellAnims = [];
+  var cellAnimRAF = 0;
+  var cellAnimToken = 0;
+
+  function queueCellAnim(idx) {
+    cellAnims.push({ idx: idx, t0: now() });
+    if (cellAnims.length > 320) { flushCellAnims(); return; }
+    if (cellAnimRAF) return;
+    var token = cellAnimToken;
+    function step() {
+      cellAnimRAF = 0;
+      if (token !== cellAnimToken || !G) return;
+      var t = now(), i;
+      for (i = cellAnims.length - 1; i >= 0; i--) {
+        if (t - cellAnims[i].t0 >= CELL_ANIM_MS) {
+          drawStitchCell(cellAnims[i].idx);
+          cellAnims.splice(i, 1);
+        }
+      }
+      composite();
+      if (cellAnims.length) cellAnimRAF = requestAnimationFrame(step);
+    }
+    cellAnimRAF = requestAnimationFrame(step);
+  }
+
+  function flushCellAnims() {
+    if (cellAnimRAF) cancelAnimationFrame(cellAnimRAF);
+    cellAnimRAF = 0;
+    for (var i = 0; i < cellAnims.length; i++) {
+      if (G && G.grid[cellAnims[i].idx]) drawStitchCell(cellAnims[i].idx);
+    }
+    cellAnims.length = 0;
+  }
+
+  function drawCellAnims(g) {
+    if (!cellAnims.length || !G) return;
+    var t = now();
+    for (var i = 0; i < cellAnims.length; i++) {
+      var a = cellAnims[i];
+      var c = G.grid[a.idx];
+      if (!c || !G.stitched[a.idx]) continue;
+      var p = clamp((t - a.t0) / CELL_ANIM_MS, 0, 1);
+      var e = easeOut(p);
+      var sc = 1 + 0.30 * (1 - e);          // 크게 떠 있다가 제자리로
+      var alpha = p < 0.45 ? 0.15 + 0.85 * (p / 0.45) : 1;
+      var x = (a.idx % G.w) * CELL, y = ((a.idx / G.w) | 0) * CELL;
+      g.save();
+      g.globalAlpha = alpha;
+      g.translate(x + CELL / 2, y + CELL / 2);
+      g.scale(sc, sc);
+      paintStitch(g, -CELL / 2, -CELL / 2, G.palette[c - 1].hex);
+      g.restore();
+    }
+  }
+
   // 한 칸의 상태만 반영한다. 화면 갱신·소리·저장은 부르는 쪽에서 묶어서 처리.
   function commitCell(idx, color) {
     if (!G || G.completed) return 0;
@@ -1034,7 +1166,7 @@
     G.stitched[idx] = 1;
     G.stitchedCount++;
     G.left[c]--;
-    drawStitchCell(idx);
+    queueCellAnim(idx);
     return c;
   }
 
