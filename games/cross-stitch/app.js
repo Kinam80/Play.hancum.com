@@ -10,8 +10,8 @@
   var MAX_ZOOM = 2.4;
   var FIT_MARGIN = 0.97;
   var MIN_CELL_PX = 26;          // 처음 열 때 한 칸 최소 크기
-  var LS_PROGRESS = 'cs.progress.v2';
-  var LS_SETTINGS = 'cs.settings.v2';
+  var LS_PROGRESS = 'cs.progress.v3';
+  var LS_SETTINGS = 'cs.settings.v3';
   var HINT_MAX = 3;
   var HINT_REGEN_MS = 90 * 1000;
   var FABRIC = '#f2e9d9';
@@ -91,7 +91,8 @@
     var entry = {
       bits: b64enc(G.stitched),
       ts: Date.now(),
-      done: G.completed ? 1 : 0
+      done: G.completed ? 1 : 0,
+      sig: G.p.sig || ''
     };
     S.progress[G.p.id] = entry;
     if (force) flushProgress();
@@ -109,6 +110,8 @@
   function entryFor(p) {
     var e = S.progress[p.id];
     if (!e) return null;
+    // 도안이 바뀌었으면(색·크기) 예전 진행은 버린다
+    if (p.sig && e.sig !== p.sig) return null;
     var bits = null;
     try { bits = b64dec(e.bits); } catch (err) { bits = null; }
     if (!bits || bits.length !== p.w * p.h) return null;
@@ -699,6 +702,40 @@
   /* ------------------------------------------------------------ 목록 화면 */
   function fmtInt(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
 
+  var galleryTheme = '전체';
+
+  function buildThemeBar() {
+    var bar = $('#themeBar');
+    if (!bar) return;
+    var themes = ['전체'];
+    PATTERNS.forEach(function (p) {
+      if (p.theme && themes.indexOf(p.theme) < 0) themes.push(p.theme);
+    });
+    bar.innerHTML = '';
+    themes.forEach(function (t) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'theme-btn';
+      b.textContent = t;
+      b.setAttribute('aria-pressed', t === galleryTheme ? 'true' : 'false');
+      b.addEventListener('click', function () {
+        if (galleryTheme === t) return;
+        galleryTheme = t;
+        var nodes = bar.querySelectorAll('.theme-btn');
+        for (var i = 0; i < nodes.length; i++) {
+          nodes[i].setAttribute('aria-pressed', nodes[i].textContent === t ? 'true' : 'false');
+        }
+        renderGallery();
+        playPop();
+      });
+      bar.appendChild(b);
+    });
+    var active = bar.querySelector('.theme-btn[aria-pressed="true"]');
+    if (active && active.scrollIntoView) {
+      active.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
+  }
+
   function renderGallery() {
     el.grid.innerHTML = '';
     var totalDone = 0, totalStitch = 0, remaining = 0, best = null;
@@ -715,6 +752,8 @@
         if (pct > 0 && (!best || pct > best.pct)) best = { p: p, pct: pct };
       }
 
+      if (galleryTheme !== '전체' && p.theme !== galleryTheme) return;
+
       var card = document.createElement('button');
       card.className = 'card';
       card.type = 'button';
@@ -723,6 +762,7 @@
         '<div class="card-thumb"><canvas></canvas>' +
         (pct >= 100 ? '<span class="card-badge">완성</span>'
           : (pct > 0 ? '<span class="card-badge soft">' + pct + '%</span>' : '')) +
+        '<span class="card-theme">' + (p.theme || '') + '</span>' +
         '</div>' +
         '<div class="card-title">' + p.emoji + ' ' + p.name + '</div>' +
         '<div class="card-meta"><span>' + p.w + '×' + p.h + '</span><i class="dot"></i>' +
@@ -779,6 +819,7 @@
 
   /* ------------------------------------------------------------ 도안 열기 */
   function openPattern(p) {
+    cancelFillWave();
     var entry = entryFor(p);
     var w = p.w, h = p.h;
     var grid = new Uint8Array(w * h);
@@ -802,7 +843,8 @@
       sel: 1,
       completed: false,
       handMode: false,
-      winShown: false
+      winShown: false,
+      doneColors: {}
     };
     G.total = counts.reduce(function (a, b) { return a + b; }, 0);
 
@@ -982,16 +1024,24 @@
   /* ------------------------------------------------------------ 놓기 */
   var lastShotAt = 0;
 
-  function stitchCell(idx, isFirst) {
-    if (!G || G.completed) return;
-    if (G.stitched[idx]) return;
+  // 한 칸의 상태만 반영한다. 화면 갱신·소리·저장은 부르는 쪽에서 묶어서 처리.
+  function commitCell(idx, color) {
+    if (!G || G.completed) return 0;
+    if (G.stitched[idx]) return 0;
     var c = G.grid[idx];
-    if (!c || c !== G.sel) return;
+    if (!c || c !== color) return 0;
 
     G.stitched[idx] = 1;
     G.stitchedCount++;
     G.left[c]--;
     drawStitchCell(idx);
+    return c;
+  }
+
+  function stitchCell(idx, isFirst) {
+    if (!G || G.completed) return;
+    var c = commitCell(idx, G.sel);
+    if (!c) return;
 
     playStitch(G.total ? G.stitchedCount / G.total : 0);
     if (navigator.vibrate) { try { navigator.vibrate(isFirst ? 8 : 4); } catch (e) { } }
@@ -1000,11 +1050,111 @@
     saveProgress(false);
 
     if (G.left[c] <= 0) {
-      onColorComplete(c);
+      if (!G.doneColors[c]) { G.doneColors[c] = 1; onColorComplete(c); }
     } else if (G.stitchedCount >= G.total) {
       onComplete();
     }
     composite();
+  }
+
+  /* ------------------------------------------------ 이어진 같은 번호 채우기
+     숫자를 누르면 그 칸에서 8방향으로 이어진, 같은 번호의 빈 칸을 모두 찾아
+     물결처럼 차례로 놓는다. (대각선 라인·외곽선도 끊기지 않게) */
+  var fillTimers = [];
+  var fillWaveToken = 0;
+
+  function cancelFillWave() {
+    fillWaveToken++;
+    for (var i = 0; i < fillTimers.length; i++) clearTimeout(fillTimers[i]);
+    fillTimers.length = 0;
+  }
+
+  function connectedCells(start, color) {
+    var w = G.w, h = G.h, grid = G.grid, st = G.stitched;
+    var total = w * h;
+    var seen = new Uint8Array(total);
+    var depth = new Int32Array(total);
+    var queue = new Int32Array(total);
+    var order = [];
+    var qh = 0, qt = 0, maxDepth = 0;
+
+    queue[qt++] = start;
+    seen[start] = 1;
+
+    while (qh < qt) {
+      var idx = queue[qh++];
+      order.push(idx);
+      var d = depth[idx];
+      if (d > maxDepth) maxDepth = d;
+      var x = idx % w, y = (idx / w) | 0;
+      for (var dy = -1; dy <= 1; dy++) {
+        var ny = y + dy;
+        if (ny < 0 || ny >= h) continue;
+        for (var dx = -1; dx <= 1; dx++) {
+          if (!dx && !dy) continue;
+          var nx = x + dx;
+          if (nx < 0 || nx >= w) continue;
+          var ni = ny * w + nx;
+          if (seen[ni] || st[ni] || grid[ni] !== color) continue;
+          seen[ni] = 1;
+          depth[ni] = d + 1;
+          queue[qt++] = ni;
+        }
+      }
+    }
+    return { cells: order, depth: depth, maxDepth: maxDepth };
+  }
+
+  function fillWave(startIdx) {
+    if (!G || G.completed) return 0;
+    var color = G.grid[startIdx];
+    if (!color || color !== G.sel || G.stitched[startIdx]) return 0;
+
+    var found = connectedCells(startIdx, color);
+    var cells = found.cells;
+    if (!cells.length) return 0;
+
+    var maxDepth = found.maxDepth;
+    var steps = Math.min(maxDepth + 1, 24);
+    var group = Math.max(1, Math.ceil((maxDepth + 1) / steps));
+    var stepMs = Math.min(30, Math.max(14, Math.round(480 / steps)));
+    var buckets = [];
+
+    for (var i = 0; i < cells.length; i++) {
+      var k = Math.floor(found.depth[cells[i]] / group);
+      if (!buckets[k]) buckets[k] = [];
+      buckets[k].push(cells[i]);
+    }
+
+    var token = fillWaveToken;
+    if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) { } }
+
+    function runStep(k) {
+      if (token !== fillWaveToken || !G || G.completed) return;
+      var list = buckets[k];
+      if (list) {
+        for (var j = 0; j < list.length; j++) commitCell(list[j], color);
+        if (k % 2 === 0) playStitch(G.total ? G.stitchedCount / G.total : 0);
+        shootThread(list[0], color);
+        updateProgressUI();
+        composite();
+      }
+
+      // 이 색의 마지막 칸까지 다 놓았으면 여기서 마무리
+      if (G.left[color] <= 0) {
+        saveProgress(false);
+        if (!G.doneColors[color]) { G.doneColors[color] = 1; onColorComplete(color); }
+        return;
+      }
+      if (k + 1 < steps) {
+        fillTimers.push(setTimeout(function () { runStep(k + 1); }, stepMs));
+      } else {
+        saveProgress(false);
+      }
+    }
+
+    runStep(0);
+    return cells.length;
   }
 
   // 손가락이 빠르게 지나가도 사이 칸을 놓치지 않게 채운다
@@ -1026,6 +1176,7 @@
   }
 
   function onColorComplete(c) {
+    if (!G || G.left[c] > 0) return;
     var next = -1;
     for (var n = c + 1; n <= G.palette.length; n++) if (G.left[n] > 0) { next = n; break; }
     if (next < 0) {
@@ -1181,7 +1332,7 @@
     if (canStitch) {
       mode = 'stitch';
       lastCell = cell;
-      stitchCell(cell, true);
+      fillWave(cell);
     } else {
       if (!G.handMode && cell >= 0 && G.stitched[cell]) {
         // 이미 놓은 칸을 눌렀다면 그냥 이동
@@ -1358,6 +1509,7 @@
 
   /* ------------------------------------------------------------ 화면 이동 */
   function backToGallery() {
+    cancelFillWave();
     if (G) { saveProgress(true); }
     flushProgress();
     el.game.classList.add('hidden');
@@ -1384,12 +1536,14 @@
 
   function resetCurrent() {
     if (!G) return;
+    cancelFillWave();
     G.stitched = new Uint8Array(G.w * G.h);
     G.stitchedCount = 0;
     G.left = new Array(G.palette.length + 1).fill(0);
     for (var i = 0; i < G.grid.length; i++) if (G.grid[i]) G.left[G.grid[i]]++;
     G.completed = false;
     G.winShown = false;
+    G.doneColors = {};
     G.sel = pickStartColor();
     delete S.progress[G.p.id];
     flushProgress();
@@ -1406,6 +1560,7 @@
     loadStore();
     makePatterns();
     bindEvents();
+    buildThemeBar();
     renderGallery();
     // 첫 화면에서 오디오 준비(첫 제스처)
     document.addEventListener('pointerdown', function once() {
@@ -1453,6 +1608,16 @@
                  lastPulse: fx.pulses.length ? fx.pulses[0] : null };
       },
       hint: function () { useHint(false); },
+      cellPoint: function (idx) {
+        if (!G || idx < 0 || idx >= G.grid.length) return null;
+        var p = cellScreenPos(idx);
+        return { x: Math.round(p.x), y: Math.round(p.y) };
+      },
+      unstitchedPoint: function (n) {
+        if (!G) return null;
+        var idx = firstUnstitchedOf(n);
+        return idx < 0 ? null : this.cellPoint(idx);
+      },
       addHints: function (n) { S.settings.hints = Math.min(HINT_MAX, S.settings.hints + (n || HINT_MAX)); saveSettings(); updateHintBadge(); return S.settings.hints; }
     };
   }

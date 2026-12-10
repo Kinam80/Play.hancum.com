@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#f7f1e6">
+<meta name="description" content="숫자를 따라 한 땀 한 땀 채우는 십자수 게임. 숫자별 실타래로 도안을 완성해 보세요.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>십자수 — 숫자로 놓는 한 땀</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23f7f1e6'/%3E%3Cpath d='M30 30 L70 70 M70 30 L30 70' stroke='%23c2453f' stroke-width='12' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- ============================== 목록 화면 ============================== -->
+<main id="gallery" class="screen">
+  <header class="gallery-head">
+    <div class="brand-row">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">🧵</span>
+        <div>
+          <h1>십자수</h1>
+          <p class="tagline">숫자를 따라 한 땀 한 땀, 나만의 작품을 완성해요</p>
+        </div>
+      </div>
+      <a class="home-btn" href="../../" aria-label="Play.hancum 전체 게임으로 돌아가기">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
+        <span>전체 게임</span>
+      </a>
+    </div>
+    <div id="resumeCard" class="resume-card hidden">
+      <div class="resume-text">
+        <span class="resume-label">이어서 하기</span>
+        <strong id="resumeName">—</strong>
+        <span id="resumePct" class="resume-pct">0%</span>
+      </div>
+      <button id="resumeBtn" class="btn btn-primary">이어서</button>
+    </div>
+  </header>
+
+  <section class="stats" id="stats" aria-label="진행 상황">
+    <div class="stat"><span id="statDone">0</span><small>완성한 작품</small></div>
+    <div class="stat-sep"></div>
+    <div class="stat"><span id="statStitch">0</span><small>놓은 한 땀</small></div>
+    <div class="stat-sep"></div>
+    <div class="stat"><span id="statColors">0</span><small>남은 도안</small></div>
+  </section>
+
+  <nav class="theme-bar" id="themeBar" aria-label="도안 주제"></nav>
+
+  <section class="pattern-grid" id="patternGrid" aria-label="도안 목록"></section>
+
+  <footer class="gallery-foot">
+    <p>숫자를 누르면 이어진 같은 번호가 한 번에 채워져요.<br>한 색을 다 채우면 다음 실로 저절로 넘어갑니다.</p>
+  </footer>
+</main>
+
+<!-- ============================== 게임 화면 ============================== -->
+<main id="game" class="screen game hidden">
+  <header class="hud">
+    <button id="btnBack" class="icon-btn" aria-label="목록으로">←</button>
+    <div class="progress-wrap">
+      <div class="progress-track"><span id="progressFill"></span></div>
+      <div class="progress-meta">
+        <span id="progressPct">0%</span>
+        <span id="progressCount" class="progress-count">0 / 0</span>
+      </div>
+    </div>
+    <button id="btnHint" class="icon-btn hint-btn" aria-label="힌트">
+      <span class="hint-icon">💡</span>
+      <span id="hintBadge" class="badge">3</span>
+    </button>
+  </header>
+
+  <div class="stage" id="stage">
+    <canvas id="board" role="application" aria-label="십자수 도안 — 강조된 숫자 칸을 누르면 한 땀이 놓입니다"></canvas>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  </div>
+
+  <!-- 화면 도구 — 캔버스를 가리지 않도록 트레이 위 전용 줄에 둔다 -->
+  <div class="toolbar" role="toolbar" aria-label="화면 도구">
+    <button id="btnZoomIn" class="tool" type="button" aria-label="확대">＋</button>
+    <button id="btnZoomOut" class="tool" type="button" aria-label="축소">－</button>
+    <button id="btnFit" class="tool" type="button" aria-label="전체 보기">⤢</button>
+    <button id="btnHand" class="tool" type="button" aria-label="이동 모드" aria-pressed="false">✋</button>
+    <button id="btnSound" class="tool" type="button" aria-label="소리" aria-pressed="true">🔊</button>
+    <button id="btnReset" class="tool" type="button" aria-label="다시 하기">↺</button>
+  </div>
+
+  <div class="tray-wrap">
+    <div class="tray" id="tray" role="listbox" aria-label="실타래"></div>
+  </div>
+</main>
+
+<!-- 전체 화면 효과(실 궤적, 반짝임, 색종이) -->
+<canvas id="fx" class="fx"></canvas>
+
+<!-- 완성 축하 -->
+<div id="winOverlay" class="overlay hidden">
+  <div class="win-card">
+    <div class="win-emoji">🎉</div>
+    <h2>완성!</h2>
+    <p id="winName" class="win-name">—</p>
+    <p id="winStats" class="win-stats">—</p>
+    <div class="win-actions">
+      <button id="btnNext" class="btn btn-primary">다음 도안 하기</button>
+      <button id="btnWinGallery" class="btn btn-ghost">목록으로</button>
+    </div>
+  </div>
+</div>
+
+<!-- 다시 하기 확인 -->
+<div id="confirmOverlay" class="overlay hidden">
+  <div class="win-card small">
+    <h2>다시 시작할까요?</h2>
+    <p class="win-stats">이 도안에 놓은 한 땀이 모두 사라져요.</p>
+    <div class="win-actions">
+      <button id="btnConfirmYes" class="btn btn-danger">모두 지우기</button>
+      <button id="btnConfirmNo" class="btn btn-ghost">취소</button>
+    </div>
+  </div>
+</div>
+
+<script src="patterns.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -119,3 +119,22 @@ class Canvas:
 
     def rows(self):
         return [''.join(r) for r in self.g]
+
+    def pack(self, colors):
+        """Encode cells (which may be multi-character tokens) into a grid of
+        single characters plus a matching palette keyed by those characters."""
+        pool = '123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'
+        seen = []
+        for row in self.g:
+            for ch in row:
+                if ch != '.' and ch not in seen:
+                    seen.append(ch)
+        unknown = [ch for ch in seen if ch not in colors]
+        if unknown:
+            raise ValueError('unknown colour tokens: %r' % (unknown,))
+        order = [k for k in colors if k in seen]
+        if len(order) > 35:
+            raise ValueError('too many colours: %d' % len(order))
+        mp = {k: pool[i] for i, k in enumerate(order)}
+        rows = [''.join('.' if ch == '.' else mp[ch] for ch in row) for row in self.g]
+        return {'grid': rows, 'colors': {mp[k]: colors[k] for k in order}}

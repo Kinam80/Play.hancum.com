@@ -1,0 +1,70 @@
+/* =====================================================================
+   Play.hancum — 게임 목록 (레지스트리)
+   ---------------------------------------------------------------------
+   새 게임을 추가할 때는 아래 GAMES 배열에 항목을 하나 더 넣고
+   게임 파일을 ./games/<폴더>/ 에 올리면 포털 카드가 자동으로 생깁니다.
+
+   항목 형식
+     id         고유 아이디
+     status     'live' (플레이 가능) | 'soon' (준비 중)
+     emoji      카드 제목 앞 이모지
+     title      게임 이름
+     subtitle   영문/부제
+     desc       한두 줄 소개
+     categories 필터에 쓰이는 분류 ('퍼즐', '힐링' …)
+     meta       카드에 표시할 짧은 특징 목록
+     href       게임 주소 (포털 루트 기준 상대 경로)
+     cta        플레이 버튼 문구
+     progress   { key: localStorage 키, totalStitches: 전체 칸 수 }
+                저장된 진행 상황을 읽어 카드에 배지를 표시합니다.
+     preview    { w, h, colors[], grid } 카드 썸네일로 그릴 도안 데이터
+                grid: '0' = 빈 칸, '1'~'9','a'~'z' = colors 인덱스 + 1
+   ===================================================================== */
+
+const GAMES = [
+  {
+    id: 'cross-stitch',
+    status: 'live',
+    emoji: '🧵',
+    title: '숫자 십자수',
+    subtitle: 'Cross-Stitch',
+    desc: '숫자를 따라 한 땀 한 땀. 동물·꽃·음식·사물·사람까지, 20색이 넘는 도안 9종을 채워 나만의 작품을 완성하세요.',
+    categories: ['퍼즐', '힐링'],
+    meta: ['도안 9종', '20~32색', '자동 저장'],
+    href: './games/cross-stitch/',
+    cta: '바로 플레이',
+    progress: { key: 'cs.progress.v3', totalStitches: 7519 },
+    preview: {
+      w: 28,
+      h: 28,
+      colors: ["#b98a2c", "#ffffff", "#d8f0e0", "#e88f9b", "#c97c3c", "#ffe6bd", "#f2c14e", "#2a1d16", "#f0dcc2", "#8f2d2a", "#e29a58", "#efd6b6", "#e8c9a4", "#c2453f", "#d97f92", "#fff6e6", "#f2a9b4", "#ffd49b", "#f5bd7e", "#7cc294", "#cba98a", "#f8ead5", "#f4e3ca", "#5a3520", "#fbf0df", "#fdf6ea"],
+      grid: 'qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqpqpccqpqpqccpqpqpccqpqpqccpqqqoodqqqqqddqqqqqddqqqqqooqqpqpjoqpqpqpqpqpqpqpqpqpo5qpqqpqojjopqpqpqpqpqpqpqob5opqppqpohhjopqpppqpppqppobhhoqppqpqoffhiioqpqpqpqpobjhffopqppppphfffhooooojoooohfffhpppppppcoffffh666iiiijhffffoccppppmdohhhh666iiiijjjhhhhoddmpppppp00oooo00iii00oooo00ppppmpmpm0o22kko0iii0o22kko0mpmppmpmook3kkkkoiijok3kkkkopmpmmpmpookk88kkoijjokk88kkompmppmpojokk88kkoiijokk88kkoompmmmmob0okkk3o0jjj0okkk3o0ocmmmmpoj00oooo00jjj00oooo00odpmmmmmojbjjjjjjjbjbjbb5b5ommmmmmlllllllllj4444jblllllllmmmnmnmnollllloggggobllllomnmnmmnlllllblll99999ggll5llllnmmnmnmlllllogg999gggolllllnmnmmnlllnmoooggggggggooonmllcmnnnnddneeeeeeeeeeeeeeeennddnnmnmnmnaaaaaa7177aaaaaamnmnmnnnnnnnnnnnnn7777nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn'
+    }
+  },
+
+  {
+    id: 'soon-puzzle',
+    status: 'soon',
+    emoji: '🧩',
+    title: '퍼즐 게임 준비 중',
+    subtitle: 'Coming Soon',
+    desc: '머리를 쓰는 퍼즐 게임을 한 땀씩 만들고 있어요.',
+    categories: ['퍼즐'],
+    meta: ['퍼즐', '준비 중'],
+    href: null,
+    cta: '준비 중'
+  },
+
+  {
+    id: 'soon-healing',
+    status: 'soon',
+    emoji: '🍃',
+    title: '힐링 게임 준비 중',
+    subtitle: 'Coming Soon',
+    desc: '손끝이 편안해지는 힐링 게임을 준비하고 있어요.',
+    categories: ['힐링'],
+    meta: ['힐링', '준비 중'],
+    href: null,
+    cta: '준비 중'
+  }
+];
