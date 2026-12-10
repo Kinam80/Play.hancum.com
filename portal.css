@@ -106,7 +106,6 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-
   position:relative;
   padding-top:clamp(30px,6vw,64px);
   padding-bottom:clamp(22px,4vw,36px);
-  background:radial-gradient(circle at 92% 0%,rgba(217,168,106,.18),rgba(217,168,106,0) 58%);
 }
 .hero > *{position:relative;z-index:1}
 .hero-art{
