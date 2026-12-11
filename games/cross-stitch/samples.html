@@ -425,7 +425,7 @@ StitchSound.prototype.playStyle = function(style, at, times){
   // 화면 동작만 천천히 확인하고 싶을 때: samples.html?slow=3 (소리는 재생되지 않음)
   var SPEED = (function(){
     var v = parseFloat(new URLSearchParams(location.search).get('slow'));
-    return isFinite(v) && v > 0 ? Math.min(8, Math.max(0.25, v)) : 1;
+    return isFinite(v) && v > 0 ? Math.min(40, Math.max(0.25, v)) : 1;
   })();
 
   function clamp(v, a, b){ return v < a ? a : (v > b ? b : v); }
