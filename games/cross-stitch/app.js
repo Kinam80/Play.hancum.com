@@ -1645,8 +1645,7 @@
       var at = ac.currentTime + 0.03;
       var times = [];
       for (var ti = 0; ti < buckets.length; ti++) {
-        times.push(at + ti * STEP_MS / 1000);
-        if (buckets[ti].length > 6) times.push(at + ti * STEP_MS / 1000 + 0.006);
+        times.push(at + ti * STEP_MS / 1000);   // 한 스텝에 한 번, 샘플과 같은 17ms 간격
       }
       playWave(times, at);
     }
