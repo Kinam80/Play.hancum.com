@@ -172,15 +172,19 @@
         }
       });
 
+      var onHide = function () {
+        self.save();
+        Audio.hide();
+      };
+      var onShow = function () {
+        Audio.show();
+        if (self.progress) self.relayout();
+      };
       document.addEventListener('visibilitychange', function () {
-        if (document.hidden) {
-          self.save();
-          Audio.hide();
-        } else {
-          Audio.show();
-          if (self.progress) self.relayout();
-        }
+        if (document.hidden) onHide(); else onShow();
       });
+      global.addEventListener('pagehide', onHide);
+      global.addEventListener('pageshow', onShow);
     },
 
     toggleSound: function () {
