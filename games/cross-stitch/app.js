@@ -820,13 +820,15 @@
   /* 아래 실타래에서 실이 스르륵 딸려 올라오는 효과.
      쏘아 보내는 궤적이나 반짝임 대신, 여유 있게 늘어진 실 가닥이 천천히 뽑혀 나와
      한 땀에 닿으면 천으로 스며들듯 사그라진다. */
-  var THREAD_SINK = 340;   // 천으로 스며들며 사라지는 시간
-  var THREAD_REEL = 520;   // 실타래로 다시 감겨 들어가는 시간
-  var THREAD_TAU = 40;     // 목표에 가까워질수록 천천히 미끄러지는 정도
-  var THREAD_RAMP = 90;    // 처음에 부드럽게 떠나는 시간 (급하게 튀어나가지 않게)
-  var THREAD_ACCEL = 80;   // 속도가 붙는 데 걸리는 시간
-  var THREAD_VMAX = 3400;  // 너무 멀어도 너무 빨라지지 않게
-  var THREAD_IDLE = 900;   // 새 목표 없이 이만큼 지나면 실타래로 감긴다
+  var THREAD_ABSORB = 190; // 물결이 끝난 뒤 실꼬리가 마지막 한 땀 속으로 따라 들어가는 시간
+  var THREAD_TAU = 12;     // 목표에 가까워질수록 천천히 미끄러지는 정도 (작을수록 물결을 앞서간다)
+  var THREAD_ACCEL = 60;   // 속도가 붙는 데 걸리는 시간
+  var THREAD_VMAX = 12000; // 물결 앞머리보다 항상 앞서가도록 빠르게
+  var THREAD_IDLE = 140;   // 손을 멈추고 이만큼 지나면 실꼬리가 한 땀 속으로 들어간다
+  var THREAD_FLY_MIN = 55; // 실타래→첫 칸 비행 시간 (가까울 때)
+  var THREAD_FLY_MAX = 110;// (멀 때)
+  var THREAD_FLY_RATE = 0.17; // 1px 당 ms
+  function flyMsFor(dist) { return clamp(dist * THREAD_FLY_RATE, THREAD_FLY_MIN, THREAD_FLY_MAX); }
 
   function newThread(ax, ay, target, hex, t) {
     return {
@@ -835,14 +837,16 @@
       tipX: ax, tipY: ay,
       tx: target.x, ty: target.y,
       vel: 0,
-      sinkAt: 0,
-      phase: 'draw',
+      phase: 'fly',
+      flyT0: t,
+      flyDur: flyMsFor(Math.hypot(target.x - ax, target.y - ay)),
+      flyFromX: ax, flyFromY: ay,
+      travelMs: 45,
+      absorbAt: 0,
+      absorb: 0,
       hex: hex,
       t0: t,
       lastTargetAt: t,
-      reel: 0,
-      reelAt: 0,
-      reelX: 0, reelY: 0,
       colorIdx: 0,
       sway: Math.random() * Math.PI * 2,
       side: Math.random() < 0.5 ? -1 : 1,
@@ -855,7 +859,7 @@
     var srcEl = el.tray.querySelector('.spool[data-n="' + colorIdx + '"] .spool-art');
     var r = srcEl ? srcEl.getBoundingClientRect() : null;
     if (!r || !r.width) return { x: window.innerWidth / 2, y: window.innerHeight - 30 };
-    return { x: r.left + r.width / 2, y: r.top + Math.min(10, r.height * 0.24) };
+    return { x: r.left + r.width / 2, y: r.top + r.height * SPOOL_MOUTH_Y };
   }
 
   /* 한 색의 실은 실타래에서 한 가닥만 나오게 한다.
@@ -865,7 +869,7 @@
   function threadsOf(hex) {
     var out = [];
     for (var i = 0; i < fx.pulls.length; i++) {
-      if (fx.pulls[i].hex === hex && fx.pulls[i].phase !== 'reel') out.push(fx.pulls[i]);
+      if (fx.pulls[i].hex === hex && fx.pulls[i].phase !== 'absorb') out.push(fx.pulls[i]);
     }
     return out;
   }
@@ -883,21 +887,21 @@
 
     for (i = 0; i < live.length && group.length < count; i++) {
       p = live[i];
-      if (p.phase === 'settle') {
-        // 방금 천으로 스며들던 실은 새 탭에 다시 풀려 나온다
-        if (t - p.sinkAt < THREAD_SINK * 0.5) { p.phase = 'draw'; p.vel = 0; p.sinkAt = 0; }
+      if (p.phase === 'absorb') {
+        // 방금 한 땀 속으로 들어가던 실은 새 탭에 다시 풀려 나온다
+        if (t - p.absorbAt < THREAD_ABSORB * 0.5) { p.phase = 'draw'; p.vel = 0; p.absorbAt = 0; }
         else continue;
       }
       p.ax = a.x; p.ay = a.y; p.anchorAt = t;
       group.push(p);
     }
     for (i = 0; i < live.length; i++) {
-      if (group.indexOf(live[i]) < 0) reelThread(live[i], 0);
+      if (group.indexOf(live[i]) < 0) absorbThread(live[i], 0);
     }
-    // 다른 색 실은 먼저 감아 넣는다
+    // 다른 색 실은 먼저 한 땀 속으로 사라진다
     for (i = fx.pulls.length - 1; i >= 0; i--) {
       p = fx.pulls[i];
-      if (p.hex !== hex && (p.phase === 'draw' || p.phase === 'settle')) reelThread(p, 0);
+      if (p.hex !== hex && (p.phase === 'draw' || p.phase === 'fly')) absorbThread(p, 0);
     }
 
     while (group.length < count) {
@@ -909,6 +913,7 @@
       th.widthScale = count > 1 ? 0.88 : 1;
       fx.pulls.push(th);
       group.push(th);
+      flySpool(colorIdx);
       startFx();
     }
     if (fx.pulls.length > 7) fx.pulls.splice(0, fx.pulls.length - 7);
@@ -930,39 +935,38 @@
     return pullThreads(colorIdx, 1, [cellScreenPos(idx)])[0] || null;
   }
 
-  // 실이 실타래 위 구멍으로 다시 감겨 들어간다 (1번 손맛)
-  function reelThread(p, delay) {
-    if (!p || p.phase === 'settle' || p.phase === 'reel') return;
-    var t = now();
-    p.phase = 'reel';
-    p.reelAt = t + Math.max(0, delay || 0);
-    p.reelX = p.tipX;
-    p.reelY = p.tipY;
-    p.reel = 0;
+  /* 물결이 끝나면 실타래로 되감지 않는다.
+     실타래 쪽 실끝이 마지막 한 땀 속으로 따라 들어가듯 빨려들며 사라진다 (날린 실은 그대로 한 땀에 스며든다). */
+  function absorbThread(p, delay) {
+    if (!p || p.phase === 'absorb') return;
+    p.phase = 'absorb';
+    p.absorbAt = now() + Math.max(0, delay || 0);
+    p.absorb = 0;
     p.vel = 0;
     startFx();
-    windSpool(p.colorIdx, delay);
   }
 
-  // 감기는 동안 실타래가 같이 돌아간다
-  function windSpool(colorIdx, delay) {
+  // 실을 날려 보낼 때 실타래가 살짝 흔들린다
+  function flySpool(colorIdx) {
     if (!colorIdx || !el.tray) return;
     var node = el.tray.querySelector('.spool[data-n="' + colorIdx + '"] .spool-art');
     if (!node) return;
-    setTimeout(function () {
-      if (!node.isConnected) return;
-      node.classList.remove('winding');
-      void node.offsetWidth;                 // 애니메이션 다시 시작
-      node.classList.add('winding');
-    }, Math.max(0, delay || 0));
+    node.classList.remove('flying');
+    void node.offsetWidth;                 // 애니메이션 다시 시작
+    node.classList.add('flying');
+    setTimeout(function () { if (node.isConnected) node.classList.remove('flying'); }, 380);
   }
 
   // 이어진 칸이 물결처럼 번질 때, 실끝이 그 물결을 따라 미끄러지듯 움직인다
   function moveThreadTip(p, tx, ty, t, force) {
-    if (!force && Math.hypot(tx - p.tipX, ty - p.tipY) < 2) return;
+    var dist = Math.hypot(tx - p.tipX, ty - p.tipY);
+    if (!force && dist < 2) return;
     p.tx = tx; p.ty = ty;
     p.lastTargetAt = t;
-    p.phase = 'draw';
+    p.travelT0 = t;
+    p.travelMs = clamp(dist * 0.3, 26, 90);   // 실끝이 이 칸까지 지나가는 시간
+    if (p.phase === 'absorb') { p.phase = 'draw'; p.vel = 0; p.absorbAt = 0; }
+    else if (p.phase !== 'fly') p.phase = 'draw';
     startFx();
   }
 
@@ -976,7 +980,7 @@
 
   /* 여러 가닥일 때 — 이 가닥만 자기 앞머리로 옮긴다 */
   function moveStrand(p, idx, t) {
-    if (!p || p.phase === 'reel') return false;
+    if (!p || p.phase === 'absorb') return false;
     var target = cellScreenPos(idx);
     if (!onStage(target.x, target.y)) { p.lastTargetAt = t; return false; }
     moveThreadTip(p, target.x, target.y, t);
@@ -1026,20 +1030,16 @@
     var c2y = by + clamp((ay - by) * 0.20, 0, 60);
 
     var u0 = 0, alpha = 1, sink = 0, base = 1;
-    if (p.phase === 'settle') {
-      sink = clamp((t - p.sinkAt) / THREAD_SINK, 0, 1);
-      u0 = easeInOutSine(sink) * 0.90;   // 실타래 쪽부터 천으로 빨려 들어간다
-      alpha = 1 - easeInOutSine(sink) * 0.96;
+    if (p.phase === 'absorb') {
+      sink = clamp(p.absorb || 0, 0, 1);
+      u0 = easeInOutSine(sink) * 0.95;   // 실타래 쪽 끝부터 한 땀 속으로 빨려 들어간다
+      alpha = sink < 0.5 ? 1 : Math.max(0, 1 - (sink - 0.5) / 0.5);
       base = 1 - sink;
-    } else if (p.phase === 'reel') {
-      var rr = clamp(p.reel || 0, 0, 1);
-      alpha = rr < 0.74 ? 1 : Math.max(0, 1 - (rr - 0.74) / 0.26);
-      base = 1 - rr;
     }
 
     var N = 28, k;
     var pts = [], lw = [];
-    var w0 = 4.9 * (p.widthScale || 1) * (p.phase === 'reel' ? (1 - 0.18 * clamp(p.reel || 0, 0, 1)) : 1);
+    var w0 = 4.9 * (p.widthScale || 1) * (p.phase === 'absorb' ? (1 - 0.25 * clamp(p.absorb || 0, 0, 1)) : 1);
     for (k = 0; k <= N; k++) {
       var u = u0 + (1 - u0) * (k / N);
       var v = 1 - u;
@@ -1123,7 +1123,7 @@
     }
 
     // 실끝 — 작고 둥글게. 흰 점이 번쩍이지 않는다
-    var nub = 2.6 * (1 - sink * 0.85) * (p.phase === 'reel' ? (1 - (p.reel || 0) * 0.8) : 1);
+    var nub = 2.6 * (1 - sink * 0.9);
     if (nub > 0.3) {
       ctx.save();
       ctx.globalAlpha = alpha;
@@ -1155,28 +1155,32 @@
       var p = fx.pulls[i];
       alive++;
       // 트레이가 스크롤되어 실타래가 움직이면 실의 시작점도 함께 따라간다
-      if (p.phase !== 'settle' && t - (p.anchorAt || 0) > 150) {
+      if (p.phase !== 'absorb' && t - (p.anchorAt || 0) > 150) {
         var sp = spoolAnchor(p.colorIdx);
         p.ax = sp.x; p.ay = sp.y; p.anchorAt = t;
       }
-      if (p.phase === 'reel') {
-        // 감겨 들어가는 중 — 실끝이 실타래 위 구멍으로 돌아간다
-        var rt = (t - p.reelAt) / THREAD_REEL;
-        if (rt >= 1) { fx.pulls.splice(i, 1); continue; }
-        if (rt > 0) {
-          var re = easeInOutSine(clamp(rt, 0, 1));
-          p.tipX = lerp(p.reelX, p.ax, re);
-          p.tipY = lerp(p.reelY, p.ay, re) - Math.sin(Math.PI * re) * 12;
-          p.reel = rt;
-        }
+      if (p.phase === 'absorb') {
+        // 물결이 끝난 뒤 — 실타래 쪽 실끝이 마지막 한 땀 속으로 따라 들어가며 사라진다
+        var ak = (t - p.absorbAt) / THREAD_ABSORB;
+        if (ak >= 1) { fx.pulls.splice(i, 1); continue; }
+        if (ak > 0) p.absorb = ak;
+        drawThreadStrand(ctx, p, t);
+        continue;
+      }
+      if (p.phase === 'fly') {
+        // 실타래에서 누른 칸으로 날아간다 — 실끝이 닿은 뒤에야 그 칸이 채워진다
+        var fr = clamp((t - p.flyT0) / p.flyDur, 0, 1);
+        var fe = easeOut(fr);
+        p.tipX = lerp(p.flyFromX, p.tx, fe);
+        p.tipY = lerp(p.flyFromY, p.ty, fe);
+        if (fr >= 1) { p.phase = 'draw'; p.vel = 0; p.tipX = p.tx; p.tipY = p.ty; }
         drawThreadStrand(ctx, p, t);
         continue;
       }
       if (p.phase === 'draw') {
         var dd = Math.hypot(p.tx - p.tipX, p.ty - p.tipY);
         if (dd > 0.6) {
-          var ramp = clamp((t - p.t0) / THREAD_RAMP, 0, 1);
-          var want = Math.min(dd * (1000 / THREAD_TAU), THREAD_VMAX) * ramp;
+          var want = Math.min(dd * (1000 / THREAD_TAU), THREAD_VMAX);
           p.vel += (want - p.vel) * clamp(dt / THREAD_ACCEL, 0, 1);
           var step = Math.min(dd, p.vel * dt / 1000);
           p.tipX += (p.tx - p.tipX) / dd * step;
@@ -1184,12 +1188,9 @@
         } else {
           p.tipX = p.tx; p.tipY = p.ty; p.vel = 0;
         }
-        // 손을 멈추면 잠시 뒤 실타래로 감겨 들어간다.
+        // 손을 멈추면 잠시 뒤 실꼬리가 한 땀 속으로 따라 들어간다 (되감지 않는다).
         // 연속으로 칸을 놓는 동안에는 실이 줄어들지 않고 계속 이어져 있다.
-        if (t - p.lastTargetAt > THREAD_IDLE) reelThread(p, 0);
-      } else if (t - p.sinkAt >= THREAD_SINK) {
-        fx.pulls.splice(i, 1);
-        continue;
+        if (t - p.lastTargetAt > THREAD_IDLE) absorbThread(p, 0);
       }
       drawThreadStrand(ctx, p, t);
     }
@@ -1509,21 +1510,172 @@
     return -1;
   }
 
-  /* ------------------------------------------------------------ 실타래 */
-  function spoolSvg(hex) {
-    var lines = [16, 22, 28, 34, 40].map(function (y) {
-      return '<rect x="10" y="' + y + '" width="20" height="1.6" fill="#000" opacity=".09"/>';
-    }).join('');
+  /* ------------------------------------------------------------ 실타래
+     부드럽고 둥근 나무 보빈. 위아래 나무 원판 사이에 실이 감겨 있고,
+     실뭉치는 왼쪽 하이라이트 → 오른쪽 그늘의 원통 명함과 가닥 이음매로 입체감을 준다. */
+  var SPOOL_MOUTH_Y = 6.6 / 56;      // 실이 빠져나오는 구멍의 세로 위치 (viewBox 비율)
+  var SP_T = 11.4, SP_B = 40.0;      // 실뭉치 위·아래
+  var SP_BANDS = 7;                  // 감긴 실 가닥 수
+  var SP_HB = (SP_B - SP_T) / SP_BANDS;
+  var SP_HW = 10.55;                 // 기본 반폭
+  var SP_DIP = 1.2;                  // 위·아래 모서리가 앞으로 살짝 내려앉는 정도
+
+  function spHalfW(y) {
+    var u = (y - SP_T) / (SP_B - SP_T);
+    return SP_HW - 0.55 + 0.55 * Math.sin(Math.PI * u);
+  }
+  function spScallop(y) {
+    var k = (y - SP_T) / SP_HB, f = k - Math.floor(k);
+    return -0.16 * Math.pow(Math.cos(Math.PI * f), 4) + 0.07 * Math.pow(Math.sin(Math.PI * f), 2);
+  }
+  // 점 목록 → 매끄러운 베지어 (Catmull-Rom)
+  function spSmooth(pts, closed) {
+    var n = pts.length, d, i, p0, p1, p2, p3;
+    var f = function (v) { return Math.round(v * 100) / 100; };
+    d = 'M' + f(pts[0][0]) + ' ' + f(pts[0][1]);
+    var last = closed ? n : n - 1;
+    for (i = 0; i < last; i++) {
+      p0 = pts[closed ? (i - 1 + n) % n : Math.max(0, i - 1)];
+      p1 = pts[i % n];
+      p2 = pts[(i + 1) % n];
+      p3 = pts[closed ? (i + 2) % n : Math.min(n - 1, i + 2)];
+      d += 'C' + f(p1[0] + (p2[0] - p0[0]) / 6) + ' ' + f(p1[1] + (p2[1] - p0[1]) / 6) +
+        ' ' + f(p2[0] - (p3[0] - p1[0]) / 6) + ' ' + f(p2[1] - (p3[1] - p1[1]) / 6) +
+        ' ' + f(p2[0]) + ' ' + f(p2[1]);
+    }
+    return d + (closed ? 'Z' : '');
+  }
+  function spSeamPts(i) {
+    var y = SP_T + i * SP_HB, out = [], s, u;
+    for (s = 0; s <= 8; s++) {
+      u = s / 8;
+      out.push([20 + (u * 2 - 1) * (spHalfW(y) + spScallop(y)), y + 0.95 * Math.sin(Math.PI * u)]);
+    }
+    return out;
+  }
+  var SPOOL_BODY = (function () {
+    var pts = [], i, s, u, y;
+    for (s = 0; s <= 6; s++) {
+      u = s / 6;
+      pts.push([20 + (u * 2 - 1) * (spHalfW(SP_T) + spScallop(SP_T)), SP_T + SP_DIP * Math.sin(Math.PI * u)]);
+    }
+    for (i = 1; i <= SP_BANDS * 2; i++) {
+      y = SP_T + i * SP_HB / 2;
+      pts.push([20 + spHalfW(y) + spScallop(y), y]);
+    }
+    for (s = 6; s >= 0; s--) {
+      u = s / 6;
+      pts.push([20 + (u * 2 - 1) * (spHalfW(SP_B) + spScallop(SP_B)), SP_B + SP_DIP * Math.sin(Math.PI * u)]);
+    }
+    for (i = SP_BANDS * 2 - 1; i >= 1; i--) {
+      y = SP_T + i * SP_HB / 2;
+      pts.push([20 - spHalfW(y) - spScallop(y), y]);
+    }
+    return spSmooth(pts, true);
+  })();
+
+  function spoolSvg(hex, n) {
+    var u = 'sp' + (n || 1) + '-';
+    var lum = luminance(hex);
+    var light = lum > 0.86;
+    var d = light ? 0.52 : (lum > 0.68 ? 0.36 : 0.29);
+    var sh = function (t) { return light ? mix(hex, '#9c8466', t) : shade(hex, -t); };
+    var hi = function (t) { return mix(hex, light ? '#fffdf6' : '#ffffff', t); };
+
+    var threadGrad =
+      '<stop offset="0" stop-color="' + sh(d * 1.15) + '"/>' +
+      '<stop offset=".06" stop-color="' + sh(d * 0.46) + '"/>' +
+      '<stop offset=".14" stop-color="' + hi(0.24) + '"/>' +
+      '<stop offset=".28" stop-color="' + hi(0.38) + '"/>' +
+      '<stop offset=".46" stop-color="' + hi(0.12) + '"/>' +
+      '<stop offset=".64" stop-color="' + hex + '"/>' +
+      '<stop offset=".80" stop-color="' + sh(d * 0.62) + '"/>' +
+      '<stop offset=".92" stop-color="' + sh(d * 1.0) + '"/>' +
+      '<stop offset=".965" stop-color="' + sh(d * 0.42) + '"/>' +
+      '<stop offset="1" stop-color="' + sh(d * 0.95) + '"/>';
+
+    var seams = '', i;
+    for (i = 1; i < SP_BANDS; i++) {
+      var gp = spSmooth(spSeamPts(i), false);
+      seams += '<path d="' + gp + '" fill="none" stroke="' + sh(d * 1.2) +
+        '" stroke-opacity=".42" stroke-width="1.5" stroke-linecap="round" filter="url(#' + u + 'soft)"/>';
+      seams += '<path d="' + gp + '" fill="none" stroke="url(#' + u + 'shine)"' +
+        ' stroke-width="1.15" stroke-linecap="round" transform="translate(0 -1.5)" filter="url(#' + u + 'soft)"/>';
+    }
+
     return '<svg class="spool-art" viewBox="0 0 40 56" aria-hidden="true">' +
-      '<rect x="6" y="1" width="28" height="8" rx="3.5" fill="#e3b982"/>' +
-      '<rect x="6" y="6" width="28" height="5" rx="2.5" fill="#c08d50" opacity=".55"/>' +
-      '<rect x="9.5" y="8" width="21" height="40" rx="5.5" fill="' + hex + '"/>' +
-      '<rect x="12" y="11" width="4.5" height="34" rx="2.2" fill="#fff" opacity=".22"/>' +
-      '<rect x="26" y="11" width="2.5" height="34" rx="1.2" fill="#000" opacity=".10"/>' +
-      lines +
-      '<rect x="6" y="47" width="28" height="8" rx="3.5" fill="#e3b982"/>' +
-      '<rect x="6" y="47" width="28" height="3" rx="1.5" fill="#fff" opacity=".28"/>' +
-      '<rect x="6" y="52" width="28" height="3" rx="1.5" fill="#c08d50" opacity=".45"/>' +
+      '<defs>' +
+        '<linearGradient id="' + u + 'thread" x1="9.1" y1="0" x2="30.9" y2="0" gradientUnits="userSpaceOnUse">' +
+          threadGrad + '</linearGradient>' +
+        '<linearGradient id="' + u + 'shine" x1="9.1" y1="0" x2="30.9" y2="0" gradientUnits="userSpaceOnUse">' +
+          '<stop offset="0" stop-color="#fff" stop-opacity="0"/>' +
+          '<stop offset=".15" stop-color="#fff" stop-opacity=".4"/>' +
+          '<stop offset=".38" stop-color="#fff" stop-opacity=".18"/>' +
+          '<stop offset=".62" stop-color="#fff" stop-opacity="0"/>' +
+        '</linearGradient>' +
+        '<linearGradient id="' + u + 'wood" x1="9.5" y1="3" x2="30.5" y2="12" gradientUnits="userSpaceOnUse">' +
+          '<stop offset="0" stop-color="#fde3b8"/>' +
+          '<stop offset=".3" stop-color="#f7d199"/>' +
+          '<stop offset=".68" stop-color="#ebb87c"/>' +
+          '<stop offset="1" stop-color="#dda666"/>' +
+        '</linearGradient>' +
+        '<radialGradient id="' + u + 'sheen" cx="16" cy="5.2" r="11" gradientUnits="userSpaceOnUse">' +
+          '<stop offset="0" stop-color="#fffdf4" stop-opacity=".45"/>' +
+          '<stop offset=".5" stop-color="#fffdf4" stop-opacity=".1"/>' +
+          '<stop offset="1" stop-color="#fffdf4" stop-opacity="0"/>' +
+        '</radialGradient>' +
+        '<linearGradient id="' + u + 'woodside" x1="0" y1="7.6" x2="0" y2="12.8" gradientUnits="userSpaceOnUse">' +
+          '<stop offset="0" stop-color="#e8b376"/>' +
+          '<stop offset=".45" stop-color="#d59b5e"/>' +
+          '<stop offset="1" stop-color="#b8803f"/>' +
+        '</linearGradient>' +
+        '<linearGradient id="' + u + 'hole" x1="0" y1="5" x2="0" y2="8.4" gradientUnits="userSpaceOnUse">' +
+          '<stop offset="0" stop-color="#9a6633"/>' +
+          '<stop offset=".5" stop-color="#bd8649"/>' +
+          '<stop offset="1" stop-color="#dcab6a"/>' +
+        '</linearGradient>' +
+        '<radialGradient id="' + u + 'cast" cx="20" cy="49" r="13" gradientUnits="userSpaceOnUse">' +
+          '<stop offset="0" stop-color="#6b4a2c" stop-opacity=".18"/>' +
+          '<stop offset=".5" stop-color="#6b4a2c" stop-opacity=".08"/>' +
+          '<stop offset="1" stop-color="#6b4a2c" stop-opacity="0"/>' +
+        '</radialGradient>' +
+        '<filter id="' + u + 'soft" filterUnits="userSpaceOnUse" x="0" y="0" width="40" height="56">' +
+          '<feGaussianBlur stdDeviation=".34"/>' +
+        '</filter>' +
+        '<filter id="' + u + 'soft2" filterUnits="userSpaceOnUse" x="0" y="0" width="40" height="56">' +
+          '<feGaussianBlur stdDeviation=".8"/>' +
+        '</filter>' +
+        '<clipPath id="' + u + 'clip"><path d="' + SPOOL_BODY + '"/></clipPath>' +
+      '</defs>' +
+
+      '<ellipse cx="20" cy="49" rx="13" ry="3.1" fill="url(#' + u + 'cast)"/>' +
+
+      // 아래 나무 원판
+      '<ellipse cx="20" cy="44.7" rx="12.9" ry="5" fill="url(#' + u + 'woodside)"/>' +
+      '<ellipse cx="20" cy="43" rx="12.9" ry="5" fill="url(#' + u + 'wood)"/>' +
+      '<ellipse cx="20" cy="43" rx="12.9" ry="5" fill="url(#' + u + 'sheen)"/>' +
+      '<ellipse cx="20" cy="43" rx="12.65" ry="4.85" fill="none" stroke="#b07b42" stroke-opacity=".2" stroke-width=".45"/>' +
+
+      // 감긴 실뭉치
+      '<path d="' + SPOOL_BODY + '" fill="url(#' + u + 'thread)"/>' +
+      '<g clip-path="url(#' + u + 'clip)">' +
+        seams +
+        '<ellipse cx="15.6" cy="25.7" rx="2.4" ry="13.5" fill="#fff" opacity="' + (light ? '.22' : '.12') +
+          '" filter="url(#' + u + 'soft2)"/>' +
+        '<ellipse cx="20" cy="10.6" rx="10.6" ry="2.2" fill="#3a2a1a" opacity=".15" filter="url(#' + u + 'soft2)"/>' +
+        '<ellipse cx="20" cy="41" rx="10.6" ry="2.4" fill="#3a2a1a" opacity=".14" filter="url(#' + u + 'soft2)"/>' +
+      '</g>' +
+      '<path d="' + SPOOL_BODY + '" fill="none" stroke="' + sh(d * 0.8) + '" stroke-opacity=".38" stroke-width=".45"/>' +
+
+      // 위 나무 원판
+      '<ellipse cx="20" cy="9.3" rx="12.9" ry="5" fill="url(#' + u + 'woodside)"/>' +
+      '<ellipse cx="20" cy="7.4" rx="12.9" ry="5" fill="url(#' + u + 'wood)"/>' +
+      '<ellipse cx="20" cy="7.4" rx="12.9" ry="5" fill="url(#' + u + 'sheen)"/>' +
+      '<ellipse cx="20" cy="7.4" rx="12.65" ry="4.85" fill="none" stroke="#b07b42" stroke-opacity=".2" stroke-width=".45"/>' +
+      '<path d="M11.2 8.6C15.2 10.8 24.8 10.8 28.8 8.6" fill="none" stroke="#bb8342" stroke-opacity=".09" stroke-width=".6"/>' +
+      '<ellipse cx="20" cy="6.6" rx="4.2" ry="1.55" fill="url(#' + u + 'hole)"/>' +
+      '<ellipse cx="20" cy="6.45" rx="4.2" ry="1.45" fill="none" stroke="#8d5d2c" stroke-opacity=".26" stroke-width=".45"/>' +
+      '<path d="M16.2 7.1C17.2 8 22.8 8 23.8 7.1" fill="none" stroke="#ffe9c6" stroke-opacity=".36" stroke-width=".5"/>' +
       '</svg>';
   }
   function ringSvg() {
@@ -1544,7 +1696,7 @@
       b.setAttribute('role', 'option');
       b.setAttribute('data-n', String(c.n));
       b.setAttribute('aria-label', c.n + '번 ' + c.name + ' 실');
-      b.innerHTML = spoolSvg(c.hex) +
+      b.innerHTML = spoolSvg(c.hex, c.n) +
         '<div class="spool-num"><span>' + c.n + '</span>' + ringSvg() + '</div>';
       b.addEventListener('click', function () {
         selectColor(c.n, true);
@@ -1691,14 +1843,17 @@
     return c;
   }
 
-  function stitchCell(idx, isFirst) {
+  /* 실을 그 칸으로 먼저 날려 보내고, 실끝이 닿는 순간에야 그 칸의 한 땀이 놓인다.
+     누르자마자 칸이 채워져 있으면 실타래가 오는 장면을 볼 수 없다. */
+  var stitchQueueAt = 0;
+
+  function landStitch(idx, color, isFirst) {
     if (!G || G.completed) return;
-    var c = commitCell(idx, G.sel);
+    var c = commitCell(idx, color);
     if (!c) return;
 
     playStitch();
     if (navigator.vibrate) { try { navigator.vibrate(isFirst ? 8 : 4); } catch (e) { } }
-    pullThread(idx, c);
     updateProgressUI();
     saveProgress(false);
 
@@ -1708,6 +1863,30 @@
       onComplete();
     }
     composite();
+  }
+
+  function stitchCell(idx, isFirst) {
+    if (!G || G.completed) return;
+    var c = G.grid[idx];
+    if (!c || c !== G.sel || G.stitched[idx]) return;
+
+    var p = pullThread(idx, c);
+    var wait = 45;
+    if (p) {
+      wait = p.phase === 'fly'
+        ? Math.max(10, p.flyT0 + p.flyDur - now())
+        : Math.max(20, p.travelMs || 45);
+    }
+    // 실이 지나간 순서대로 놓이게 하되, 손가락보다 너무 뒤지지 않게 상한을 둔다
+    var t = now();
+    var at = clamp(Math.max(wait, stitchQueueAt - t), 0, 90);
+    stitchQueueAt = t + at + 1;
+
+    var token = fillWaveToken;
+    fillTimers.push(setTimeout(function () {
+      if (token !== fillWaveToken || !G || G.completed) return;
+      landStitch(idx, c, isFirst);
+    }, at));
   }
 
   /* ------------------------------------------------ 이어진 같은 번호 채우기
@@ -1720,9 +1899,10 @@
     fillWaveToken++;
     for (var i = 0; i < fillTimers.length; i++) clearTimeout(fillTimers[i]);
     fillTimers.length = 0;
-    // 도중에 멈춰도 실은 실타래로 감아 넣는다
+    stitchQueueAt = 0;
+    // 도중에 멈춰도 날아가던 실은 한 땀 속으로 사라진다
     for (var j = 0; j < fx.pulls.length; j++) {
-      if (fx.pulls[j].phase === 'draw') reelThread(fx.pulls[j], 0);
+      if (fx.pulls[j].phase === 'draw' || fx.pulls[j].phase === 'fly') absorbThread(fx.pulls[j], 0);
     }
   }
 
@@ -1863,10 +2043,17 @@
     }
     var strands = pullThreads(color, nStrands, seedTargets);
 
-    // 감기는 소리 — 칸이 채워지는 시각에 맞춰 한 번에 예약한다
+    // 실이 첫 칸에 닿는 시간 — 닿기 전에는 한 땀도 채우지 않는다
+    var flyMs = 0;
+    for (var fs = 0; fs < strands.length; fs++) {
+      if (strands[fs] && strands[fs].phase === 'fly') flyMs = Math.max(flyMs, strands[fs].flyDur || 0);
+    }
+    if (!flyMs) flyMs = 45;
+
+    // 감기는 소리 — 칸이 채워지는 시각에 맞춰 한 번에 예약한다 (실이 닿은 뒤부터)
     var ac = S.settings.sound ? ensureAudio() : null;
     if (ac) {
-      var at = ac.currentTime + 0.03;
+      var at = ac.currentTime + 0.03 + flyMs / 1000;
       var times = [];
       for (var ti = 0; ti < buckets.length; ti++) {
         times.push(at + ti * STEP_MS / 1000);   // 한 스텝에 한 번, 샘플과 같은 17ms 간격
@@ -1878,7 +2065,7 @@
     function endWave() {
       if (ended) return;
       ended = true;
-      // 물결은 끝났지만 실은 아직 화면에 두고, 잠시 뒤(THREAD_IDLE) 실타래로 감아 들어간다
+      // 물결은 끝났지만 실은 아직 화면에 두고, 잠시 뒤(THREAD_IDLE) 마지막 한 땀 속으로 따라 들어간다
     }
 
     function runStep(k) {
@@ -1935,7 +2122,8 @@
       }
     }
 
-    runStep(0);
+    // 실이 닿은 뒤에야 물결이 시작된다 (먼저 채우면 실타래가 이미 채워진 것처럼 보인다)
+    fillTimers.push(setTimeout(function () { runStep(0); }, flyMs));
     return cells.length;
   }
 
@@ -2010,8 +2198,8 @@
     var colors = G.palette.map(function (c) { return c.hex; });
     colors = colors.concat(['#ffd873', '#fff6cc', '#c2453f']);
 
-    // 남아 있는 실은 모두 실타래로 감아 넣는다
-    for (var i = 0; i < fx.pulls.length; i++) reelThread(fx.pulls[i], 0);
+    // 남아 있는 실은 모두 마지막 한 땀 속으로 사라진다
+    for (var i = 0; i < fx.pulls.length; i++) absorbThread(fx.pulls[i], 0);
 
     el.winName.textContent = G.p.emoji + ' ' + G.p.name;
     el.winStats.textContent = G.total + '개의 한 땀을 모두 놓았어요';
@@ -2176,7 +2364,7 @@
   function onUp(e) {
     pointers.delete(e.pointerId);
     if (pointers.size === 0) {
-      // 놓은 실은 fxTick 의 유휴 시간(THREAD_IDLE)이 지나면 스스로 실타래로 감긴다
+      // 놓은 실은 fxTick 의 유휴 시간(THREAD_IDLE)이 지나면 마지막 한 땀 속으로 스스로 사라진다
       mode = null;
       panStart = null;
       pinch = null;
@@ -2402,7 +2590,7 @@
           running: fx.running, hasCtx: !!fx.ctx, dpr: fx.dpr,
           threads: fx.pulls.map(function (p) {
             return {
-              phase: p.phase, hex: p.hex, reel: p.reel,
+              phase: p.phase, hex: p.hex, absorb: p.absorb || 0, flyDur: p.flyDur || 0,
               age: Math.round(performance.now() - p.lastTargetAt),
               ax: Math.round(p.ax), ay: Math.round(p.ay),
               tipX: Math.round(p.tipX), tipY: Math.round(p.tipY),
