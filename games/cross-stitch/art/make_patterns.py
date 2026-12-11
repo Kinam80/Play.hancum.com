@@ -40,18 +40,66 @@ SPECS = [
     ('giftbox',    '선물 상자',       '🎁', '겨울', '보통',  40, 30, True, 0.80),
     ('ginger',     '진저브레드 쿠키', '🍪', '겨울', '쉬움',  38, 30, True, 0.80),
     ('bell',       '징글벨',          '🔔', '겨울', '쉬움',  36, 28, True, 0.80),
+    # 12월 1~31일을 꽉 채우는 나머지 겨울 도안 (하루에 하나씩)
+    ('santahat',   '산타 모자',       '🎅', '겨울', '쉬움',  40, 30, True, 0.80),
+    ('reindeer',   '루돌프',          '🦌', '겨울', '보통',  40, 30, True, 0.80),
+    ('candle',     '크리스마스 촛불', '🕯️', '겨울', '보통',  38, 30, True, 0.80),
+    ('wreath',     '크리스마스 리스', '🎀', '겨울', '보통',  40, 30, True, 0.80),
+    ('snowflake',  '눈결정',          '❄️', '겨울', '보통',  40, 30, True, 0.80),
+    ('scarf',      '겨울 목도리',     '🧣', '겨울', '쉬움',  42, 30, True, 0.80),
+    ('hotchoco',   '핫초코 머그',     '☕', '겨울', '쉬움',  38, 30, True, 0.80),
+    ('gingerhouse','진저브레드 하우스','🏠', '겨울', '어려움', 42, 30, True, 0.80),
+    ('bethstar',   '베들레헴 별',     '⭐', '겨울', '쉬움',  40, 30, True, 0.80),
+    ('snowglobe',  '스노우글로브',    '⛄', '겨울', '보통',  40, 30, True, 0.80),
+    ('walnutpie',  '호두파이',        '🥧', '겨울', '보통',  40, 30, True, 0.80),
+    ('fireplace',  '벽난로',          '🔥', '겨울', '어려움', 44, 30, True, 0.80),
+    ('penguin',    '겨울 펭귄',       '🐧', '겨울', '쉬움',  38, 30, True, 0.80),
+    ('polarbear',  '북극곰',          '🐻‍❄️', '겨울', '쉬움',  38, 30, True, 0.80),
+    ('owl',        '겨울 부엉이',     '🦉', '겨울', '보통',  38, 30, True, 0.80),
+    ('snowpine',   '눈 덮인 소나무',  '🌲', '겨울', '보통',  40, 30, True, 0.80),
+    ('trumpet',    '팡파레 나팔',     '🎺', '겨울', '보통',  42, 30, True, 0.80),
+    ('newyearclock','새해 종소리 시계','🕰️', '겨울', '보통',  38, 30, True, 0.80),
+    ('toast',      '연말 건배',       '🥂', '겨울', '보통',  44, 30, True, 0.80),
+    ('fireworks',  '불꽃놀이',        '🎆', '겨울', '어려움', 40, 30, True, 0.80),
+    ('firecracker','폭죽',            '🎇', '겨울', '보통',  38, 30, True, 0.80),
+    ('beanie',     '겨울 털모자',     '🧶', '겨울', '쉬움',  38, 30, True, 0.80),
+    ('sleigh',     '산타 썰매',       '🛷', '겨울', '어려움', 44, 30, True, 0.80),
 ]
 
 # 일일 탭에 놓이는 12월 날짜 (그날의 도안). 탭·날짜 정보가 없는 도안은 라이브러리에 남는다.
+# 12월 1일 ~ 31일 하루에 하나씩 — 원래 있던 8개는 날짜를 그대로 둔다(진행 기록 보존).
 DAILY_DAY = {
     'xmastree': 1,
+    'santahat': 2,
+    'reindeer': 3,
     'ornament': 4,
+    'candle': 5,
+    'wreath': 6,
     'snowman': 7,
+    'snowflake': 8,
+    'scarf': 9,
+    'hotchoco': 10,
     'mittens': 11,
+    'gingerhouse': 12,
+    'bethstar': 13,
+    'snowglobe': 14,
     'stocking': 15,
+    'walnutpie': 16,
+    'fireplace': 17,
+    'penguin': 18,
     'giftbox': 19,
+    'polarbear': 20,
+    'owl': 21,
     'ginger': 22,
+    'snowpine': 23,
     'bell': 24,
+    'trumpet': 25,
+    'newyearclock': 26,
+    'toast': 27,
+    'fireworks': 28,
+    'firecracker': 29,
+    'beanie': 30,
+    'sleigh': 31,
 }
 
 # 배경 위에 떠 있는 그림은 칸으로 줄이기 전에 그림 둘레를 먼저 잘라
@@ -450,11 +498,14 @@ def crop_to_content(px, w, h):
     return out, x1 - x0 + 1, y1 - y0 + 1
 
 
-def crop_to_subject(im, n, tol=42.0, resample=Image.LANCZOS):
+def crop_to_subject(im, n, tol=42.0, resample=Image.LANCZOS, with_meta=False):
     """단색 배경을 잘라 내고, 그림에 꼭 맞춰 n×n 칸 판 가운데에 놓는다.
 
     사진을 그대로 n×n 으로 줄이면 그림 둘레의 빈 배경이 칸을 잡아먹어
     작은 장식·별·눈이 뭉개진다. 먼저 잘라 두면 같은 칸 수로도 훨씬 선명하다.
+
+    with_meta=True 이면 칸 좌표 → 원화 픽셀 좌표를 되짚을 수 있는 meta 를 함께 돌려준다
+    (고해상도 카드 스케치를 원화에서 직접 잘라 오기 위해).
     """
     a = np.asarray(im.convert('RGB')).astype(np.float32)
     h, w, _ = a.shape
@@ -466,7 +517,7 @@ def crop_to_subject(im, n, tol=42.0, resample=Image.LANCZOS):
     fg = gap > tol
     ys, xs = np.where(fg)
     if not len(xs):
-        return None, tuple(int(v) for v in bg)
+        return (None, tuple(int(v) for v in bg), None) if with_meta else (None, tuple(int(v) for v in bg))
     pad = int(min(h, w) * 0.015)
     x0, x1 = max(0, int(xs.min()) - pad), min(w - 1, int(xs.max()) + pad)
     y0, y1 = max(0, int(ys.min()) - pad), min(h - 1, int(ys.max()) + pad)
@@ -475,7 +526,11 @@ def crop_to_subject(im, n, tol=42.0, resample=Image.LANCZOS):
     s = min(n / float(sw), n / float(sh)) * 0.9      # 둘레에 배경 여백을 남긴다
     sub = sub.resize((max(1, int(round(sw * s))), max(1, int(round(sh * s)))), resample)
     canvas = Image.new('RGB', (n, n), tuple(int(v) for v in bg))
-    canvas.paste(sub, ((n - sub.size[0]) // 2, (n - sub.size[1]) // 2))
+    px_, py_ = (n - sub.size[0]) // 2, (n - sub.size[1]) // 2
+    canvas.paste(sub, (px_, py_))
+    meta = {'x0': x0, 'y0': y0, 's': s, 'px': px_, 'py': py_, 'w': w, 'h': h}
+    if with_meta:
+        return canvas, tuple(int(v) for v in bg), meta
     return canvas, tuple(int(v) for v in bg)
 
 
@@ -635,9 +690,10 @@ def build_small(spec):
     im = Image.open(src).convert('RGB')
     im = tint_background(im)
     # 근접 이웃으로 줄여 원화의 색을 그대로 한 칸 한 칸에 담는다 (회색 번짐 없음)
-    pre, _bgc = crop_to_subject(im, n, resample=Image.NEAREST)
+    pre, _bgc, meta = crop_to_subject(im, n, resample=Image.NEAREST, with_meta=True)
     if pre is None:
         pre = im.resize((n, n), Image.LANCZOS)
+        meta = None
 
     # 원화가 이미 팔레트 그림이라 색을 새로 뽑지 않고 그대로 센다.
     # (MEDIANCUT 은 큰 단색 면을 여러 비슷한 색으로 쪼개고, 작은 금색 별은 삼켜 버린다)
@@ -689,7 +745,20 @@ def build_small(spec):
     px = prune_fragments(px, n, 0.12, 12)
     px = clean_gray_edge(px, n, cols)
     px = merge_specks(px, n, rgb_of, 3, 85.0)
+    bbox = content_bbox(px, n, n)
     px, w, h = crop_to_content(px, n, n)
+
+    # 카드 미리보기도 라이브러리와 같은 7× 고해상도 스케치로 — 원화에서 도안과 같은
+    # 사각형만큼 다시 잘라 와 그림 결이 살아 있게 한다.
+    thumb_path = None
+    if meta:
+        bx0, by0, bx1, by1 = bbox
+        m, s = meta, meta['s']
+        region = (m['x0'] + (bx0 - m['px']) / s,
+                  m['y0'] + (by0 - m['py']) / s,
+                  m['x0'] + (bx1 + 1 - m['px']) / s,
+                  m['y0'] + (by1 + 1 - m['py']) / s)
+        thumb_path = write_thumb(pid, n, bbox, px, w, h, region=region)
 
     counts = {}
     for v in px:
@@ -727,6 +796,8 @@ def build_small(spec):
     out = {'id': pid, 'name': name, 'emoji': emoji, 'theme': theme,
            'difficulty': diff, 'w': w, 'h': h, 'total': total,
            'colors': colors, 'grid': grid, 'sig': sig}
+    if thumb_path:
+        out['thumb'] = thumb_path
     if pid in DAILY_DAY:
         out['tab'] = 'daily'
         out['day'] = DAILY_DAY[pid]
@@ -742,27 +813,47 @@ def _lstar(im):
     return np.where(y > 0.008856, 116.0 * np.power(y, 1.0 / 3.0) - 16.0, 903.3 * y)
 
 
-def write_thumb(pid, n, bbox, px, w, h, k=THUMB_K):
+def write_thumb(pid, n, bbox, px, w, h, k=THUMB_K, region=None):
     """카드 미리보기용 고해상도 흑백 스케치를 art/thumb/<id>.png 로 저장한다.
 
     40×40 격자를 그대로 확대하면 그림이 뭉개지므로, 같은 원화를 k배 해상도로
     한 번 더 줄여 '칸보다 섬세한' 밝기 그림을 얻는다. 도안 격자와 같은 좌표·같은
     실루엣을 쓰고, 흑백 대비를 크게 벌리고 윤곽을 진하게 해서
     한눈에 무슨 그림인지 알아볼 수 있게 한다.
+
+    region 이 있으면 (원화에서 미리 잘라 n×n 으로 줄인 일일 도안처럼) 그 원화
+    사각형(x0,y0,x1,y1)을 k× 해상도로 다시 잘라 스케치를 만든다. 그래야 라이브러리
+    도안과 꼭 같은 7× 선명도가 나온다.
     """
     src = os.path.join(SRC, pid + '.jpg')
     if not os.path.exists(src):
         src = os.path.join(SRC, pid + '.png')
     im = Image.open(src).convert('RGB')
-    big = n * k
-    im = im.resize((big, big), Image.LANCZOS)
-    im = im.filter(ImageFilter.GaussianBlur(1.2 * k / 6.0))
-    im = ImageEnhance.Color(im).enhance(1.02)
-    im = ImageEnhance.Contrast(im).enhance(1.06)
-    im = im.filter(ImageFilter.UnsharpMask(radius=2 * k / 6.0, percent=130, threshold=2))
+    if region is not None:
+        box = tuple(int(round(v)) for v in region)
+        box = (max(0, box[0]), max(0, box[1]), min(im.size[0], box[2]), min(im.size[1], box[3]))
+        im = im.crop(box).resize((w * k, h * k), Image.LANCZOS)
+        im = im.filter(ImageFilter.GaussianBlur(1.2 * k / 6.0))
+        im = ImageEnhance.Color(im).enhance(1.02)
+        im = ImageEnhance.Contrast(im).enhance(1.06)
+        im = im.filter(ImageFilter.UnsharpMask(radius=2 * k / 6.0, percent=130, threshold=2))
+        L = _lstar(im)
+        gy, gx = np.gradient(np.asarray(im.convert('L'), dtype=np.float32))
+    else:
+        big = n * k
+        im = im.resize((big, big), Image.LANCZOS)
+        im = im.filter(ImageFilter.GaussianBlur(1.2 * k / 6.0))
+        im = ImageEnhance.Color(im).enhance(1.02)
+        im = ImageEnhance.Contrast(im).enhance(1.06)
+        im = im.filter(ImageFilter.UnsharpMask(radius=2 * k / 6.0, percent=130, threshold=2))
 
-    x0, y0, _x1, _y1 = bbox
-    L = _lstar(im)[y0 * k:(y0 + h) * k, x0 * k:(x0 + w) * k]
+        x0, y0, _x1, _y1 = bbox
+        L = _lstar(im)[y0 * k:(y0 + h) * k, x0 * k:(x0 + w) * k]
+
+        # 윤곽을 살작 진하게 — 칸 경계가 아니라 원화의 선을 따라가므로 그림이 또렷해진다
+        gy, gx = np.gradient(np.asarray(im.convert('L'), dtype=np.float32))
+        gx = gx[y0 * k:(y0 + h) * k, x0 * k:(x0 + w) * k]
+        gy = gy[y0 * k:(y0 + h) * k, x0 * k:(x0 + w) * k]
 
     # 사람이 보는 밝기 범위로 늘려 흰 바탕·진한 윤곽의 선명한 스케치를 만든다
     p2, p98 = np.percentile(L, 2.0), np.percentile(L, 98.0)
@@ -774,10 +865,6 @@ def write_thumb(pid, n, bbox, px, w, h, k=THUMB_K):
                       .filter(ImageFilter.GaussianBlur(1.6)), dtype=np.float32)
     g = g + 0.16 * (g - soft)
 
-    # 윤곽을 살작 진하게 — 칸 경계가 아니라 원화의 선을 따라가므로 그림이 또렷해진다
-    gy, gx = np.gradient(np.asarray(im.convert('L'), dtype=np.float32))
-    gx = gx[y0 * k:(y0 + h) * k, x0 * k:(x0 + w) * k]
-    gy = gy[y0 * k:(y0 + h) * k, x0 * k:(x0 + w) * k]
     edge = np.clip((np.hypot(gx, gy) - 8.0) / 30.0, 0.0, 1.0) ** 1.2
     g = g * (1.0 - 0.45 * edge)
 

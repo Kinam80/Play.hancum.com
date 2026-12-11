@@ -55,7 +55,7 @@
       <span class="daily-seal" aria-hidden="true">12월</span>
       <p class="daily-kicker" id="dailyDate">12월의 일일 도안</p>
       <h2>🎄 12월의 일일 도안</h2>
-      <p class="daily-sub">겨울·크리스마스 도안을 로그인 없이 바로 놓아 보세요.<br>12월의 크리스마스 날짜에 맞춰 하나씩 준비했어요.</p>
+      <p class="daily-sub">12월 1일부터 31일까지, 하루에 하나씩 열리는 도안이에요.<br>오늘까지의 도안은 바로 놓을 수 있고, 다음 날짜는 그날이 되면 저절로 열립니다.</p>
       <button type="button" class="daily-today hidden" id="dailyTodayBtn">
         <span class="daily-today-emoji" id="dailyTodayEmoji">🧤</span>
         <span class="daily-today-text">
@@ -66,8 +66,8 @@
       </button>
     </div>
     <div class="daily-row">
-      <span class="daily-row-label">12월 도안</span>
-      <span class="daily-row-count" id="dailyRowCount">8개</span>
+      <span class="daily-row-label">12월 1일 ~ 31일</span>
+      <span class="daily-row-count" id="dailyRowCount">31개</span>
     </div>
   </section>
 
@@ -76,6 +76,8 @@
   <footer class="gallery-foot">
     <p>숫자를 누르면 이어진 같은 번호가 한 번에 채워져요.<br>한 색을 다 채우면 다음 실로 저절로 넘어갑니다.</p>
   </footer>
+
+  <div id="galleryToast" class="g-toast" role="status" aria-live="polite"></div>
 </main>
 
 <!-- 하단 탭 — 목록(라이브러리 · 일일)에서만 보이고, 도안을 열면 숨긴다 -->
@@ -88,7 +90,7 @@
     <button type="button" class="tab-btn" id="tabDaily" role="tab" aria-pressed="false" aria-selected="false">
       <span class="tab-ico" aria-hidden="true">🗓</span>
       <span class="tab-label">일일</span>
-      <span class="tab-new" id="tabDailyNew" aria-hidden="true">12</span>
+      <span class="tab-new hidden" id="tabDailyNew" aria-hidden="true">0</span>
     </button>
   </div>
 </nav>
