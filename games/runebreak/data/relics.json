@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "gameId": "runebreak",
+  "types": [
+    { "id": "flame",     "name": "화염석",   "color": "#ef5a45", "light": "#ff9a7a", "deep": "#9c2418", "emblem": "flame",   "glyph": "🔥" },
+    { "id": "water",     "name": "물의 수정", "color": "#3f8fe0", "light": "#8ccbff", "deep": "#1a4f96", "emblem": "wave",    "glyph": "💧" },
+    { "id": "life",      "name": "생명의 보석", "color": "#45b56a", "light": "#8fe8ab", "deep": "#1b683c", "emblem": "leaf",    "glyph": "🌿" },
+    { "id": "lightning", "name": "번개의 룬", "color": "#f0b53c", "light": "#ffe08c", "deep": "#a26a10", "emblem": "bolt",    "glyph": "⚡" },
+    { "id": "magic",     "name": "마력석",   "color": "#9a6ce8", "light": "#cfadff", "deep": "#54279c", "emblem": "star",    "glyph": "✦" },
+    { "id": "moon",      "name": "달의 파편", "color": "#c3cfe2", "light": "#ffffff", "deep": "#6f7e9a", "emblem": "crescent","glyph": "🌙" },
+    { "id": "rainbow",   "name": "무지개 수정", "color": "#63d4c4", "light": "#c7fff4", "deep": "#2a8d84", "emblem": "rainbow", "glyph": "🌈", "wild": true },
+    { "id": "key",       "name": "열쇠 룬",   "color": "#e8b451", "light": "#ffe3a6", "deep": "#8a5a12", "emblem": "key",     "glyph": "🗝" },
+    { "id": "bomb",      "name": "폭발 룬",   "color": "#e8663c", "light": "#ffb08a", "deep": "#7c2410", "emblem": "bomb",    "glyph": "💥" }
+  ],
+  "sealColors": ["flame", "water", "life", "lightning", "magic", "moon"]
+}
