@@ -1594,6 +1594,7 @@
      흑백 스케치는 도안 격자와 같은 좌표로 그린 고해상도 그림(art/thumb/*.png)을
      칸보다 섬세하게 보여 줘서, 40칸짜리 도안도 무슨 그림인지 한눈에 알아본다. */
   var THUMB_SIZE = 320;
+  var THUMB_WASH = 0.62;      // 스케치 위에 실 색을 덮는 정도 (남은 결이 비쳐 실물 십자수처럼 보인다)
   var thumbCache = {};        // id -> { img, ready, failed, base }
   var thumbCards = {};        // id -> { canvas, p, entry, fullColor } (지금 화면의 카드)
 
@@ -1669,9 +1670,10 @@
     var ox = Math.floor((size - cellPx * p.w) / 2), oy = Math.floor((size - cellPx * p.h) / 2);
     var step = cellPx / 7;
 
+    var base = null;
     if (!fullColor) {
       thumbCards[p.id] = { canvas: canvas, p: p, entry: entry, fullColor: fullColor };
-      var base = p.thumb ? thumbBase(p, ox, oy, cellPx) : null;
+      base = p.thumb ? thumbBase(p, ox, oy, cellPx) : null;
       if (base) ctx.drawImage(base, 0, 0);
       else paintGridSketch(ctx, p, entry, ox, oy, cellPx, step);
     }
@@ -1685,7 +1687,10 @@
       var px = ox + (i % p.w) * cellPx, py = oy + ((i / p.w) | 0) * cellPx;
       var w = Math.ceil(cellPx), h = Math.ceil(cellPx);
       ctx.fillStyle = p.colors[num - 1].hex;
+      // 스케치 위에 놓은 칸을 실 색으로 살짝 비춰 칠한다 — 칸 안의 결이 남아 완성작이 실물처럼 보인다
+      ctx.globalAlpha = (base && !fullColor) ? THUMB_WASH : 1;
       ctx.fillRect(px, py, w, h);
+      ctx.globalAlpha = 1;
       // 실이 놓인 결
       ctx.strokeStyle = 'rgba(255,255,255,.20)';
       ctx.lineWidth = step * 1.1;
