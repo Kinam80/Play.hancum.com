@@ -47,7 +47,7 @@
   /* ---------------------------------------------------------- 머리 */
   .top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
   h1{margin:0;font-size:23px;letter-spacing:-.7px;font-weight:900;color:var(--ink)}
-  .lede{margin:5px 0 0;font-size:13px;line-height:1.55;color:var(--ink-soft);font-weight:600}
+  .lede{margin:5px 0 0;font-size:13px;line-height:1.55;color:var(--ink-soft);font-weight:600;word-break:keep-all}
   .back{
     flex:none;display:inline-flex;align-items:center;gap:4px;margin-top:2px;
     padding:8px 13px;border-radius:99px;text-decoration:none;
@@ -66,7 +66,7 @@
     box-shadow:0 3px 10px rgba(150,120,80,.07);
   }
   .notice .ico{font-size:17px;line-height:1.15;flex:none}
-  .notice p{margin:0;font-size:12.5px;line-height:1.62;color:#6b543c;font-weight:600}
+  .notice p{margin:0;font-size:12.5px;line-height:1.62;color:#6b543c;font-weight:600;word-break:keep-all}
   .notice strong{color:var(--accent-dark);font-weight:900}
   .notice .sub{display:block;margin-top:3px;font-size:11.5px;color:#8a7458;font-weight:600}
 
@@ -122,7 +122,7 @@
     opacity:0;transform:scale(.85);transition:opacity .25s ease,transform .25s ease;
   }
   .sample.done .done-chip{opacity:1;transform:none}
-  .desc{margin:9px 2px 10px;font-size:12.5px;line-height:1.58;color:var(--ink-soft);font-weight:600}
+  .desc{margin:9px 2px 10px;font-size:12.5px;line-height:1.58;color:var(--ink-soft);font-weight:600;word-break:keep-all}
   .desc b{color:var(--accent-dark);font-weight:800}
 
   .stage{
@@ -139,7 +139,7 @@
     pointer-events:none;transition:opacity .35s ease,transform .35s ease;
     animation:hintPulse 2.4s ease-in-out infinite;
   }
-  .hint.gone{opacity:0;transform:translate(-50%,-50%) scale(.94)}
+  .hint.gone{animation:none;opacity:0;transform:translate(-50%,-50%) scale(.94)}
   @keyframes hintPulse{0%,100%{opacity:.92}50%{opacity:.62}}
 
   .foot{display:flex;align-items:center;gap:7px;margin-top:10px;padding:0 1px}
@@ -394,7 +394,7 @@ StitchSound.prototype.playStyle = function(style, at, times){
     [0,0,1,1,1,0,0],
     [0,0,0,1,0,0,0]
   ];
-  var COLORS = { 1:'#c2453f', 2:'#e2928a' };
+  var COLORS = { 1:'#c2453f', 2:'#d9736c' };
 
   var CELLS = [];
   for (var r = 0; r < N; r++) for (var c = 0; c < N; c++)
@@ -422,6 +422,12 @@ StitchSound.prototype.playStyle = function(style, at, times){
   ];
 
   /* ------------------------------------------------------------- 도우미 */
+  // 화면 동작만 천천히 확인하고 싶을 때: samples.html?slow=3 (소리는 재생되지 않음)
+  var SPEED = (function(){
+    var v = parseFloat(new URLSearchParams(location.search).get('slow'));
+    return isFinite(v) && v > 0 ? Math.min(8, Math.max(0.25, v)) : 1;
+  })();
+
   function clamp(v, a, b){ return v < a ? a : (v > b ? b : v); }
   function lerp(a, b, t){ return a + (b - a) * t; }
   function easeOutCubic(t){ return 1 - Math.pow(1 - t, 3); }
@@ -487,10 +493,10 @@ StitchSound.prototype.playStyle = function(style, at, times){
     c.width = 8; c.height = 8;
     var x = c.getContext('2d');
     x.fillStyle = '#fbf7ee'; x.fillRect(0, 0, 8, 8);
-    x.fillStyle = 'rgba(198,178,148,0.16)'; x.fillRect(0, 0, 8, 3);
-    x.fillStyle = 'rgba(198,178,148,0.10)'; x.fillRect(0, 4, 8, 2);
-    x.fillStyle = 'rgba(255,255,255,0.55)'; x.fillRect(0, 3, 8, 1);
-    x.fillStyle = 'rgba(198,178,148,0.18)'; x.fillRect(3, 0, 2, 8);
+    x.fillStyle = 'rgba(198,178,148,0.075)'; x.fillRect(0, 0, 8, 3);
+    x.fillStyle = 'rgba(198,178,148,0.05)'; x.fillRect(0, 4, 8, 2);
+    x.fillStyle = 'rgba(255,255,255,0.35)'; x.fillRect(0, 3, 8, 1);
+    x.fillStyle = 'rgba(198,178,148,0.09)'; x.fillRect(3, 0, 2, 8);
     return ctx.createPattern(c, 'repeat');
   }
 
@@ -559,16 +565,16 @@ StitchSound.prototype.playStyle = function(style, at, times){
 
   Card.prototype.layout = function(){
     var w = this.w, h = this.h;
-    var gw = Math.min(w * 0.70, h * 0.70);
+    var gw = Math.min(w * 0.74, h * 0.74);
     this.gw = gw;
     this.cell = gw / N;
     this.gx = (w - gw) / 2;
     this.gy = Math.max(10, h * 0.035);
-    this.spoolW = this.cell * 1.10;
-    this.spoolH = this.cell * 1.52;
+    this.spoolW = this.cell * 1.20;
+    this.spoolH = this.cell * 1.62;
     this.spool = {
       x: w / 2,
-      y: this.gy + gw + Math.max(26, (h - (this.gy + gw)) * 0.52)
+      y: this.gy + gw + Math.max(24, (h - (this.gy + gw)) * 0.50)
     };
     this.threadColor = COLORS[1];
   };
@@ -656,49 +662,52 @@ StitchSound.prototype.playStyle = function(style, at, times){
     var list = this.order(todo, col, row);
     if (!list.length) return;
 
-    var cascadeAt = t0 + cfg.flight;
+    var fl = cfg.flight * SPEED, st = cfg.stagger * SPEED, cd = cfg.cellDur * SPEED;
+    var hd = cfg.hold * SPEED, rl = cfg.reel * SPEED;
+
+    var cascadeAt = t0 + fl;
     var first = this.cellCenter(row, col);
     var mouth = this.spoolMouth();
 
     // 실가닥: 처음엔 누른 칸으로, 그 다음엔 채워지는 칸의 선두를 따라간다
     this.thread = {
       t0: t0,
-      flight: cfg.flight,
+      flight: fl,
       mouth: mouth,
       path: [{ t: cascadeAt, x: first.x, y: first.y, row: row, col: col }],
-      endT: cascadeAt + (list.length - 1) * cfg.stagger,
-      hold: cfg.hold,
-      reelDur: cfg.reel,
+      endT: cascadeAt + (list.length - 1) * st,
+      hold: hd,
+      reelDur: rl,
       mode: cfg.mode,
       ribbon: cfg.ribbon,
-      cellDur: cfg.cellDur,
+      cellDur: cd,
       ribbonColor: COLORS[num],
       seed: Math.random()
     };
     for (var k = 0; k < list.length; k++) {
       var cc = this.cellCenter(list[k].row, list[k].col);
-      this.thread.path.push({ t: cascadeAt + k * cfg.stagger, x: cc.x, y: cc.y });
+      this.thread.path.push({ t: cascadeAt + k * st, x: cc.x, y: cc.y });
     }
 
-    if (kit) {
-      var times = list.map(function(o, kk){ return at + (cascadeAt - t0) / 1000 + kk * cfg.stagger / 1000; });
+    if (kit && SPEED === 1) {
+      var times = list.map(function(o, kk){ return at + (cascadeAt - t0) / 1000 + kk * st / 1000; });
       kit.playStyle(cfg.n, at, times);
     }
 
     for (var j = 0; j < list.length; j++) {
-      this.cells[list[j].idx] = { t0: cascadeAt + j * cfg.stagger, dur: cfg.cellDur, k: j };
+      this.cells[list[j].idx] = { t0: cascadeAt + j * st, dur: cd, k: j };
     }
     this.filled += list.length;
     this.countEl.textContent = this.filled + ' / ' + TOTAL;
 
-    var end = cascadeAt + (list.length - 1) * cfg.stagger + cfg.cellDur + cfg.hold + cfg.reel + 120;
+    var end = cascadeAt + (list.length - 1) * st + cd + hd + rl + 120;
     this.busyUntil = end;
     this.dirty = true;
     kick();
 
     if (this.filled >= TOTAL) {
       var el = this.el;
-      setTimeout(function(){ el.classList.add('done'); }, Math.max(0, end - now - cfg.reel));
+      setTimeout(function(){ el.classList.add('done'); }, Math.max(0, end - now - rl));
     }
   };
 
@@ -768,7 +777,7 @@ StitchSound.prototype.playStyle = function(style, at, times){
     var gx = this.gx, gy = this.gy, gw = this.gw;
 
     // 아이다 천 격자
-    ctx.strokeStyle = 'rgba(186,166,138,0.40)';
+    ctx.strokeStyle = 'rgba(178,155,124,0.34)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     for (var i = 0; i <= N; i++) {
@@ -780,8 +789,8 @@ StitchSound.prototype.playStyle = function(style, at, times){
     ctx.stroke();
 
     // 아이다 구멍
-    ctx.fillStyle = 'rgba(158,136,108,0.48)';
-    var hr = Math.max(1, cell * 0.042);
+    ctx.fillStyle = 'rgba(150,127,99,0.55)';
+    var hr = Math.max(1, cell * 0.05);
     for (var rr2 = 0; rr2 <= N; rr2++) for (var cc2 = 0; cc2 <= N; cc2++) {
       ctx.beginPath();
       ctx.arc(gx + cc2 * cell, gy + rr2 * cell, hr, 0, Math.PI * 2);
