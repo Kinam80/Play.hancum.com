@@ -43,16 +43,17 @@ const GAMES = [
   },
 
   {
-    id: 'soon-puzzle',
-    status: 'soon',
-    emoji: '🧩',
-    title: '퍼즐 게임 준비 중',
-    subtitle: 'Coming Soon',
-    desc: '머리를 쓰는 퍼즐 게임을 한 땀씩 만들고 있어요.',
+    id: 'runebreak',
+    status: 'live',
+    emoji: '🪨',
+    title: '룬브레이크',
+    subtitle: 'RUNEBREAK',
+    desc: '겹겹이 쌓인 고대 유물을 꺼내 같은 룬 3개를 맞추세요. 폭발 룬·열쇠 봉인·얼음·무지개 수정을 풀어 20개 스테이지를 정복하는 판타지 퍼즐.',
     categories: ['퍼즐'],
-    meta: ['퍼즐', '준비 중'],
-    href: null,
-    cta: '준비 중'
+    meta: ['20 스테이지', '4중 레이어', '로그인 없이'],
+    href: './games/runebreak/',
+    cta: '바로 플레이',
+    preview: { kind: 'runebreak' }
   },
 
   {

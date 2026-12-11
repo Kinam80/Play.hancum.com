@@ -1,0 +1,378 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+RUNEBREAK 스테이지 검증기 (Stage Solver / Verifier)
+=====================================================
+
+`data/stages.json` 의 모든 스테이지를 실제 게임 규칙으로 시뮬레이션하여
+"클리어 가능한 선택 순서가 최소 1개 존재" 함을 증명한다.
+
+시뮬레이션하는 규칙
+  * 레이어: 위층(더 높은 l) 유물과 사각형이 겹치면 아래 유물은 선택 불가
+  * 7칸 인벤토리, 같은 기본 유물 3개 → 자동 제거
+  * 무지개 수정(rainbow): 와일드카드로 어떤 기본 유물과도 매칭
+  * 폭발 룬(bomb): 선택하면 3×3 칸(중심 기준 반칸 3 이내)의 유물을 제거
+  * 열쇠 룬(key): 선택하면 같은 색상 봉인(seal)을 모두 해제 (슬롯을 차지하지 않음)
+  * 얼음 봉인(ice): 매치가 일어날 때마다 1씩 녹고, 0이 되면 선택 가능
+  * 인벤토리 7칸이 가득 차 더 이상 선택할 수 없으면 실패(탐색에서 제외)
+  * 기본 유물·무지개 수정이 하나도 남지 않으면 클리어
+
+사용법
+    python3 verify_stages.py                 # 20개 전체 검증 + 요약 표
+    python3 verify_stages.py --stage 7       # 특정 스테이지의 해답 경로까지 출력
+    python3 verify_stages.py --data path.json
+    python3 verify_stages.py --json          # 기계 판독용 결과
+
+종료 코드: 모든 스테이지가 검증되면 0, 하나라도 실패하면 1.
+"""
+
+import argparse
+import json
+import os
+import sys
+import time
+
+BASE_TYPES = ("flame", "water", "life", "lightning", "magic", "moon")
+SLOT_CAP = 7
+BOMB_RADIUS = 2  # 반칸 단위 (유물 중심끼리 2 = 1칸 → 3×3칸)
+
+
+class Puzzle:
+    """한 스테이지의 불변 정보(타일 배치/가림 관계)를 담는다."""
+
+    def __init__(self, stage):
+        self.stage = stage
+        ts = stage.get("tiles") or []
+        if not ts:
+            raise ValueError("stage %r has no tiles" % stage.get("id"))
+        self.n = len(ts)
+        self.c = [int(t["c"]) for t in ts]
+        self.r = [int(t["r"]) for t in ts]
+        self.l = [int(t.get("l", 0)) for t in ts]
+        self.t = [t["t"] for t in ts]
+        self.keyc = [t.get("keyColor") for t in ts]
+        self.seal = [t.get("seal") for t in ts]
+        self.ice0 = [int(t.get("ice", 0) or 0) for t in ts]
+        self.cidx = {name: i for i, name in enumerate(BASE_TYPES)}
+
+        self.base_mask = 0
+        for i, tp in enumerate(self.t):
+            if tp in self.cidx or tp == "rainbow":
+                self.base_mask |= 1 << i
+
+        # above[i] = i 를 덮고 있는(더 높은 레이어에서 겹치는) 타일 비트마스크
+        self.above = [0] * self.n
+        for i in range(self.n):
+            ci, ri = self.c[i], self.r[i]
+            for j in range(self.n):
+                if self.l[j] <= self.l[i]:
+                    continue
+                if ci < self.c[j] + 2 and self.c[j] < ci + 2 and ri < self.r[j] + 2 and self.r[j] < ri + 2:
+                    self.above[i] |= 1 << j
+
+        # 폭발 룬이 지우는 영역
+        self.area = [0] * self.n
+        for i in range(self.n):
+            if self.t[i] != "bomb":
+                continue
+            m = 0
+            for j in range(self.n):
+                if abs(self.c[j] - self.c[i]) <= BOMB_RADIUS and abs(self.r[j] - self.r[i]) <= BOMB_RADIUS:
+                    m |= 1 << j
+            self.area[i] = m
+
+    # ---------------------------------------------------------------- 상태
+    def available(self, mask, unlocked, ice):
+        out = []
+        m = mask
+        while m:
+            b = m & -m
+            i = b.bit_length() - 1
+            m ^= b
+            if mask & self.above[i]:
+                continue
+            s = self.seal[i]
+            if s is not None:
+                ci = self.cidx.get(s)
+                if ci is None or not (unlocked >> ci) & 1:
+                    continue
+            if ice[i] > 0:
+                continue
+            out.append(i)
+        return out
+
+    def resolve(self, inv, wild):
+        """인벤토리에서 가능한 매칭을 모두 처리. (inv, wild, chain_count)"""
+        chains = 0
+        while True:
+            k = -1
+            for t in range(6):
+                if inv[t] >= 3:
+                    k = t
+                    break
+            if k >= 0:
+                inv = list(inv)
+                inv[k] -= 3
+                inv = tuple(inv)
+                chains += 1
+                continue
+            if wild >= 3:
+                wild -= 3
+                chains += 1
+                continue
+            if wild >= 1:
+                k = -1
+                for t in range(6):
+                    if inv[t] == 2:
+                        k = t
+                        break
+                if k >= 0:
+                    inv = list(inv)
+                    inv[k] = 0
+                    inv = tuple(inv)
+                    wild -= 1
+                    chains += 1
+                    continue
+            if wild >= 2:
+                k = -1
+                for t in range(6):
+                    if inv[t] == 1:
+                        k = t
+                        break
+                if k >= 0:
+                    inv = list(inv)
+                    inv[k] = 0
+                    inv = tuple(inv)
+                    wild -= 2
+                    chains += 1
+                    continue
+            break
+        return inv, wild, chains
+
+    def apply(self, mask, inv, wild, unlocked, ice, i):
+        """타일 i 를 선택했을 때의 새 상태. (mask, inv, wild, unlocked, ice, chains)"""
+        tp = self.t[i]
+        nmask = mask & ~(1 << i)
+
+        if tp == "bomb":
+            nmask &= ~self.area[i]
+            return nmask, inv, wild, unlocked, ice, 0
+
+        if tp == "key":
+            col = self.keyc[i]
+            ci = self.cidx.get(col)
+            if ci is not None:
+                unlocked = unlocked | (1 << ci)
+            return nmask, inv, wild, unlocked, ice, 0
+
+        if tp == "rainbow":
+            wild += 1
+        else:
+            ci = self.cidx.get(tp)
+            if ci is None:
+                raise ValueError("unknown relic type %r in stage %r" % (tp, self.stage.get("id")))
+            inv = list(inv)
+            inv[ci] += 1
+            inv = tuple(inv)
+
+        inv, wild, chains = self.resolve(inv, wild)
+        if chains:
+            ice = tuple((v - 1 if v > 0 else 0) for v in ice)
+        return nmask, inv, wild, unlocked, ice, chains
+
+    def won(self, mask):
+        return (mask & self.base_mask) == 0
+
+    # ---------------------------------------------------------------- 탐색
+    def _move_score(self, mask, inv, wild, unlocked, ice, i):
+        tp = self.t[i]
+        s = 0.0
+        if tp in self.cidx:
+            cnt = inv[self.cidx[tp]]
+            s = 120.0 if cnt == 2 else (80.0 if cnt == 1 else 30.0)
+        elif tp == "rainbow":
+            s = 110.0 if (wild == 2 or 2 in inv) else 65.0
+        elif tp == "key":
+            col = self.keyc[i]
+            ci = self.cidx.get(col)
+            need = False
+            if ci is not None and not (unlocked >> ci) & 1:
+                j = 0
+                while j < self.n:
+                    if (mask >> j) & 1 and self.seal[j] == col:
+                        need = True
+                        break
+                    j += 1
+            s = 95.0 if need else 20.0
+        elif tp == "bomb":
+            s = 45.0
+        # 이 타일을 치우면 새로 열리는 타일 수
+        opened = 0
+        rest = mask & ~(1 << i)
+        m = rest
+        while m:
+            b = m & -m
+            j = b.bit_length() - 1
+            m ^= b
+            if (mask & self.above[j]) and not (rest & self.above[j]):
+                opened += 1
+        return s + opened * 3.0
+
+    def solve(self, node_limit=300000, time_limit=20.0, need_path=True):
+        t0 = time.time()
+        failed = set()
+        self.nodes = 0
+        path = []
+        total_tiles = sum(1 for i in range(self.n) if self.t[i] in self.cidx or self.t[i] == "rainbow")
+
+        def dfs(mask, inv, wild, unlocked, ice, slots_peak):
+            if self.won(mask):
+                return True
+            if sum(inv) + wild >= SLOT_CAP:
+                return False
+            self.nodes += 1
+            if self.nodes > node_limit or (time.time() - t0) > time_limit:
+                raise TimeoutError("node/time limit")
+
+            cands = self.available(mask, unlocked, ice)
+            cands.sort(key=lambda i: -self._move_score(mask, inv, wild, unlocked, ice, i))
+            for i in cands:
+                nmask, ninv, nwild, nun, nice, chains = self.apply(mask, inv, wild, unlocked, ice, i)
+                if not self.won(nmask) and sum(ninv) + nwild >= SLOT_CAP:
+                    continue
+                key = (nmask, ninv, nwild, nun, nice)
+                if key in failed:
+                    continue
+                path.append(i)
+                added = 1 if (self.t[i] in self.cidx or self.t[i] == "rainbow") else 0
+                if dfs(nmask, ninv, nwild, nun, nice, max(slots_peak, sum(inv) + wild + added)):
+                    return True
+                path.pop()
+                failed.add(key)
+            return False
+
+        ice0 = tuple(self.ice0)
+        solved = False
+        try:
+            solved = dfs((1 << self.n) - 1, (0,) * 6, 0, 0, ice0, 0)
+        except TimeoutError:
+            solved = False
+
+        # 경로의 슬롯 최고 사용량/매치 수 계산
+        peak = 0
+        inv = (0,) * 6
+        wild = 0
+        unlocked = 0
+        ice = tuple(self.ice0)
+        mask = (1 << self.n) - 1
+        matches = 0
+        for i in path:
+            added = 1 if (self.t[i] in self.cidx or self.t[i] == "rainbow") else 0
+            peak = max(peak, sum(inv) + wild + added)
+            mask, inv, wild, unlocked, ice, chains = self.apply(mask, inv, wild, unlocked, ice, i)
+            if chains:
+                matches += 1
+        if not need_path:
+            path = []
+        return {
+            "solved": solved,
+            "moves": len(path),
+            "peak": peak,
+            "matches": matches,
+            "nodes": self.nodes,
+            "seconds": round(time.time() - t0, 2),
+            "path": path,
+            "total_tiles": total_tiles,
+        }
+
+
+# --------------------------------------------------------------------- 검증
+def find_data(explicit=None):
+    if explicit:
+        return explicit
+    here = os.path.dirname(os.path.abspath(__file__))
+    return os.path.join(here, "data", "stages.json")
+
+
+def verify(data_path, node_limit=300000, time_limit=20.0, only=None):
+    with open(data_path, "r", encoding="utf-8") as fp:
+        data = json.load(fp)
+    stages = data.get("stages", [])
+    results = []
+    for st in stages:
+        sid = st.get("id")
+        if only is not None and sid != only:
+            continue
+        p = Puzzle(st)
+        r = p.solve(node_limit=node_limit, time_limit=time_limit)
+        r.update({"id": sid, "name": st.get("name", ""), "tiles": p.n})
+        results.append(r)
+    return results
+
+
+def describe_tile(p, i):
+    t = p.t[i]
+    extra = ""
+    if p.keyc[i]:
+        extra = "(%s)" % p.keyc[i]
+    if p.seal[i]:
+        extra += "[seal:%s]" % p.seal[i]
+    if p.ice0[i]:
+        extra += "[ice:%d]" % p.ice0[i]
+    return "#%02d %s%s L%d@(%d,%d)" % (i, t, extra, p.l[i], p.c[i], p.r[i])
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="RUNEBREAK stage verifier")
+    ap.add_argument("--data", default=None)
+    ap.add_argument("--stage", type=int, default=None)
+    ap.add_argument("--json", action="store_true")
+    ap.add_argument("--limit", type=int, default=300000)
+    ap.add_argument("--time", type=float, default=20.0)
+    ap.add_argument("--path", action="store_true", help="print the solution path of each stage")
+    args = ap.parse_args(argv)
+
+    data_path = find_data(args.data)
+    if not os.path.exists(data_path):
+        print("stages.json not found: %s" % data_path, file=sys.stderr)
+        return 2
+
+    results = verify(data_path, args.limit, args.time, args.stage)
+
+    if args.json:
+        print(json.dumps(results, ensure_ascii=False, indent=1))
+    else:
+        print("RUNEBREAK — 스테이지 검증 (%s)" % os.path.relpath(data_path))
+        print("-" * 74)
+        print("%-4s %-18s %5s %6s %6s %7s %8s" % ("#", "name", "tiles", "moves", "peak", "nodes", "sec"))
+        print("-" * 74)
+        ok = True
+        for r in results:
+            flag = "OK " if r["solved"] else "FAIL"
+            print("%-4s %-18s %5d %6d %6d %7d %8.2f  %s" % (
+                r["id"], (r["name"] or "")[:18], r["tiles"], r["moves"], r["peak"],
+                r["nodes"], r["seconds"], flag))
+            ok = ok and r["solved"]
+        print("-" * 74)
+        print("%d/%d stages solved" % (sum(1 for r in results if r["solved"]), len(results)))
+        if not ok:
+            print("!! 배포 금지: 풀 수 없는 스테이지가 있습니다.", file=sys.stderr)
+
+        if args.path or args.stage is not None:
+            with open(data_path, "r", encoding="utf-8") as fp:
+                data = json.load(fp)
+            by_id = {s["id"]: s for s in data["stages"]}
+            for r in results:
+                if not r["solved"]:
+                    continue
+                p = Puzzle(by_id[r["id"]])
+                print("\n[stage %s] 해답 %d수" % (r["id"], len(r["path"])))
+                print("  " + " → ".join(describe_tile(p, i) for i in r["path"][:40]))
+                if len(r["path"]) > 40:
+                    print("  …")
+
+    return 0 if all(r["solved"] for r in results) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

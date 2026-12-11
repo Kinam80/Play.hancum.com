@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#141021">
+<meta name="description" content="겹겹이 쌓인 고대 유물을 꺼내 같은 룬 3개를 맞추는 판타지 퍼즐. 폭발 룬·열쇠 봉인·얼음·무지개 수정을 풀어 20개 스테이지를 정복하세요. 로그인 없이 바로 플레이.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>룬브레이크 — 겹친 룬을 깨우는 퍼즐</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23141021'/%3E%3Cpath d='M50 18 74 32v30L50 82 26 62V32z' fill='none' stroke='%23e8b451' stroke-width='5'/%3E%3Cpath d='M50 34 61 56H39z' fill='%23e8b451'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div id="app" class="app">
+
+  <!-- ============================ 스테이지 선택 ============================ -->
+  <main id="screenSelect" class="screen select-screen">
+    <header class="topbar">
+      <a class="home-link" href="../../" aria-label="Play.hancum 전체 게임으로">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
+        <span>전체 게임</span>
+      </a>
+      <div class="coin-pill" id="coinPill" title="모은 룬 조각">
+        <span class="coin-mark" aria-hidden="true"></span>
+        <b id="coinValue">0</b>
+      </div>
+      <button type="button" class="icon-btn" id="btnSoundSelect" aria-label="소리 켜기/끄기">
+        <svg class="i-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.2L12 5.6v12.8L7.2 14.5H4z"/><path d="M15.5 8.4a5 5 0 0 1 0 7.2"/><path d="M18 5.9a8.5 8.5 0 0 1 0 12.2"/></svg>
+        <svg class="i-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.2L12 5.6v12.8L7.2 14.5H4z"/><path d="m16 9.5 5 5m0-5-5 5"/></svg>
+      </button>
+    </header>
+
+    <section class="select-hero">
+      <div class="rune-halo" aria-hidden="true">
+        <svg viewBox="0 0 120 120">
+          <circle cx="60" cy="60" r="55" fill="none" stroke="url(#gold)" stroke-width="1.1"/>
+          <circle cx="60" cy="60" r="47" fill="none" stroke="#e8b451" stroke-width=".7" stroke-dasharray="2 8" opacity=".7"/>
+          <circle cx="60" cy="60" r="34" fill="none" stroke="#e8b451" stroke-width=".6" opacity=".45"/>
+          <g stroke="url(#gold)" stroke-width="2.2" stroke-linecap="round">
+            <path d="M60 2v7"/><path d="M60 111v7"/><path d="M2 60h7"/><path d="M111 60h7"/>
+            <path d="M19 19l5 5"/><path d="M96 96l5 5"/><path d="M101 19l-5 5"/><path d="M24 96l-5 5"/>
+          </g>
+          <defs><linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe6ac"/><stop offset="1" stop-color="#c98a2c"/></linearGradient></defs>
+        </svg>
+      </div>
+      <p class="kicker">고대 유적의 퍼즐</p>
+      <h1 class="wordmark">RUNEBREAK</h1>
+      <p class="tagline">겹친 유물을 꺼내 <b>같은 룬 3개</b>를 맞추고,<br>봉인을 풀어 유적의 심장을 여세요.</p>
+      <div class="summary" id="summary">
+        <div class="sum-item"><b id="sumCleared">0</b><span>클리어</span></div>
+        <i aria-hidden="true"></i>
+        <div class="sum-item"><b id="sumStars">0</b><span>별</span></div>
+        <i aria-hidden="true"></i>
+        <div class="sum-item"><b id="sumLeft">20</b><span>남은 스테이지</span></div>
+      </div>
+    </section>
+
+    <section class="stage-list" aria-labelledby="stageListTitle">
+      <h2 class="sr-only" id="stageListTitle">스테이지 선택</h2>
+      <div class="stage-grid" id="stageGrid"></div>
+    </section>
+
+    <footer class="select-foot">
+      <p>로그인 없이, 하던 곳은 이 브라우저에 자동 저장됩니다.</p>
+      <p class="foot-small">터치·마우스 모두 지원 · 20 스테이지</p>
+    </footer>
+  </main>
+
+  <!-- ============================ 게임 화면 ============================ -->
+  <main id="screenGame" class="screen game-screen" hidden>
+    <header class="game-hud">
+      <button type="button" class="icon-btn" id="btnBack" aria-label="스테이지 목록으로">
+        <svg viewBox="0 0 24 24 " aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <div class="stage-tag" id="hudStageTag">
+        <span class="stage-no" id="hudStageNo">1</span>
+        <div class="stage-meta">
+          <strong id="hudStageName">첫 번째 룬</strong>
+          <small id="hudObjective">남은 유물 12</small>
+        </div>
+      </div>
+      <div class="score-box">
+        <b id="hudScore">0</b>
+        <small>점수</small>
+      </div>
+      <button type="button" class="icon-btn" id="btnPause" aria-label="일시정지">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg>
+      </button>
+    </header>
+
+    <div class="board-area" id="boardArea">
+      <div class="board-frame" id="boardFrame">
+        <canvas id="board" aria-label="룬 퍼즐 보드"></canvas>
+      </div>
+      <div class="objective-pill" id="objectivePill" hidden></div>
+    </div>
+
+    <section class="tray" aria-label="인벤토리와 도구">
+      <div class="slot-row" id="slots"></div>
+      <div class="tool-row">
+        <button type="button" class="tool-btn" data-tool="undo">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7H5v4"/><path d="M5.5 10.5A7 7 0 1 1 12 19"/></svg>
+          <span>되돌리기</span><b data-count="undo">3</b>
+        </button>
+        <button type="button" class="tool-btn" data-tool="hint">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5.9 1.2.9 2h5.2c0-.8.3-1.5.9-2A6 6 0 0 0 12 3z"/></svg>
+          <span>힌트</span><b data-count="hint">3</b>
+        </button>
+        <button type="button" class="tool-btn" data-tool="bomb" id="toolBomb">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="13" r="7"/><path d="M16 8l2.5-2.5"/><path d="M19 5.5V3m0 2.5h2.5"/></svg>
+          <span>폭발</span><b data-count="bomb">0</b>
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <canvas id="fx" aria-hidden="true"></canvas>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</div>
+
+<div class="modal" id="modal" hidden>
+  <div class="modal-card" id="modalCard" role="dialog" aria-modal="true"></div>
+</div>
+
+<noscript>
+  <div class="noscript">룬브레이크를 즐기려면 자바스크립트를 켜 주세요.</div>
+</noscript>
+
+<script src="js/relics.js" defer></script>
+<script src="js/audio.js" defer></script>
+<script src="js/store.js" defer></script>
+<script src="js/rules.js" defer></script>
+<script src="js/solver.js" defer></script>
+<script src="js/engine.js" defer></script>
+<script src="js/ui.js" defer></script>
+<script src="js/main.js" defer></script>
+</body>
+</html>
