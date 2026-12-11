@@ -20,6 +20,7 @@
 
   function boot() {
     if (!global.fetch) { fail('이 브라우저에서는 게임 데이터를 읽을 수 없습니다.'); return; }
+    if (global.RB.Store && global.RB.Store.askPersist) global.RB.Store.askPersist();
     Promise.all([
       fetch('data/stages.json', { cache: 'no-cache' }).then(function (r) {
         if (!r.ok) throw new Error('stages ' + r.status);

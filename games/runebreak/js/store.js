@@ -158,6 +158,23 @@
 
     readQuick: function () { return readLS(LS_QUICK); },
 
+    /* 브라우저에 "이 사이트 기록은 지우지 마세요" 요청 (거절·미지원이여도 그냥 넘어간다).
+       IndexedDB 는 저장 공간이 모자라면 브라우저가 지울 수 있어서, 백업인 localStorage 와
+       함께 살아남도록 저장 영구 보관을 한 번 청해 둔다. */
+    askPersist: function () {
+      try {
+        var st = global.navigator && global.navigator.storage;
+        if (!st || !st.persist) return;
+        if (st.persisted) {
+          st.persisted().then(function (ok) {
+            if (!ok) { try { st.persist(); } catch (e) {} }
+          }).catch(function () {});
+        } else {
+          st.persist();
+        }
+      } catch (e) {}
+    },
+
     /** 테스트·복구용 */
     clear: function () {
       try { global.localStorage.removeItem(LS_SAVE); global.localStorage.removeItem(LS_QUICK); } catch (e) {}
