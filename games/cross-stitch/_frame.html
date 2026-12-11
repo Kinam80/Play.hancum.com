@@ -5,13 +5,4 @@
   html,body{margin:0;height:100%;background:#2b2b2b}
   iframe{position:absolute;left:0;top:0;width:390px;height:844px;border:0;background:#fff}
 </style>
-<iframe id="f"></iframe>
-<script>
-  // 캐시를 피해 방금 올린 app.js/styles.css 로 390x844 화면을 띄운다 (임시 검증용)
-  var ts = String(Date.now());
-  fetch('./index.html?ts=' + ts, { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (h) {
-    h = h.replace('href="styles.css"', 'href="styles.css?ts=' + ts + '"')
-         .replace('src="app.js"', 'src="app.js?ts=' + ts + '"');
-    document.getElementById('f').srcdoc = h;
-  });
-</script>
+<iframe id="f" src="./_test.html?debug"></iframe>
