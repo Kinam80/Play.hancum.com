@@ -143,13 +143,14 @@
       return info;
     },
 
-    /** 꺼낸 뒤 3매칭·얼음·점수를 정리한다. */
-    resolve: function () {
+    /** 꺼낸 뒤 3매칭·얼음·점수를 정리한다. 여러 개를 연달아 꺼냈으면 info 를 모아 넘긴다. */
+    resolve: function (info) {
       var res = Rules.settle(this.rs);
-      var info = this.lastInfo || {};
-      info.matches = res.matches || [];
-      info.iceMelted = res.iceMelted || [];
-      this.applyScore(info);
+      var target = info || this.lastInfo || {};
+      target.matches = res.matches || [];
+      target.iceMelted = res.iceMelted || [];
+      this.applyScore(target);
+      this.lastInfo = target;
       return res;
     },
 
