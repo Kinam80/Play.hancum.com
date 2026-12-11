@@ -59,6 +59,16 @@
 `index.html` 의 `.ad-inner` 주석을 풀고 `data-ad-client` / `data-ad-slot` 값만 바꾸면 되고,
 광고가 로드되어도 레이아웃이 밀리지 않습니다. 게임 화면에는 광고가 없습니다.
 
+## 도메인 · 검색 · 광고 기반 파일
+
+커스텀 도메인·애드센스·검색엔진용으로 루트에 다음 파일을 두었습니다. 지우지 말아 주세요.
+
+- `CNAME` — `play.hancum.com` (GitHub Pages 커스텀 도메인)
+- `ads.txt` — 애드센스 게시자 `pub-6398827381664797` 승인용
+- `robots.txt` · `sitemap.xml` — `https://play.hancum.com/` 기준. 새 게임을 추가하면 `sitemap.xml` 에 주소 한 줄만 더하면 됩니다.
+
+애드센스 로더 스크립트는 `index.html` 의 `<head>` 에 들어 있고, 광고 슬롯은 아래 "광고 자리" 의 `.ad-inner` 주석을 풀고 `data-ad-client` / `data-ad-slot` 만 채우면 됩니다.
+
 ## 로컬에서 실행
 
 ```bash
