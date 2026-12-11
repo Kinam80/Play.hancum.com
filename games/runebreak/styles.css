@@ -449,6 +449,7 @@ body.muted .icon-btn .i-off { display: block; }
   font-size: 12px; font-weight: 700; letter-spacing: -.3px; line-height: 1.5;
   text-align: center;
   opacity: 0; visibility: hidden;
+  pointer-events: none;   /* 안내 문구가 보드 탭을 가로채지 않게 */
   transition: opacity .22s ease, transform .22s cubic-bezier(.2, .8, .3, 1), visibility .22s;
   z-index: 70;
 }

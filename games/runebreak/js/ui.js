@@ -35,6 +35,10 @@
     busy: false,
     fast: false,       // 테스트용: 연출 시간 단축
     lastStars: 0,
+    picks: [],         // 이번 차례에 꺼낸 유물들 (착지 순)
+    pending: {},       // 아직 슬롯으로 날아가는 중인 유물 uid
+    pendingCount: 0,
+    _settleTok: 0,
 
     /* ------------------------------------------------------------ 초기화 */
     init: function (stages, relics) {
@@ -100,14 +104,33 @@
     bind: function () {
       var self = this;
 
-      global.addEventListener('resize', function () {
+      /* 전화·앱 전환에서 돌아올 때 Android Chrome 은 innerHeight / visualViewport 를
+         잠시 뒤에야 확정한다. 그래서 한 번이 아니라 몇 번 더 잰다. */
+      var onResize = function () {
         if (!self.progress) return;
-        self.layout();
+        self.relayout();
         self.renderSelectStarsOnly();
-      });
+      };
+      global.addEventListener('resize', onResize);
+      global.addEventListener('pageshow', onResize);
+      global.addEventListener('focus', onResize);
       global.addEventListener('orientationchange', function () {
-        setTimeout(function () { if (self.progress) self.layout(); }, 220);
+        setTimeout(onResize, 180);
+        setTimeout(onResize, 520);
       });
+      if (global.visualViewport) {
+        var vvPending = false;
+        var vvLayout = function () {
+          if (vvPending) return;
+          vvPending = true;
+          requestAnimationFrame(function () { vvPending = false; if (self.progress) self.layout(); });
+        };
+        global.visualViewport.addEventListener('resize', vvLayout);
+        global.visualViewport.addEventListener('scroll', vvLayout);
+      }
+
+      // 첫 터치(제스처)에서 오디오를 연다 — 모바일 정책상 제스처 없이는 소리가 나지 않는다.
+      document.addEventListener('pointerdown', function () { Audio.init(); }, { passive: true });
 
       this.el.board.addEventListener('pointerdown', function (e) {
         e.preventDefault();
@@ -150,7 +173,13 @@
       });
 
       document.addEventListener('visibilitychange', function () {
-        if (document.hidden) self.save();
+        if (document.hidden) {
+          self.save();
+          Audio.hide();
+        } else {
+          Audio.show();
+          if (self.progress) self.relayout();
+        }
       });
     },
 
@@ -227,8 +256,13 @@
       Engine.start(stage);
       this.busy = false;
       this.hintUntil = 0;
+      this.picks = [];
+      this.pending = {};
+      this.pendingCount = 0;
+      this._settleTok = (this._settleTok || 0) + 1;
       clearTimeout(this._endTimer);
       this.el.modal.hidden = true;
+      Audio.duck(false);
 
       this.el.screenSelect.hidden = true;
       this.el.screenGame.hidden = false;
@@ -243,11 +277,18 @@
       this.updateHud();
       this.layout();
       this.renderBoard();
+      var self = this;
+      setTimeout(function () { self.layout(); }, 60);
       if (stage.tip) this.toast(stage.tip, 4600);
     },
 
     closeStage: function () {
       clearTimeout(this._endTimer);
+      this._settleTok = (this._settleTok || 0) + 1;
+      this.picks = [];
+      this.pending = {};
+      this.pendingCount = 0;
+      Audio.duck(false);
       this.el.modal.hidden = true;
       this.el.screenGame.hidden = true;
       this.el.screenSelect.hidden = false;
@@ -277,6 +318,15 @@
     layout: function () {
       if (!this.el || !this.stage || this.el.screenGame.hidden) return;
       var area = this.el.boardArea.getBoundingClientRect();
+      if (!area || !isFinite(area.width) || !isFinite(area.height) || area.width < 80 || area.height < 60) {
+        // 복귀 직후 레이아웃 상자가 잠깐 0 으로 보이는 경우가 있다 — 다음 프레임에 다시 잰다.
+        if (!this._layoutRetry) {
+          var self0 = this;
+          this._layoutRetry = true;
+          setTimeout(function () { self0._layoutRetry = false; self0.layout(); }, 64);
+        }
+        return;
+      }
       var availW = Math.max(200, area.width - 14);
       var availH = Math.max(240, area.height - 8);
       this.bnd = this.bounds();
@@ -289,21 +339,56 @@
       var cv = this.el.board;
       cv.style.width = this.boardW + 'px';
       cv.style.height = this.boardH + 'px';
-      cv.width = Math.round(this.boardW * this.dpr);
-      cv.height = Math.round(this.boardH * this.dpr);
+      var bw = Math.round(this.boardW * this.dpr);
+      var bh = Math.round(this.boardH * this.dpr);
+      if (cv.width !== bw) cv.width = bw;
+      if (cv.height !== bh) cv.height = bh;
+      // 비트맵을 갈아엎으면 변환이 초기화되므로 매번 다시 걸고, 새 크기 기준으로 지운다.
       this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      this.ctx.clearRect(0, 0, this.boardW, this.boardH);
       this.renderBoard();
       this.renderSlots();
       this.resizeFx();
+      this._areaW = area.width;
+      this._areaH = area.height;
+      this._viewW = global.innerWidth;
+      this._viewH = global.innerHeight;
+    },
+
+    /** 화면 회전·복귀처럼 값이 늦게 확정되는 경우를 위해 몇 번 더 잰다. */
+    relayout: function () {
+      var self = this;
+      this.layout();
+      clearTimeout(this._relayoutT1);
+      clearTimeout(this._relayoutT2);
+      this._relayoutT1 = setTimeout(function () { self.layout(); }, 150);
+      this._relayoutT2 = setTimeout(function () { self.layout(); }, 460);
+    },
+
+    /** 0.7초마다 캔버스·뷰포트가 어긋나지 않았는지 살핀다 (복귀 후 찌그러짐 자가 복구). */
+    watchLayout: function () {
+      if (!this.el || !this.stage || this.el.screenGame.hidden || !this.bnd) return;
+      var area = this.el.boardArea.getBoundingClientRect();
+      var dpr = Math.min(global.devicePixelRatio || 1, 2.5);
+      var bad = false;
+      if (Math.abs(dpr - this.dpr) > 0.01) bad = true;
+      if (area.height > 60 && Math.abs(area.height - this._areaH) > 2) bad = true;
+      if (Math.abs(area.width - this._areaW) > 2) bad = true;
+      if (Math.abs(global.innerWidth - this._viewW) > 1 || Math.abs(global.innerHeight - this._viewH) > 1) bad = true;
+      var bw = Math.round(this.boardW * this.dpr);
+      if (this.el.board.width !== bw) bad = true;
+      if (bad) this.layout();
     },
 
     resizeFx: function () {
       var cv = this.el.fx;
       this.dpr = Math.min(global.devicePixelRatio || 1, 2.5);
-      cv.width = Math.round(global.innerWidth * this.dpr);
-      cv.height = Math.round(global.innerHeight * this.dpr);
-      cv.style.width = global.innerWidth + 'px';
-      cv.style.height = global.innerHeight + 'px';
+      this.fxW = global.innerWidth;
+      this.fxH = global.innerHeight;
+      cv.width = Math.round(this.fxW * this.dpr);
+      cv.height = Math.round(this.fxH * this.dpr);
+      cv.style.width = this.fxW + 'px';
+      cv.style.height = this.fxH + 'px';
       this.fx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     },
 
@@ -322,6 +407,15 @@
     renderBoard: function (t) {
       var ctx = this.ctx;
       var now = t || ((global.performance && performance.now()) ? performance.now() : Date.now());
+      // 화면 복귀 때 브라우저가 캔버스 상태를 초기화할 수 있으므로 매번 변환을 다시 건다.
+      if (ctx.getTransform) {
+        var m = ctx.getTransform();
+        if (m.a !== this.dpr || m.d !== this.dpr || m.b !== 0 || m.c !== 0 || m.e !== 0 || m.f !== 0) {
+          ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+        }
+      } else {
+        ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      }
       ctx.clearRect(0, 0, this.boardW, this.boardH);
 
       var tiles = Engine.tiles();
@@ -365,7 +459,11 @@
     /* ------------------------------------------------------------ 슬롯 */
     renderSlots: function (list, matchedUids, popUid) {
       var inv = list || Engine.rs.inv;
-      if (this.el.slots) this.el.slots.classList.toggle('danger', inv.length >= 6 && inv.length < 7);
+      if (!list && this.el.slots) {
+        // 날아오는 중인 유물은 아직 슬롯에 그리지 않는다(착지할 때 팝).
+        inv = inv.filter(function (it) { return !this.pending[it.uid]; }, this);
+      }
+      if (this.el.slots) this.el.slots.classList.toggle('danger', Engine.rs.inv.length >= 6 && Engine.rs.inv.length < 7);
       var dpr = Math.min(global.devicePixelRatio || 1, 2.5);
       for (var i = 0; i < SLOTS; i++) {
         var slot = this.slotEls[i];
@@ -445,27 +543,32 @@
     onBoardPointer: function (e) {
       if (this.el.screenGame.hidden) return;
       if (this.el.toast.classList.contains('show')) this.el.toast.classList.remove('show');
-      if (Engine.state === Engine.STATE.MOVING || Engine.state === Engine.STATE.MATCHING || Engine.state === Engine.STATE.RESOLVING) return;
+      var st = Engine.state;
+      if (st === Engine.STATE.WIN || st === Engine.STATE.FAIL || st === Engine.STATE.PAUSED) return;
+
+      // 같은 자리를 연달아 찍는 실수(더블 탭)는 한 번만 센다.
+      var now = (global.performance && performance.now) ? performance.now() : Date.now();
+      var last = this._lastTap;
+      if (last && now - last.t < 110 && Math.abs(e.clientX - last.x) < 14 && Math.abs(e.clientY - last.y) < 14) return;
+      this._lastTap = { t: now, x: e.clientX, y: e.clientY };
 
       var tile = this.hitTest(e.clientX, e.clientY);
       if (!tile) return;
 
       if (Engine.pendingBomb) {
-        if (Engine.state !== Engine.STATE.PLAYING) return;
         if (!Rules.isTargetable(Engine.rs, tile)) { this.nudge(tile); Audio.play('error'); return; }
         this.doBomb(tile);
         return;
       }
 
-      if (Engine.state !== Engine.STATE.PLAYING) return;
       if (!Rules.isAvailable(Engine.rs, tile)) {
         this.nudge(tile);
         Audio.play('error');
         return;
       }
+      if (Engine.rs.inv.length >= SLOTS) { Audio.play('error'); return; }
       this.doPick(tile);
     },
-
     nudge: function (tile) {
       var r = this.tileRect(tile);
       var self = this;
@@ -487,68 +590,73 @@
     },
 
     /* ------------------------------------------------------------ 유물 꺼내기 */
+    /* 연타(탁탁탁탁) 대응:
+       · 앞 유물이 날아가는 중이어도 슬롯 자리가 있으면 다음 유물을 바로 집는다.
+       · 모델(Engine)은 탭 즉시 갱신되므로 같은 유물이 두 번 집히지 않는다.
+       · 착지한 유물로 3매칭이 완성되면(또는 모두 착지하면) 한 번에 정리한다. */
     doPick: function (tile) {
       var self = this;
       var from = this.tileRect(tile);
       var boardRect = this.el.board.getBoundingClientRect();
+      var bScale = boardRect.width / this.boardW;
       var fromClient = {
-        x: boardRect.left + from.x * (boardRect.width / this.boardW),
-        y: boardRect.top + from.y * (boardRect.height / this.boardH),
-        s: from.s * (boardRect.width / this.boardW)
+        x: boardRect.left + from.x * bScale,
+        y: boardRect.top + from.y * bScale,
+        s: from.s * bScale
       };
 
-      Engine.lock(Engine.STATE.MOVING);
       var info = Engine.pick(tile.id);
-      if (!info) { Engine.unlock(); return; }
+      if (!info) return;
+      if (Engine.state === Engine.STATE.PLAYING) Engine.lock(Engine.STATE.MOVING);
 
       this.renderBoard();
       this.updateHud();
       Audio.play('pick');
 
-      var targetIndex = info.item ? Engine.rs.inv.findIndex(function (it) { return it.uid === info.item.uid; }) : 2;
-      var toRect = this.slotRect(targetIndex < 0 ? 3 : targetIndex);
-      var toClient = { x: toRect.left + toRect.width / 2, y: toRect.top + toRect.height / 2, s: toRect.width };
+      var cx = fromClient.x + fromClient.s / 2;
+      var cy = fromClient.y + fromClient.s / 2;
 
       // 특수 유물은 제자리에서 터지는 연출
       if (info.kind === 'key') {
-        this.fxRing(fromClient.x + fromClient.s / 2, fromClient.y + fromClient.s / 2, '#e8b451');
-        this.fxBurst(fromClient.x + fromClient.s / 2, fromClient.y + fromClient.s / 2, '#ffe6ac', 14);
+        this.fxRing(cx, cy, '#e8b451');
+        this.fxBurst(cx, cy, '#ffe6ac', 14);
         Audio.play('seal');
-        Engine.lock(Engine.STATE.RESOLVING);
-        setTimeout(function () { self.afterPick(info); }, self.dur(260));
+        this.landPick(info);
         return;
       }
       if (info.kind === 'bomb') {
-        this.fxBurst(fromClient.x + fromClient.s / 2, fromClient.y + fromClient.s / 2, '#ff9b6a', 22);
-        this.fxRing(fromClient.x + fromClient.s / 2, fromClient.y + fromClient.s / 2, '#ff7a4a', 1.6);
+        this.fxBurst(cx, cy, '#ff9b6a', 22);
+        this.fxRing(cx, cy, '#ff7a4a', 1.6);
         Audio.play('bomb');
-        var removed = info.bombRemoved || [];
-        var self2 = this;
-        removed.forEach(function (id) {
+        var brd = this.el.board.getBoundingClientRect();
+        (info.bombRemoved || []).forEach(function (id) {
           var t2 = Engine.tile(id);
           if (!t2) return;
-          var rr = self2.tileRect(t2);
-          self2.fxBurst(boardRect.left + (rr.x + rr.s / 2) * (boardRect.width / self2.boardW),
-            boardRect.top + (rr.y + rr.s / 2) * (boardRect.height / self2.boardH), '#ffb08a', 6);
+          var rr = self.tileRect(t2);
+          self.fxBurst(brd.left + (rr.x + rr.s / 2) * (brd.width / self.boardW),
+            brd.top + (rr.y + rr.s / 2) * (brd.height / self.boardH), '#ffb08a', 6);
         });
-        Engine.lock(Engine.STATE.RESOLVING);
-        setTimeout(function () { self.afterPick(info); }, self.dur(380));
+        this.landPick(info);
         return;
       }
 
-      this.flyRelic(tile.type, fromClient, toClient, this.dur(300), function () {
-        self.renderSlots(null, null, info.item ? info.item.uid : 0);
-        Audio.play('drop');
-        self.afterPick(info);
+      // 슬롯 자리를 미리 잡고 그 자리로 날린다.
+      var uid = info.item.uid;
+      var idx = Engine.rs.inv.findIndex(function (it) { return it.uid === uid; });
+      var toRect = this.slotRect(idx < 0 ? 0 : idx);
+      var toClient = { x: toRect.left + toRect.width / 2, y: toRect.top + toRect.height / 2, s: toRect.width };
+      this.pending[uid] = true;
+      this.pendingCount++;
+      this.flyRelic(tile.type, fromClient, toClient, this.dur(250), function () {
+        self.arrive(uid, info);
       });
     },
 
     flyRelic: function (type, from, to, dur, done) {
-      var self = this;
       this.addFx(dur, function (p, ctx) {
         var e = easeOutCubic(p);
         var x = from.x + (to.x - from.x) * e;
-        var y = from.y + (to.y - from.y) * e - Math.sin(Math.PI * p) * 46;
+        var y = from.y + (to.y - from.y) * e - Math.sin(Math.PI * p) * 34;
         var s = from.s + (to.s - from.s) * e;
         ctx.save();
         ctx.globalAlpha = 1;
@@ -557,51 +665,88 @@
       }, done);
     },
 
-    afterPick: function (info) {
+    /** 슬롯 착지 */
+    arrive: function (uid, info) {
+      delete this.pending[uid];
+      this.pendingCount = Math.max(0, this.pendingCount - 1);
+      var inInv = false;
+      for (var i = 0; i < Engine.rs.inv.length; i++) {
+        if (Engine.rs.inv[i].uid === uid) { inInv = true; break; }
+      }
+      if (inInv) {
+        this.renderSlots(null, null, uid);
+        Audio.play('drop');
+      }
+      this.landPick(info);
+    },
+
+    landPick: function (info) {
+      this.picks.push(info);
+      this.trySettle();
+    },
+
+    /** 착지한 유물 중 3개가 모였으면 기다리지 않고 정리한다. */
+    hasLandedTrio: function () {
+      var counts = {};
+      var inv = Engine.rs.inv;
+      for (var i = 0; i < inv.length; i++) {
+        if (this.pending[inv[i].uid]) continue;
+        var t = inv[i].type;
+        counts[t] = (counts[t] || 0) + 1;
+        if (counts[t] >= 3) return true;
+      }
+      return false;
+    },
+
+    trySettle: function () {
+      if (!this.picks.length) return;
+      if (this.pendingCount > 0 && !this.hasLandedTrio()) return;
+      this.settlePicks();
+    },
+
+    settlePicks: function () {
       var self = this;
-      var beforeInv = Engine.rs.inv.slice();
+      var infos = this.picks;
+      this.picks = [];
+      if (!infos.length) { this.finishTurn({}); return; }
+
       Engine.lock(Engine.STATE.MATCHING);
+      var info = { kind: 'turn', matches: [], bombRemoved: [], sealBroken: [], iceMelted: [], item: null };
+      infos.forEach(function (i) {
+        info.sealBroken = info.sealBroken.concat(i.sealBroken || []);
+        info.bombRemoved = info.bombRemoved.concat(i.bombRemoved || []);
+      });
 
-      if (info.kind === 'key') {
-        Engine.resolve();
-        var broke = (info.sealBroken || []).length;
-        if (broke) {
-          info.sealBroken.forEach(function (id) {
-            var t = Engine.tile(id);
-            if (!t) return;
-            var br = self.el.board.getBoundingClientRect();
-            var rr = self.tileRect(t);
-            self.fxBurst(br.left + (rr.x + rr.s / 2) * (br.width / self.boardW),
-              br.top + (rr.y + rr.s / 2) * (br.height / self.boardH), '#ffe6ac', 12);
-          });
-          this.toast('봉인 ' + broke + '개가 풀렸어요!');
-        }
-        this.renderBoard();
-        this.renderTools();
-        this.checkEnd(info);
-        return;
-      }
-      if (info.kind === 'bomb') {
-        Engine.resolve();
-        this.renderBoard();
-        this.renderTools();
-        this.checkEnd(info);
-        return;
-      }
+      var beforeInv = Engine.rs.inv.slice();
+      var res = Engine.resolve(info);
+      var matches = res.matches || [];
 
-      var resolved = Engine.resolve();
-      var matches = resolved.matches || [];
+      if (info.sealBroken.length) {
+        info.sealBroken.forEach(function (id) {
+          var t = Engine.tile(id);
+          if (!t) return;
+          var br = self.el.board.getBoundingClientRect();
+          var rr = self.tileRect(t);
+          self.fxBurst(br.left + (rr.x + rr.s / 2) * (br.width / self.boardW),
+            br.top + (rr.y + rr.s / 2) * (br.height / self.boardH), '#ffe6ac', 12);
+        });
+        this.toast('봉인 ' + info.sealBroken.length + '개가 풀렸어요!');
+      }
+      if (res.iceMelted && res.iceMelted.length) Audio.play('ice');
+
+      var tok = ++this._settleTok;
+      this.updateHud();   // 매치 점수를 연출과 동시에 HUD 에 반영
+
       if (!matches.length) {
-        this.renderSlots();
         this.renderBoard();
-        this.checkEnd(info);
+        this.renderSlots();
+        this.finishTurn(info);
         return;
       }
 
       var matchedUids = {};
-      var matchedCount = 0;
       matches.forEach(function (m) {
-        m.items.forEach(function (it) { matchedUids[it.uid] = true; matchedCount++; });
+        m.items.forEach(function (it) { matchedUids[it.uid] = true; });
       });
 
       // 3개가 모인 모습을 잠깐 보여 준 뒤 터뜨린다
@@ -609,24 +754,67 @@
       var idxs = [];
       beforeInv.forEach(function (it, i) { if (matchedUids[it.uid]) idxs.push(i); });
       var totalPoints = info.points || 0;
-      var self2 = this;
       idxs.forEach(function (i) {
-        var r = self2.slotRect(i);
-        self2.fxBurst(r.left + r.width / 2, r.top + r.height / 2, mColor(beforeInv[i].type), 12);
+        var r = self.slotRect(i);
+        self.fxBurst(r.left + r.width / 2, r.top + r.height / 2, mColor(beforeInv[i].type), 12);
       });
       if (idxs.length) {
         var r0 = this.slotRect(idxs[Math.floor(idxs.length / 2)]);
         this.fxText(r0.left + r0.width / 2, r0.top - 6, '+' + totalPoints, '#ffe6ac');
         this.fxRing(r0.left + r0.width / 2, r0.top + r0.height / 2, '#ffe6ac', 1.4);
       }
-      Audio.play(Engine.combo >= 3 ? 'combo' : 'match');
+      Audio.play(Engine.combo >= 3 ? 'combo' : 'match', { step: Engine.combo });
       if (Engine.combo >= 2) this.showCombo(Engine.combo);
 
       setTimeout(function () {
-        self2.renderSlots();
-        self2.renderBoard();
-        self2.checkEnd(info);
-      }, self2.dur(330));
+        if (tok !== self._settleTok) return; // 그사이 새 차례가 시작됐다
+        self.renderSlots();
+        self.renderBoard();
+        self.finishTurn(info);
+      }, self.dur(330));
+    },
+
+    /** 되돌리기·다시 시작 때 날아오던 유물과 연출을 정리한다. */
+    cancelPending: function () {
+      this.picks = [];
+      this.pending = {};
+      this.pendingCount = 0;
+      this._settleTok = (this._settleTok || 0) + 1;
+      clearTimeout(this._endTimer);
+      this.fxAnims.length = 0;
+      if (this.fx) this.fx.clearRect(0, 0, this.fxW || global.innerWidth, this.fxH || global.innerHeight);
+    },
+
+    finishTurn: function (info) {
+      this.updateHud();
+      this.renderTools();
+      if (Engine.state === Engine.STATE.WIN || Engine.state === Engine.STATE.FAIL) return;
+      if (this.pendingCount > 0) return; // 아직 날아오는 중 — 착지가 이어서 정리한다
+
+      var self = this;
+      if (Engine.isWin()) {
+        Engine.lock(Engine.STATE.WIN);
+        this.renderBoard();
+        this.fxWin();
+        Audio.play('win');
+        var stageRef = this.stage;
+        clearTimeout(this._endTimer);
+        this._endTimer = setTimeout(function () {
+          if (Engine.state === Engine.STATE.WIN && Engine.stage === stageRef && !self.el.screenGame.hidden) self.finishWin();
+        }, this.dur(760));
+        return;
+      }
+      if (Engine.isFail()) {
+        Engine.lock(Engine.STATE.FAIL);
+        Audio.play('fail');
+        clearTimeout(this._endTimer);
+        this._endTimer = setTimeout(function () {
+          if (Engine.state === Engine.STATE.FAIL) self.showFail();
+        }, this.dur(320));
+        return;
+      }
+      Engine.unlock();
+      this.renderBoard();
     },
 
     doBomb: function (tile) {
@@ -656,12 +844,14 @@
     /* ------------------------------------------------------------ 도구 */
     onTool: function (kind) {
       if (this.busy) return;
-      if (Engine.state === Engine.STATE.MOVING || Engine.state === Engine.STATE.MATCHING ||
-          Engine.state === Engine.STATE.RESOLVING || Engine.state === Engine.STATE.WIN) return;
+      if (Engine.state === Engine.STATE.WIN) return;
+      if ((Engine.state === Engine.STATE.MOVING || Engine.state === Engine.STATE.MATCHING ||
+           Engine.state === Engine.STATE.RESOLVING) && this.pendingCount > 0) return;
       Audio.init();
       if (kind === 'undo') {
         if (Engine.state === Engine.STATE.FAIL) {
           if (Engine.doUndo()) {
+            this.cancelPending();
             this.el.modal.hidden = true;
             this.renderBoard(); this.renderSlots(); this.renderTools(); this.updateHud();
             Audio.play('pick');
@@ -671,6 +861,7 @@
         }
         if (!Engine.canUndo()) { this.toast('되돌릴 수 있는 수가 없어요.'); Audio.play('error'); return; }
         Engine.doUndo();
+        this.cancelPending();
         this.el.modal.hidden = true;
         this.renderBoard(); this.renderSlots(); this.renderTools(); this.updateHud();
         Audio.play('pick');
@@ -702,32 +893,7 @@
 
     /* ------------------------------------------------------------ 종료 판정 */
     checkEnd: function (info) {
-      var self = this;
-      this.updateHud();
-      this.renderTools();
-      if (Engine.isWin()) {
-        Engine.lock(Engine.STATE.WIN);
-        this.renderBoard();
-        this.fxWin();
-        Audio.play('win');
-        var stageRef = this.stage;
-        clearTimeout(this._endTimer);
-        this._endTimer = setTimeout(function () {
-          if (Engine.state === Engine.STATE.WIN && Engine.stage === stageRef && !self.el.screenGame.hidden) self.finishWin();
-        }, this.dur(760));
-        return;
-      }
-      if (Engine.isFail()) {
-        Engine.lock(Engine.STATE.FAIL);
-        Audio.play('fail');
-        clearTimeout(this._endTimer);
-        this._endTimer = setTimeout(function () {
-          if (Engine.state === Engine.STATE.FAIL) self.showFail();
-        }, this.dur(320));
-        return;
-      }
-      Engine.unlock();
-      this.renderBoard();
+      this.finishTurn(info || {});
     },
 
     finishWin: function () {
@@ -800,6 +966,7 @@
       if (this.el.screenGame.hidden) return;
       var wasPlaying = Engine.state === Engine.STATE.PLAYING;
       if (wasPlaying) Engine.lock(Engine.STATE.PAUSED);
+      Audio.duck(true);
       var sound = this.progress.settings.sound;
       var html =
         '<h2>잠시 쉬어가기</h2>' +
@@ -834,9 +1001,11 @@
       } else if (act === 'resume') {
         this.el.modal.hidden = true;
         if (Engine.state === Engine.STATE.PAUSED) Engine.unlock();
+        Audio.duck(false);
         this.renderTools();
       } else if (act === 'undo') {
         if (Engine.doUndo()) {
+          this.cancelPending();
           this.el.modal.hidden = true;
           this.renderBoard(); this.renderSlots(); this.renderTools(); this.updateHud();
           Audio.play('pick');
@@ -867,9 +1036,13 @@
       var self = this;
       function frame() {
         var now = (global.performance && performance.now) ? performance.now() : Date.now();
-        if (self.fxAnims.length) {
+        if (self.fxAnims.length || (self._wasDirty && !self.el.screenGame.hidden)) {
           var ctx = self.fx;
-          ctx.clearRect(0, 0, global.innerWidth, global.innerHeight);
+          if (ctx.getTransform) {
+            var mm = ctx.getTransform();
+            if (mm.a !== self.dpr || mm.d !== self.dpr) ctx.setTransform(self.dpr, 0, 0, self.dpr, 0, 0);
+          }
+          ctx.clearRect(0, 0, self.fxW || global.innerWidth, self.fxH || global.innerHeight);
           var keep = [];
           for (var i = 0; i < self.fxAnims.length; i++) {
             var a = self.fxAnims[i];
@@ -879,11 +1052,19 @@
             else if (a.done) a.done();
           }
           self.fxAnims = keep;
+          self._wasDirty = true;
+        } else if (self._wasDirty) {
+          self.fx.clearRect(0, 0, self.fxW || global.innerWidth, self.fxH || global.innerHeight);
+          self._wasDirty = false;
         }
         var hintOn = Engine.hintTileId != null && now < self.hintUntil;
         if (hintOn && !self.el.screenGame.hidden) self.renderBoard(now);
         else if (!hintOn && self.wasHinting) { self.wasHinting = false; self.renderBoard(now); }
         if (hintOn) self.wasHinting = true;
+        if (now - (self._lastWatch || 0) > 700) {
+          self._lastWatch = now;
+          self.watchLayout();
+        }
         self.rafId = requestAnimationFrame(frame);
       }
       this.rafId = requestAnimationFrame(frame);
