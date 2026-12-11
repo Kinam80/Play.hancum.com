@@ -199,23 +199,26 @@
    모든 어택을 10ms 이상으로 늘려 '딱딱' 소리와 귀에 꽂히는 소음을 없앤다.
    ===================================================================== */
 var MIX = {
-  1: { band:650, q:0.60, lp:2400, trem:13, depth:0.22, bed:0.100, attack:0.12, low:0.045,
-       sw:{f:620, f2:900, q:0.70, lp:2400, gain:0.030, attack:0.022, decay:0.110},
-       acc:{f:430, q:0.80, gain:0.055, attack:0.022, decay:0.200} },
-  2: { band:470, q:0.70, lp:1800, trem:9,  depth:0.18, bed:0.120, attack:0.16, low:0.050,
-       sw:{f:420, f2:700, q:0.80, lp:1700, gain:0.028, attack:0.040, decay:0.260},
-       acc:{f:330, q:0.90, gain:0.055, attack:0.040, decay:0.340} },
-  3: { band:340, q:0.80, lp:1500, trem:8,  depth:0.20, bed:0.110, attack:0.14, low:0.060,
-       sw:{f:360, f2:620, q:0.80, lp:1500, gain:0.024, attack:0.030, decay:0.200},
-       acc:{f:280, q:0.90, gain:0.060, attack:0.035, decay:0.280} },
-  4: { band:900, q:0.60, lp:3200, trem:16, depth:0.24, bed:0.055, attack:0.09, low:0.030,
-       sw:{f:820, f2:1000, q:0.70, lp:3000, gain:0.028, attack:0.010, decay:0.055},
-       acc:{f:560, q:0.90, gain:0.040, attack:0.012, decay:0.100} }
+  1: { band:650, q:0.60, lp:2400, trem:13, depth:0.22, bed:0.160, attack:0.12, low:0.020,
+       sw:{f:620, f2:900, q:0.70, lp:2400, gain:0.050, attack:0.022, decay:0.110},
+       acc:{f:430, q:0.80, gain:0.075, attack:0.022, decay:0.200} },
+  2: { band:470, q:0.70, lp:1800, trem:9,  depth:0.18, bed:0.180, attack:0.16, low:0.022,
+       sw:{f:420, f2:700, q:0.80, lp:1700, gain:0.045, attack:0.040, decay:0.260},
+       acc:{f:330, q:0.90, gain:0.070, attack:0.040, decay:0.340} },
+  3: { band:340, q:0.80, lp:1500, trem:8,  depth:0.20, bed:0.155, attack:0.14, low:0.026,
+       sw:{f:360, f2:620, q:0.80, lp:1500, gain:0.040, attack:0.030, decay:0.200},
+       acc:{f:280, q:0.90, gain:0.075, attack:0.035, decay:0.280} },
+  4: { band:900, q:0.60, lp:3200, trem:16, depth:0.24, bed:0.100, attack:0.09, low:0.014,
+       sw:{f:840, f2:1040, q:0.70, lp:3000, gain:0.045, attack:0.010, decay:0.055},
+       acc:{f:560, q:0.90, gain:0.050, attack:0.012, decay:0.100} }
 };
 
 function StitchSound(ac, dest){
   this.ac = ac;
-  this.dest = dest;
+  this.bus = ac.createGain();
+  this.bus.gain.value = 2.2;
+  this.bus.connect(dest);
+  this.dest = this.bus;
   this.white = this.makeNoise('white', 1.2);
   this.pink  = this.makeNoise('pink', 3.0);
 }
@@ -804,7 +807,8 @@ StitchSound.prototype.playStyle = function(style, at, times){
     ctx.textBaseline = 'middle';
     for (var ci = 0; ci < CELLS.length; ci++) {
       var it = CELLS[ci];
-      if (this.cells[it.row * N + it.col]) continue;
+      var stc = this.cells[it.row * N + it.col];
+      if (stc && now >= stc.t0 + stc.dur * 0.30) continue;
       ctx.globalAlpha = 0.40;
       ctx.fillStyle = COLORS[it.num];
       ctx.fillText(String(it.num), gx + it.col * cell + cell / 2, gy + it.row * cell + cell / 2 + 0.5);
@@ -891,8 +895,8 @@ StitchSound.prototype.playStyle = function(style, at, times){
       pts.push({ x: px + nx * wobble, y: py + ny * wobble });
     }
 
-    var w0 = th.mode === 'bounce' ? cell * 0.105 : th.mode === 'cross2' ? cell * 0.072 : cell * 0.078;
-    var alpha = tip.phase === 'reel' ? 0.55 * (1 - tip.r * 0.85) : 0.55;
+    var w0 = th.mode === 'bounce' ? cell * 0.115 : th.mode === 'cross2' ? cell * 0.080 : cell * 0.090;
+    var alpha = tip.phase === 'reel' ? 0.62 * (1 - tip.r * 0.85) : 0.62;
     var color = th.ribbonColor || COLORS[1];
 
     ctx.save();
@@ -900,35 +904,35 @@ StitchSound.prototype.playStyle = function(style, at, times){
     ctx.lineJoin = 'round';
 
     // 천 위 옅은 그림자
-    ctx.globalAlpha = alpha * 0.25;
+    ctx.globalAlpha = alpha * 0.16;
     ctx.strokeStyle = '#6b4a34';
     for (ii = 1; ii < pts.length; ii++) {
-      ctx.lineWidth = w0 * 1.5;
+      ctx.lineWidth = w0 * 1.45;
       ctx.beginPath();
-      ctx.moveTo(pts[ii-1].x + 1, pts[ii-1].y + 1.6);
-      ctx.lineTo(pts[ii].x + 1, pts[ii].y + 1.6);
+      ctx.moveTo(pts[ii-1].x + 0.8, pts[ii-1].y + 1.4);
+      ctx.lineTo(pts[ii].x + 0.8, pts[ii].y + 1.4);
       ctx.stroke();
     }
 
     // 실 본체 — 반투명한 띠
     for (ii = 1; ii < pts.length; ii++) {
       var t = ii / pts.length;
-      ctx.globalAlpha = alpha * (1 - t * 0.12);
+      ctx.globalAlpha = alpha * (1 - t * 0.1);
       ctx.strokeStyle = color;
-      ctx.lineWidth = Math.max(1, w0 * (1 - t * 0.4));
+      ctx.lineWidth = Math.max(1, w0 * (1 - t * 0.35));
       ctx.beginPath();
       ctx.moveTo(pts[ii-1].x, pts[ii-1].y);
       ctx.lineTo(pts[ii].x, pts[ii].y);
       ctx.stroke();
     }
-    // 실의 결 (밝은 심)
+    // 실의 결 (은은한 심)
     for (ii = 1; ii < pts.length; ii++) {
-      ctx.globalAlpha = alpha * 0.55;
-      ctx.strokeStyle = 'rgba(255,255,255,0.9)';
-      ctx.lineWidth = Math.max(0.8, w0 * 0.28);
+      ctx.globalAlpha = alpha * 0.30;
+      ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+      ctx.lineWidth = Math.max(0.7, w0 * 0.20);
       ctx.beginPath();
-      ctx.moveTo(pts[ii-1].x - 0.5, pts[ii-1].y - 0.7);
-      ctx.lineTo(pts[ii].x - 0.5, pts[ii].y - 0.7);
+      ctx.moveTo(pts[ii-1].x - 0.4, pts[ii-1].y - 0.6);
+      ctx.lineTo(pts[ii].x - 0.4, pts[ii].y - 0.6);
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
