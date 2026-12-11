@@ -1,0 +1,1140 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#f6efe2">
+<meta name="description" content="십자수 실·효과음 네 가지 샘플. 실이 풀려 칸을 따라 감기는 손맛을 직접 비교해 보세요.">
+<title>실·효과음 샘플 — 십자수</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23f7f1e6'/%3E%3Cpath d='M30 30 L70 70 M70 30 L30 70' stroke='%23c2453f' stroke-width='12' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#f6efe2;
+    --paper:#fffdf7;
+    --line:#e7dcc6;
+    --line-2:#dccfb4;
+    --ink:#33261b;
+    --ink-soft:#7d6c58;
+    --ink-faint:#a89883;
+    --accent:#c2453f;
+    --accent-dark:#9d332e;
+    --wood:#d9a86a;
+    --navy:#26314e;
+    --navy-soft:#5b6890;
+    --shadow-sm:0 2px 6px rgba(90,68,48,.08);
+    --shadow:0 8px 22px rgba(90,68,48,.12);
+    --shadow-lg:0 18px 44px rgba(70,50,34,.20);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0;
+    min-height:100%;
+    padding:calc(env(safe-area-inset-top,0px) + 16px) 14px calc(env(safe-area-inset-bottom,0px) + 36px);
+    font-family:'Pretendard','Pretendard Variable',-apple-system,BlinkMacSystemFont,
+      'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',system-ui,sans-serif;
+    color:var(--ink);
+    background:
+      radial-gradient(circle at 12% -6%,rgba(255,255,255,.92),transparent 42%),
+      radial-gradient(circle at 94% 0%,rgba(255,247,230,.95),transparent 36%),
+      repeating-linear-gradient(45deg,rgba(190,170,140,.045) 0 2px,transparent 2px 7px),
+      var(--bg);
+    -webkit-font-smoothing:antialiased;
+    overscroll-behavior-y:none;
+  }
+  .wrap{max-width:880px;margin:0 auto}
+
+  /* ---------------------------------------------------------- 머리 */
+  .top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+  h1{margin:0;font-size:23px;letter-spacing:-.7px;font-weight:900;color:var(--ink)}
+  .lede{margin:5px 0 0;font-size:13px;line-height:1.55;color:var(--ink-soft);font-weight:600}
+  .back{
+    flex:none;display:inline-flex;align-items:center;gap:4px;margin-top:2px;
+    padding:8px 13px;border-radius:99px;text-decoration:none;
+    background:rgba(255,255,255,.96);color:var(--navy-soft);
+    font-size:11.5px;font-weight:800;letter-spacing:-.2px;white-space:nowrap;
+    box-shadow:0 4px 12px rgba(64,104,160,.14);
+    transition:transform .12s ease,color .12s ease;
+  }
+  .back:active{transform:scale(.95)}
+  .back:hover{color:var(--navy)}
+
+  .notice{
+    display:flex;gap:9px;align-items:flex-start;
+    margin:15px 0 6px;padding:12px 14px;border-radius:16px;
+    background:#fffaf0;border:1px dashed #d8b98a;
+    box-shadow:0 3px 10px rgba(150,120,80,.07);
+  }
+  .notice .ico{font-size:17px;line-height:1.15;flex:none}
+  .notice p{margin:0;font-size:12.5px;line-height:1.62;color:#6b543c;font-weight:600}
+  .notice strong{color:var(--accent-dark);font-weight:900}
+  .notice .sub{display:block;margin-top:3px;font-size:11.5px;color:#8a7458;font-weight:600}
+
+  /* ---------------------------------------------------------- 번호 바로가기 */
+  .chips{
+    position:sticky;top:0;z-index:20;
+    display:flex;gap:7px;overflow-x:auto;
+    margin:8px -14px 10px;padding:9px 14px 11px;
+    background:linear-gradient(180deg,#f6efe2 64%,rgba(246,239,226,0));
+    scrollbar-width:none;
+  }
+  .chips::-webkit-scrollbar{display:none}
+  .chip{
+    flex:none;display:inline-flex;align-items:center;gap:5px;
+    padding:7px 13px 7px 8px;border-radius:99px;
+    background:#fff;color:var(--ink-soft);
+    font-size:12px;font-weight:800;letter-spacing:-.2px;
+    box-shadow:0 4px 12px rgba(120,95,70,.12);
+    transition:transform .12s ease,color .12s ease;
+  }
+  .chip:active{transform:scale(.95)}
+  .chip i{
+    width:19px;height:19px;border-radius:50%;display:grid;place-items:center;
+    font-style:normal;font-size:10.5px;font-weight:900;color:#fff;
+    background:linear-gradient(160deg,#d4574f,#a5302b);
+  }
+
+  /* ---------------------------------------------------------- 카드 */
+  .cards{display:flex;flex-direction:column;gap:14px;margin-top:2px}
+  .sample{
+    position:relative;scroll-margin-top:62px;
+    padding:14px 12px 12px;border-radius:22px;
+    background:#fffdf7;border:1px solid rgba(231,220,198,.95);
+    box-shadow:var(--shadow);
+  }
+  .head{display:flex;align-items:center;gap:10px}
+  .num{
+    flex:none;width:33px;height:33px;border-radius:50%;
+    display:grid;place-items:center;
+    font-size:15px;font-weight:900;color:#fff;
+    background:linear-gradient(160deg,#d4574f,#a5302b);
+    box-shadow:0 4px 10px rgba(178,59,54,.32),inset 0 1px 0 rgba(255,255,255,.42);
+  }
+  .ttl{min-width:0;flex:1}
+  .ttl h2{margin:0;font-size:15.5px;line-height:1.25;letter-spacing:-.4px;font-weight:900;color:var(--ink)}
+  .ttl .en{display:block;margin-top:2px;font-size:9.5px;font-weight:800;letter-spacing:.06em;
+    text-transform:uppercase;color:var(--ink-faint)}
+  .done-chip{
+    flex:none;padding:4px 9px;border-radius:99px;
+    font-size:10px;font-weight:900;letter-spacing:-.1px;
+    color:#fff;background:linear-gradient(160deg,#7fb86a,#4f9550);
+    box-shadow:0 3px 8px rgba(75,140,80,.3);
+    opacity:0;transform:scale(.85);transition:opacity .25s ease,transform .25s ease;
+  }
+  .sample.done .done-chip{opacity:1;transform:none}
+  .desc{margin:9px 2px 10px;font-size:12.5px;line-height:1.58;color:var(--ink-soft);font-weight:600}
+  .desc b{color:var(--accent-dark);font-weight:800}
+
+  .stage{
+    position:relative;border-radius:16px;overflow:hidden;
+    background:#fbf7ee;box-shadow:inset 0 0 0 1px rgba(190,170,140,.42),inset 0 1px 6px rgba(150,120,85,.08);
+  }
+  canvas{display:block;width:100%;aspect-ratio:1/1;touch-action:manipulation}
+  .hint{
+    position:absolute;left:50%;top:41%;transform:translate(-50%,-50%);
+    padding:7px 14px;border-radius:99px;white-space:nowrap;
+    background:rgba(255,253,247,.94);color:var(--ink-soft);
+    font-size:11.5px;font-weight:800;letter-spacing:-.2px;
+    box-shadow:0 3px 12px rgba(90,68,48,.14);
+    pointer-events:none;transition:opacity .35s ease,transform .35s ease;
+    animation:hintPulse 2.4s ease-in-out infinite;
+  }
+  .hint.gone{opacity:0;transform:translate(-50%,-50%) scale(.94)}
+  @keyframes hintPulse{0%,100%{opacity:.92}50%{opacity:.62}}
+
+  .foot{display:flex;align-items:center;gap:7px;margin-top:10px;padding:0 1px}
+  .btn{
+    display:inline-flex;align-items:center;gap:4px;
+    height:35px;padding:0 13px;border-radius:11px;
+    font-size:12px;font-weight:800;letter-spacing:-.3px;
+    transition:transform .12s ease,background .12s ease;
+  }
+  .btn:active{transform:scale(.95)}
+  .btn-play{background:linear-gradient(180deg,#d4574f,#b23b36);color:#fff;
+    box-shadow:0 5px 13px rgba(178,59,54,.26)}
+  .btn-reset{background:#f4ecdd;color:var(--ink-soft);box-shadow:var(--shadow-sm)}
+  .count{margin-left:auto;font-size:11.5px;font-weight:800;color:var(--ink-faint);
+    font-variant-numeric:tabular-nums;letter-spacing:-.1px}
+
+  .foot-note{
+    margin:16px auto 0;max-width:520px;text-align:center;
+    font-size:11.5px;line-height:1.75;color:var(--navy-soft);font-weight:600;
+  }
+  .foot-note b{color:var(--ink-soft)}
+
+  @media (min-width:720px){
+    .cards{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+    .sample{padding:15px 13px 13px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>실 · 효과음 샘플</h1>
+      <p class="lede">같은 하트 도안, 네 가지 손맛. 칸을 눌러 실이 감기는 느낌을 비교해 보세요.</p>
+    </div>
+    <a class="back" href="./">← 십자수</a>
+  </div>
+
+  <div class="notice" role="note">
+    <span class="ico">🔊</span>
+    <p><strong>무음 모드를 끄고</strong> 아래 <strong>1~4번</strong> 칸을 눌러 소리랑 느낌을 비교해 보세요!
+      <span class="sub">네 가지 모두 날카로운 소리 없이 부드러운 노이즈로 만들었어요. 실이 풀려 나와 칸을 감고, 끝나면 다시 실타래로 감겨 들어갑니다.</span>
+    </p>
+  </div>
+
+  <nav class="chips" id="chips" aria-label="샘플 번호 바로가기"></nav>
+
+  <main class="cards" id="cards"></main>
+
+  <p class="foot-note">마음에 드는 번호 하나만 알려주세요 — 그 느낌으로 <b>본 게임의 실과 소리</b>를 다듬을게요.<br>실제 도안은 40×40이라 같은 방식으로 훨씬 길게 이어집니다.</p>
+</div>
+
+<script>
+/* =====================================================================
+   실·효과음 샘플 — 소리 합성 (전역 함수: 화면 코드와 검증에서 함께 쓴다)
+   나무/천/실의 부드러운 소리만 쓴다. 3kHz 위는 거의 남기지 않고,
+   모든 어택을 10ms 이상으로 늘려 '딱딱' 소리와 귀에 꽂히는 소음을 없앤다.
+   ===================================================================== */
+var MIX = {
+  1: { band:650, q:0.60, lp:2400, trem:13, depth:0.22, bed:0.100, attack:0.12, low:0.045,
+       sw:{f:620, f2:900, q:0.70, lp:2400, gain:0.030, attack:0.022, decay:0.110},
+       acc:{f:430, q:0.80, gain:0.055, attack:0.022, decay:0.200} },
+  2: { band:470, q:0.70, lp:1800, trem:9,  depth:0.18, bed:0.120, attack:0.16, low:0.050,
+       sw:{f:420, f2:700, q:0.80, lp:1700, gain:0.028, attack:0.040, decay:0.260},
+       acc:{f:330, q:0.90, gain:0.055, attack:0.040, decay:0.340} },
+  3: { band:340, q:0.80, lp:1500, trem:8,  depth:0.20, bed:0.110, attack:0.14, low:0.060,
+       sw:{f:360, f2:620, q:0.80, lp:1500, gain:0.024, attack:0.030, decay:0.200},
+       acc:{f:280, q:0.90, gain:0.060, attack:0.035, decay:0.280} },
+  4: { band:900, q:0.60, lp:3200, trem:16, depth:0.24, bed:0.055, attack:0.09, low:0.030,
+       sw:{f:820, f2:1000, q:0.70, lp:3000, gain:0.028, attack:0.010, decay:0.055},
+       acc:{f:560, q:0.90, gain:0.040, attack:0.012, decay:0.100} }
+};
+
+function StitchSound(ac, dest){
+  this.ac = ac;
+  this.dest = dest;
+  this.white = this.makeNoise('white', 1.2);
+  this.pink  = this.makeNoise('pink', 3.0);
+}
+
+StitchSound.prototype.makeNoise = function(kind, sec){
+  var ac = this.ac;
+  var len = Math.max(1, Math.floor(ac.sampleRate * sec));
+  var buf = ac.createBuffer(1, len, ac.sampleRate);
+  var d = buf.getChannelData(0);
+  if (kind === 'pink') {
+    var b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0;
+    for (var i=0;i<len;i++){
+      var w = Math.random()*2-1;
+      b0 = 0.99886*b0 + w*0.0555179;
+      b1 = 0.99332*b1 + w*0.0750759;
+      b2 = 0.96900*b2 + w*0.1538520;
+      b3 = 0.86650*b3 + w*0.3104856;
+      b4 = 0.55000*b4 + w*0.5329522;
+      b5 = -0.7616*b5 - w*0.0168980;
+      d[i] = (b0+b1+b2+b3+b4+b5+b6 + w*0.5362) * 0.11;
+      b6 = w*0.115926;
+    }
+  } else {
+    for (var j=0;j<len;j++) d[j] = Math.random()*2-1;
+  }
+  return buf;
+};
+
+/* 천이 스치는 부드러운 소리 — 낮은 대역만 남기고 어택을 길게 */
+StitchSound.prototype.swish = function(t, o){
+  var ac = this.ac;
+  var src = ac.createBufferSource(); src.buffer = this.pink;
+  var bp = ac.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.Q.value = o.q == null ? 0.7 : o.q;
+  var a = o.attack == null ? 0.02 : o.attack;
+  var d = o.decay == null ? 0.12 : o.decay;
+  bp.frequency.setValueAtTime(o.f, t);
+  if (o.f2) bp.frequency.linearRampToValueAtTime(o.f2, t + a + d*0.6);
+  var lp = ac.createBiquadFilter();
+  lp.type = 'lowpass'; lp.frequency.value = o.lp || 2400; lp.Q.value = 0.4;
+  var g = ac.createGain();
+  g.gain.setValueAtTime(0.00001, t);
+  g.gain.linearRampToValueAtTime(o.gain, t + a);
+  g.gain.exponentialRampToValueAtTime(0.00001, t + a + d);
+  src.connect(bp); bp.connect(lp); lp.connect(g); g.connect(this.dest);
+  src.start(t, Math.random()*1.8);
+  src.stop(t + a + d + 0.05);
+};
+
+/* 둥근 저음 한 알 — 바늘/실이 천에 닿는 쿠션 */
+StitchSound.prototype.tone = function(t, o){
+  var ac = this.ac;
+  var g = ac.createGain();
+  var a = o.attack == null ? 0.012 : o.attack;
+  var d = o.decay == null ? 0.18 : o.decay;
+  g.gain.setValueAtTime(0.00001, t);
+  g.gain.linearRampToValueAtTime(o.gain, t + a);
+  g.gain.exponentialRampToValueAtTime(0.00001, t + a + d);
+  var oscs = [], me = this;
+  function mk(mult, amp, type){
+    var osc = ac.createOscillator();
+    osc.type = type || o.type || 'sine';
+    osc.frequency.setValueAtTime((o.freq || 200) * mult, t);
+    var node = g;
+    if (amp !== 1){ node = ac.createGain(); node.gain.value = amp; node.connect(g); }
+    osc.connect(node);
+    oscs.push(osc);
+  }
+  mk(1, 1);
+  if (o.harm) o.harm.forEach(function(h){ mk(h[0], h[1]); });
+  g.connect(this.dest);
+  oscs.forEach(function(osc){ osc.start(t); osc.stop(t + a + d + 0.03); });
+};
+
+/* 실이 풀려 나오는 바닥 소리 — 감기는 리듬(트레몰로)을 얹은 노이즈 */
+StitchSound.prototype.bed = function(style, t, dur){
+  var ac = this.ac, m = MIX[style];
+  dur = Math.max(0.4, dur);
+  var src = ac.createBufferSource(); src.buffer = this.pink; src.loop = true;
+  var bp = ac.createBiquadFilter();
+  bp.type = 'bandpass'; bp.frequency.value = m.band; bp.Q.value = m.q;
+  var lp = ac.createBiquadFilter();
+  lp.type = 'lowpass'; lp.frequency.value = m.lp; lp.Q.value = 0.4;
+  var g = ac.createGain();
+  g.gain.setValueAtTime(0.00001, t);
+  g.gain.linearRampToValueAtTime(m.bed, t + m.attack);
+  g.gain.setValueAtTime(m.bed, t + Math.max(m.attack + 0.05, dur - 0.5));
+  g.gain.linearRampToValueAtTime(0.00001, t + dur);
+  src.connect(bp); bp.connect(lp); lp.connect(g); g.connect(this.dest);
+
+  var lfo = ac.createOscillator();
+  lfo.type = 'sine'; lfo.frequency.value = m.trem;
+  var lg = ac.createGain(); lg.gain.value = m.bed * m.depth;
+  lfo.connect(lg); lg.connect(g.gain);
+
+  // 낮은 온기
+  var src2 = ac.createBufferSource(); src2.buffer = this.white; src2.loop = true;
+  var lp2 = ac.createBiquadFilter();
+  lp2.type = 'lowpass'; lp2.frequency.value = 175; lp2.Q.value = 0.6;
+  var g2 = ac.createGain();
+  g2.gain.setValueAtTime(0.00001, t);
+  g2.gain.linearRampToValueAtTime(m.low, t + Math.min(dur*0.5, 0.45));
+  g2.gain.setValueAtTime(m.low, t + Math.max(0.5, dur - 0.45));
+  g2.gain.linearRampToValueAtTime(0.00001, t + dur);
+  src2.connect(lp2); lp2.connect(g2); g2.connect(this.dest);
+
+  src.start(t, Math.random()*0.8); src.stop(t + dur + 0.06);
+  src2.start(t, 0); src2.stop(t + dur + 0.06);
+  lfo.start(t); lfo.stop(t + dur + 0.06);
+};
+
+StitchSound.prototype.landing = function(style, t){
+  var m = MIX[style];
+  this.tone(t, { freq: style === 3 ? 196 : style === 2 ? 158 : 176,
+                 type: 'sine', gain: 0.10, attack: 0.016, decay: 0.22,
+                 harm: style === 3 ? [[2, 0.025]] : null });
+  this.swish(t, { f: m.acc.f, q: m.acc.q, lp: m.lp, gain: m.acc.gain * 0.8,
+                  attack: 0.03, decay: m.acc.decay });
+};
+
+StitchSound.prototype.stitch = function(style, t, k){
+  var m = MIX[style];
+  var f = m.sw.f * (1 + (k % 7) * 0.018);
+  this.swish(t, { f: f, f2: m.sw.f2, q: m.sw.q, lp: m.sw.lp,
+                  gain: m.sw.gain, attack: m.sw.attack, decay: m.sw.decay });
+  if (style === 2) {
+    if (k % 2 === 0) this.tone(t + 0.005, { freq: 150 + (k % 3) * 6, gain: 0.05,
+                                            attack: 0.02, decay: 0.26 });
+  } else if (style === 3) {
+    if (k % 2 === 0) this.tone(t, { freq: 208 + (k % 4) * 13, gain: 0.055,
+                                   attack: 0.014, decay: 0.24, harm: [[2, 0.018]] });
+  } else if (style === 4) {
+    if (k % 4 === 0) this.tone(t, { freq: 250 + (k % 3) * 10, gain: 0.042,
+                                   attack: 0.012, decay: 0.11 });
+  } else {
+    if (k % 6 === 0) this.tone(t, { freq: 178, gain: 0.038, attack: 0.018, decay: 0.2 });
+  }
+};
+
+/* 실이 다시 실타래로 감겨 들어가는 소리 */
+StitchSound.prototype.reel = function(style, t){
+  var m = MIX[style];
+  this.swish(t, { f: 820, f2: 400, q: 0.6, lp: 1500, gain: 0.05,
+                  attack: 0.07, decay: style === 2 ? 0.55 : 0.40 });
+};
+
+/* 빈 천을 눌렀을 때 */
+StitchSound.prototype.cloth = function(t){
+  this.swish(t, { f: 520, q: 0.6, lp: 1100, gain: 0.05, attack: 0.018, decay: 0.09 });
+};
+
+/* 한 번 누를 때의 전체 소리. times = 각 칸이 채워지는 시각(초, AudioContext 시간) */
+StitchSound.prototype.playStyle = function(style, at, times){
+  if (!times || !times.length) return;
+  var last = times[times.length - 1];
+  this.bed(style, at, last - at + 0.55);
+  this.landing(style, times[0]);
+  for (var k = 0; k < times.length; k++) this.stitch(style, times[k], k);
+  this.reel(style, last + 0.12);
+};
+</script>
+
+<script>
+(function(){
+  'use strict';
+
+  /* ------------------------------------------------------------- 도안 */
+  var N = 7;
+  var PATTERN = [
+    [0,1,1,0,1,1,0],
+    [1,1,1,1,1,1,1],
+    [1,2,2,2,1,1,1],
+    [1,1,2,2,2,1,1],
+    [0,1,1,2,1,1,0],
+    [0,0,1,1,1,0,0],
+    [0,0,0,1,0,0,0]
+  ];
+  var COLORS = { 1:'#c2453f', 2:'#e2928a' };
+
+  var CELLS = [];
+  for (var r = 0; r < N; r++) for (var c = 0; c < N; c++)
+    if (PATTERN[r][c]) CELLS.push({ row:r, col:c, num:PATTERN[r][c] });
+  var TOTAL = CELLS.length;
+
+  /* ------------------------------------------------------------- 네 가지 손맛 */
+  var STYLES = [
+    { n:1, name:'감기는 촤르륵', en:'Faithful · soft white noise',
+      desc:'영상 그대로 — 실이 실타래에서 풀려 나와 <b>채워지는 칸을 따라</b> 미끄러지고, 다 채우면 다시 실타래로 감겨 들어갑니다. 소리는 부드러운 화이트노이즈가 촤아아— 하고 감기는 느낌.',
+      meta:'17ms · 실이 칸을 따라 감김',
+      stagger:17, flight:240, cellDur:190, hold:120, reel:460, mode:'pop', wave:'sweep', ribbon:'follow' },
+    { n:2, name:'실크처럼 느긋하게', en:'Silk · slow ASMR',
+      desc:'같은 움직임을 더 느리고 매끄럽게. 실이 <b>천천히 흘러가며</b> 한 땀씩 앉고, 소리는 낮고 둥근 리넨 결에 바늘 쿠션이 아주 여리게 얹힙니다.',
+      meta:'46ms · 가장 느리고 부드러움',
+      stagger:46, flight:340, cellDur:240, hold:160, reel:620, mode:'cross2', wave:'wave', ribbon:'follow' },
+    { n:3, name:'도톰하고 따뜻하게', en:'Warm · round & bouncy',
+      desc:'도톰한 실이 <b>살짝 튕겨</b> 날아가 앉고, 칸마다 동글게 부풀어 오릅니다. 소리는 낮은 나무결과 천 브러시만 — 귀에 부드럽게 앉는 온기.',
+      meta:'30ms · 동글동글, 낮은 온기',
+      stagger:30, flight:260, cellDur:280, hold:140, reel:420, mode:'bounce', wave:'ripple', ribbon:'follow' },
+    { n:4, name:'담백하고 빠르게', en:'Minimal · light & quiet',
+      desc:'화면을 가로지르는 실 없이, 칸에서만 짧게 당겨집니다. 소리는 가장 조용하고 담백한 노이즈 — <b>1,000땀을 놓아도 지치지 않는</b> 느낌.',
+      meta:'12ms · 가장 조용하고 가벼움',
+      stagger:12, flight:110, cellDur:120, hold:60, reel:260, mode:'crisp', wave:'domino', ribbon:'tail' }
+  ];
+
+  /* ------------------------------------------------------------- 도우미 */
+  function clamp(v, a, b){ return v < a ? a : (v > b ? b : v); }
+  function lerp(a, b, t){ return a + (b - a) * t; }
+  function easeOutCubic(t){ return 1 - Math.pow(1 - t, 3); }
+  function easeInOutCubic(t){ return t < 0.5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3) / 2; }
+  function easeOutBack(t){ var c = 1.6; return 1 + (c+1)*Math.pow(t-1,3) + c*Math.pow(t-1,2); }
+  function smoothstep(t){ return t*t*(3 - 2*t); }
+  function rr(ctx, x, y, w, h, rad){
+    var r2 = Math.min(rad, w/2, h/2);
+    ctx.beginPath();
+    ctx.moveTo(x+r2, y);
+    ctx.arcTo(x+w, y, x+w, y+h, r2);
+    ctx.arcTo(x+w, y+h, x, y+h, r2);
+    ctx.arcTo(x, y+h, x, y, r2);
+    ctx.arcTo(x, y, x+w, y, r2);
+    ctx.closePath();
+  }
+
+  /* ------------------------------------------------------------- 소리 잠금 해제 */
+  var AUDIO = { ctx:null, kit:null };
+
+  function unlockAudio(){
+    try {
+      if (AUDIO.ctx) {
+        if (AUDIO.ctx.state === 'suspended') AUDIO.ctx.resume();
+        return AUDIO.kit;
+      }
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      var ac = new AC();
+      var out = ac.createGain();
+      out.gain.value = 0.9;
+      if (ac.createDynamicsCompressor) {
+        var comp = ac.createDynamicsCompressor();
+        comp.threshold.value = -16;
+        comp.knee.value = 20;
+        comp.ratio.value = 3;
+        comp.attack.value = 0.004;
+        comp.release.value = 0.24;
+        out.connect(comp);
+        comp.connect(ac.destination);
+      } else {
+        out.connect(ac.destination);
+      }
+      AUDIO.ctx = ac;
+      AUDIO.kit = new StitchSound(ac, out);
+      if (ac.state === 'suspended') ac.resume();
+      // iOS 잠금 해제용 무음 한 알
+      var b = ac.createBuffer(1, 1, ac.sampleRate);
+      var s = ac.createBufferSource();
+      s.buffer = b; s.connect(out); s.start(0);
+      return AUDIO.kit;
+    } catch (e) {
+      return null;
+    }
+  }
+  ['pointerdown','touchstart','keydown'].forEach(function(ev){
+    window.addEventListener(ev, unlockAudio, { passive:true });
+  });
+
+  /* ------------------------------------------------------------- 천 텍스처 */
+  function makeWeave(ctx){
+    var c = document.createElement('canvas');
+    c.width = 8; c.height = 8;
+    var x = c.getContext('2d');
+    x.fillStyle = '#fbf7ee'; x.fillRect(0, 0, 8, 8);
+    x.fillStyle = 'rgba(198,178,148,0.16)'; x.fillRect(0, 0, 8, 3);
+    x.fillStyle = 'rgba(198,178,148,0.10)'; x.fillRect(0, 4, 8, 2);
+    x.fillStyle = 'rgba(255,255,255,0.55)'; x.fillRect(0, 3, 8, 1);
+    x.fillStyle = 'rgba(198,178,148,0.18)'; x.fillRect(3, 0, 2, 8);
+    return ctx.createPattern(c, 'repeat');
+  }
+
+  /* ------------------------------------------------------------- 카드 */
+  function Card(cfg, index){
+    this.cfg = cfg;
+    this.cells = new Array(N*N).fill(null);
+    this.thread = null;
+    this.pulse = null;
+    this.filled = 0;
+    this.busyUntil = 0;
+    this.dirty = true;
+
+    var el = document.createElement('section');
+    el.className = 'sample';
+    el.id = 's' + cfg.n;
+    el.innerHTML =
+      '<div class="head">' +
+        '<span class="num">' + cfg.n + '</span>' +
+        '<div class="ttl"><h2>' + cfg.name + '</h2><span class="en">' + cfg.en + '</span></div>' +
+        '<span class="done-chip">완성</span>' +
+      '</div>' +
+      '<p class="desc">' + cfg.desc + '</p>' +
+      '<div class="stage">' +
+        '<canvas role="application" aria-label="' + cfg.n + '번 샘플. 하트 도안 칸을 누르면 실과 소리가 재생됩니다."></canvas>' +
+        '<div class="hint">👆 칸을 눌러 보세요</div>' +
+      '</div>' +
+      '<div class="foot">' +
+        '<button class="btn btn-play" type="button">▶ 다시 듣기</button>' +
+        '<button class="btn btn-reset" type="button">↺ 지우기</button>' +
+        '<span class="count">0 / ' + TOTAL + '</span>' +
+      '</div>';
+
+    this.el = el;
+    this.canvas = el.querySelector('canvas');
+    this.ctx2d = this.canvas.getContext('2d');
+    this.hint = el.querySelector('.hint');
+    this.countEl = el.querySelector('.count');
+
+    var self = this;
+    this.canvas.addEventListener('pointerdown', function(ev){ self.onDown(ev); });
+    el.querySelector('.btn-play').addEventListener('click', function(){ self.replay(); });
+    el.querySelector('.btn-reset').addEventListener('click', function(){ self.reset(); });
+
+    if (window.ResizeObserver) {
+      this.ro = new ResizeObserver(function(){ self.resize(); });
+      this.ro.observe(this.canvas);
+    } else {
+      window.addEventListener('resize', function(){ self.resize(); });
+    }
+  }
+
+  Card.prototype.resize = function(){
+    var rect = this.canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    this.w = rect.width;
+    this.h = rect.height;
+    this.canvas.width = Math.round(this.w * dpr);
+    this.canvas.height = Math.round(this.h * dpr);
+    this.ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (!this.weave) this.weave = makeWeave(this.ctx2d);
+    this.layout();
+    this.draw(performance.now());
+  };
+
+  Card.prototype.layout = function(){
+    var w = this.w, h = this.h;
+    var gw = Math.min(w * 0.70, h * 0.70);
+    this.gw = gw;
+    this.cell = gw / N;
+    this.gx = (w - gw) / 2;
+    this.gy = Math.max(10, h * 0.035);
+    this.spoolW = this.cell * 1.10;
+    this.spoolH = this.cell * 1.52;
+    this.spool = {
+      x: w / 2,
+      y: this.gy + gw + Math.max(26, (h - (this.gy + gw)) * 0.52)
+    };
+    this.threadColor = COLORS[1];
+  };
+
+  Card.prototype.spoolMouth = function(){
+    return { x: this.spool.x, y: this.spool.y - this.spoolH * 0.5 + 2 };
+  };
+
+  Card.prototype.cellCenter = function(row, col){
+    return {
+      x: this.gx + col * this.cell + this.cell / 2,
+      y: this.gy + row * this.cell + this.cell / 2
+    };
+  };
+
+  Card.prototype.order = function(list, col, row){
+    var mode = this.cfg.wave;
+    var graded = list.map(function(it){
+      var dc = it.col - col, dr = it.row - row;
+      var dist = Math.hypot(dc, dr);
+      var key;
+      if (mode === 'sweep') {
+        // 영상처럼 옆으로 쓸듯이 번진다
+        key = Math.abs(dc) * 1.0 + Math.abs(dr) * 2.1 + Math.random() * 0.30;
+      } else if (mode === 'wave') {
+        var ang = Math.atan2(dr, dc);
+        key = dist * 1.0 + ((ang + Math.PI) / (Math.PI * 2)) * 1.4 + Math.random() * 0.22;
+      } else if (mode === 'domino') {
+        key = Math.abs(dr) * 8 + Math.abs(dc) + Math.random() * 0.12;
+      } else {
+        key = dist + Math.random() * 0.38;
+      }
+      return { idx: it.row * N + it.col, row: it.row, col: it.col, key: key };
+    });
+    graded.sort(function(a, b){ return a.key - b.key; });
+    return graded;
+  };
+
+  Card.prototype.onDown = function(ev){
+    var rect = this.canvas.getBoundingClientRect();
+    var x = ev.clientX - rect.left, y = ev.clientY - rect.top;
+    var col = Math.floor((x - this.gx) / this.cell);
+    var row = Math.floor((y - this.gy) / this.cell);
+    if (col >= 0 && col < N && row >= 0 && row < N) { this.play(col, row); return; }
+    if (Math.hypot(x - this.spool.x, y - this.spool.y) < this.cell * 1.4) { this.replay(); return; }
+    var kit = unlockAudio();
+    if (kit) kit.cloth(kit.ac.currentTime + 0.01);
+    this.hint.classList.add('gone');
+  };
+
+  Card.prototype.play = function(col, row){
+    var self = this;
+    var kit = unlockAudio();
+    var ac = kit ? kit.ac : null;
+    var now = performance.now();
+    var lead = 0.04;
+    var t0 = now + lead * 1000;
+    var at = ac ? ac.currentTime + lead : 0;
+    var cfg = this.cfg;
+    var idx = row * N + col;
+    var num = PATTERN[row][col];
+    this.hint.classList.add('gone');
+
+    // 빈 천
+    if (!num) {
+      if (kit) kit.cloth(at);
+      this.pulse = { t0: t0, x: this.cellCenter(row,col).x, y: this.cellCenter(row,col).y,
+                     r: this.cell * 0.35, dur: 260, color: 'rgba(150,120,90,.45)' };
+      this.busyUntil = t0 + 320; this.dirty = true; kick();
+      return;
+    }
+
+    // 이미 채운 칸 — 그 자리에서 한 땀만 다시
+    if (this.cells[idx]) {
+      if (kit) {
+        kit.playStyle(cfg.n, at, [at + 0.02]);
+      }
+      var c0 = this.cellCenter(row, col);
+      this.pulse = { t0: t0, x: c0.x, y: c0.y, r: this.cell * 0.42, dur: 320, color: 'rgba(194,69,63,.5)' };
+      this.busyUntil = t0 + 400; this.dirty = true; kick();
+      return;
+    }
+
+    var todo = CELLS.filter(function(it){ return !self.cells[it.row * N + it.col]; });
+    var list = this.order(todo, col, row);
+    if (!list.length) return;
+
+    var cascadeAt = t0 + cfg.flight;
+    var first = this.cellCenter(row, col);
+    var mouth = this.spoolMouth();
+
+    // 실가닥: 처음엔 누른 칸으로, 그 다음엔 채워지는 칸의 선두를 따라간다
+    this.thread = {
+      t0: t0,
+      flight: cfg.flight,
+      mouth: mouth,
+      path: [{ t: cascadeAt, x: first.x, y: first.y, row: row, col: col }],
+      endT: cascadeAt + (list.length - 1) * cfg.stagger,
+      hold: cfg.hold,
+      reelDur: cfg.reel,
+      mode: cfg.mode,
+      ribbon: cfg.ribbon,
+      cellDur: cfg.cellDur,
+      ribbonColor: COLORS[num],
+      seed: Math.random()
+    };
+    for (var k = 0; k < list.length; k++) {
+      var cc = this.cellCenter(list[k].row, list[k].col);
+      this.thread.path.push({ t: cascadeAt + k * cfg.stagger, x: cc.x, y: cc.y });
+    }
+
+    if (kit) {
+      var times = list.map(function(o, kk){ return at + (cascadeAt - t0) / 1000 + kk * cfg.stagger / 1000; });
+      kit.playStyle(cfg.n, at, times);
+    }
+
+    for (var j = 0; j < list.length; j++) {
+      this.cells[list[j].idx] = { t0: cascadeAt + j * cfg.stagger, dur: cfg.cellDur, k: j };
+    }
+    this.filled += list.length;
+    this.countEl.textContent = this.filled + ' / ' + TOTAL;
+
+    var end = cascadeAt + (list.length - 1) * cfg.stagger + cfg.cellDur + cfg.hold + cfg.reel + 120;
+    this.busyUntil = end;
+    this.dirty = true;
+    kick();
+
+    if (this.filled >= TOTAL) {
+      var el = this.el;
+      setTimeout(function(){ el.classList.add('done'); }, Math.max(0, end - now - cfg.reel));
+    }
+  };
+
+  Card.prototype.replay = function(){
+    this.reset();
+    this.play(3, 3);
+  };
+
+  Card.prototype.reset = function(){
+    this.cells = new Array(N*N).fill(null);
+    this.thread = null;
+    this.pulse = null;
+    this.filled = 0;
+    this.countEl.textContent = '0 / ' + TOTAL;
+    this.el.classList.remove('done');
+    this.busyUntil = 0;
+    this.dirty = true;
+    kick();
+  };
+
+  /* ------------------------------------------------------------- 실가닥 위치 */
+  Card.prototype.tipAt = function(now){
+    var th = this.thread;
+    if (!th) return null;
+    var p = th.path, mouth = th.mouth;
+
+    if (now < th.t0 + th.flight) {
+      var e = easeOutCubic(clamp((now - th.t0) / th.flight, 0, 1));
+      return { x: lerp(mouth.x, p[0].x, e), y: lerp(mouth.y, p[0].y, e), phase:'flight', e:e };
+    }
+
+    if (now <= th.endT) {
+      var k = 0;
+      while (k < p.length - 1 && p[k+1].t <= now) k++;
+      var a = p[k], b = p[k+1] || p[k];
+      var u = b.t > a.t ? clamp((now - a.t) / (b.t - a.t), 0, 1) : 1;
+      u = smoothstep(u);
+      return { x: lerp(a.x, b.x, u), y: lerp(a.y, b.y, u), phase:'follow', u:u };
+    }
+
+    var last = p[p.length - 1];
+    var holdEnd = th.endT + th.hold;
+    if (now <= holdEnd) return { x:last.x, y:last.y, phase:'hold' };
+
+    var r = (now - holdEnd) / th.reelDur;
+    if (r >= 1) { this.thread = null; return null; }
+    var er = easeInOutCubic(r);
+    return { x: lerp(last.x, mouth.x, er), y: lerp(last.y, mouth.y, er), phase:'reel', r:r };
+  };
+
+  /* ------------------------------------------------------------- 그리기 */
+  Card.prototype.draw = function(now){
+    var ctx = this.ctx2d, w = this.w, h = this.h, cell = this.cell;
+    if (!w || !h) return;
+
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = '#fbf7ee';
+    ctx.fillRect(0, 0, w, h);
+    if (this.weave) { ctx.fillStyle = this.weave; ctx.fillRect(0, 0, w, h); }
+
+    var vg = ctx.createRadialGradient(w*0.5, h*0.42, Math.min(w,h)*0.3, w*0.5, h*0.5, Math.max(w,h)*0.78);
+    vg.addColorStop(0, 'rgba(255,255,255,0)');
+    vg.addColorStop(1, 'rgba(190,166,132,0.22)');
+    ctx.fillStyle = vg;
+    ctx.fillRect(0, 0, w, h);
+
+    var gx = this.gx, gy = this.gy, gw = this.gw;
+
+    // 아이다 천 격자
+    ctx.strokeStyle = 'rgba(186,166,138,0.40)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (var i = 0; i <= N; i++) {
+      var lx = Math.round(gx + i * cell) + 0.5;
+      var ly = Math.round(gy + i * cell) + 0.5;
+      ctx.moveTo(lx, gy); ctx.lineTo(lx, gy + gw);
+      ctx.moveTo(gx, ly); ctx.lineTo(gx + gw, ly);
+    }
+    ctx.stroke();
+
+    // 아이다 구멍
+    ctx.fillStyle = 'rgba(158,136,108,0.48)';
+    var hr = Math.max(1, cell * 0.042);
+    for (var rr2 = 0; rr2 <= N; rr2++) for (var cc2 = 0; cc2 <= N; cc2++) {
+      ctx.beginPath();
+      ctx.arc(gx + cc2 * cell, gy + rr2 * cell, hr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 아직 놓지 않은 칸의 숫자
+    var fs = Math.max(9, Math.round(cell * 0.35));
+    ctx.font = '700 ' + fs + 'px "Pretendard",-apple-system,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (var ci = 0; ci < CELLS.length; ci++) {
+      var it = CELLS[ci];
+      if (this.cells[it.row * N + it.col]) continue;
+      ctx.globalAlpha = 0.40;
+      ctx.fillStyle = COLORS[it.num];
+      ctx.fillText(String(it.num), gx + it.col * cell + cell / 2, gy + it.row * cell + cell / 2 + 0.5);
+      ctx.globalAlpha = 1;
+    }
+
+    // 실가닥 (칸보다 아래에 깔려, 앉는 순간 천에 스며든다)
+    this.drawThread(now);
+
+    // 놓인 한 땀
+    for (var si = 0; si < CELLS.length; si++) {
+      var k2 = CELLS[si];
+      var st = this.cells[k2.row * N + k2.col];
+      if (!st || now < st.t0) continue;
+      var p = clamp((now - st.t0) / st.dur, 0, 1);
+      drawStitch(this.ctx2d, gx + k2.col * cell, gy + k2.row * cell, cell,
+                 COLORS[k2.num], p, this.cfg.mode);
+    }
+
+    this.drawSpool(now);
+
+    if (this.pulse) {
+      var pp = (now - this.pulse.t0) / this.pulse.dur;
+      if (pp >= 1) {
+        this.pulse = null;
+      } else if (pp >= 0) {
+        ctx.save();
+        ctx.globalAlpha = (1 - pp) * 0.42;
+        ctx.strokeStyle = this.pulse.color;
+        ctx.lineWidth = Math.max(1, cell * 0.05);
+        ctx.beginPath();
+        ctx.arc(this.pulse.x, this.pulse.y, this.pulse.r * (0.55 + pp * 1.7), 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+  };
+
+  Card.prototype.drawThread = function(now){
+    var tip = this.tipAt(now);
+    if (!tip) return;
+    var ctx = this.ctx2d, th = this.thread, cell = this.cell;
+
+    if (th.ribbon === 'tail') {
+      // 4번: 칸에서만 짧게 당겨지는 실끝 — 지금 앉는 칸에서만
+      var leadT = th.t0;
+      for (var pi = 0; pi < th.path.length; pi++) {
+        if (th.path[pi].t <= now) leadT = th.path[pi].t;
+      }
+      var life = clamp((now - leadT) / Math.max(120, th.cellDur * 1.6), 0, 1);
+      var len = cell * 0.9 * (1 - life);
+      ctx.save();
+      ctx.strokeStyle = th.ribbonColor || COLORS[1];
+      ctx.globalAlpha = 0.5 * (1 - life * 0.9);
+      ctx.lineWidth = Math.max(1, cell * 0.06);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(tip.x + len * 0.75, tip.y - len * 0.75);
+      ctx.quadraticCurveTo(tip.x + len * 0.2, tip.y - len * 0.6, tip.x, tip.y);
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+
+    var mouth = th.mouth;
+    var dx = tip.x - mouth.x, dy = tip.y - mouth.y;
+    var dist = Math.hypot(dx, dy) || 1;
+    var nx = -dy / dist, ny = dx / dist;
+    var sagBase = Math.min(13, 3 + dist * 0.055);
+    var sag = sagBase + (tip.phase === 'reel' ? Math.sin(Math.PI * tip.r) * 16 : 0);
+    var wob = th.mode === 'cross2' ? 2.2 : th.mode === 'pop' ? 0.9 : 1.4;
+
+    var c1x = mouth.x + dx * 0.26 + nx * sag * 0.30;
+    var c1y = mouth.y + dy * 0.26 + ny * sag * 0.30 + sag * 0.55;
+    var c2x = mouth.x + dx * 0.72 + nx * sag * 0.26;
+    var c2y = mouth.y + dy * 0.72 + ny * sag * 0.26 + sag * 0.78;
+
+    var SEG = 18, pts = [], ii, u, v, px, py;
+    for (ii = 0; ii <= SEG; ii++) {
+      u = ii / SEG; v = 1 - u;
+      px = v*v*v*mouth.x + 3*v*v*u*c1x + 3*v*u*u*c2x + u*u*u*tip.x;
+      py = v*v*v*mouth.y + 3*v*v*u*c1y + 3*v*u*u*c2y + u*u*u*tip.y;
+      var wobble = Math.sin(u * Math.PI * 2.3 + th.seed * 6) * wob * (1 - u * 0.4);
+      pts.push({ x: px + nx * wobble, y: py + ny * wobble });
+    }
+
+    var w0 = th.mode === 'bounce' ? cell * 0.105 : th.mode === 'cross2' ? cell * 0.072 : cell * 0.078;
+    var alpha = tip.phase === 'reel' ? 0.55 * (1 - tip.r * 0.85) : 0.55;
+    var color = th.ribbonColor || COLORS[1];
+
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    // 천 위 옅은 그림자
+    ctx.globalAlpha = alpha * 0.25;
+    ctx.strokeStyle = '#6b4a34';
+    for (ii = 1; ii < pts.length; ii++) {
+      ctx.lineWidth = w0 * 1.5;
+      ctx.beginPath();
+      ctx.moveTo(pts[ii-1].x + 1, pts[ii-1].y + 1.6);
+      ctx.lineTo(pts[ii].x + 1, pts[ii].y + 1.6);
+      ctx.stroke();
+    }
+
+    // 실 본체 — 반투명한 띠
+    for (ii = 1; ii < pts.length; ii++) {
+      var t = ii / pts.length;
+      ctx.globalAlpha = alpha * (1 - t * 0.12);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = Math.max(1, w0 * (1 - t * 0.4));
+      ctx.beginPath();
+      ctx.moveTo(pts[ii-1].x, pts[ii-1].y);
+      ctx.lineTo(pts[ii].x, pts[ii].y);
+      ctx.stroke();
+    }
+    // 실의 결 (밝은 심)
+    for (ii = 1; ii < pts.length; ii++) {
+      ctx.globalAlpha = alpha * 0.55;
+      ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+      ctx.lineWidth = Math.max(0.8, w0 * 0.28);
+      ctx.beginPath();
+      ctx.moveTo(pts[ii-1].x - 0.5, pts[ii-1].y - 0.7);
+      ctx.lineTo(pts[ii].x - 0.5, pts[ii].y - 0.7);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+
+    // 2번: 실끝의 바늘
+    if (th.mode === 'cross2') {
+      var lt = pts[pts.length - 1], pv = pts[pts.length - 4];
+      var ang = Math.atan2(lt.y - pv.y, lt.x - pv.x);
+      ctx.save();
+      ctx.translate(lt.x, lt.y);
+      ctx.rotate(ang);
+      var nl = cell * 0.5;
+      var ng = ctx.createLinearGradient(0, 0, nl, 0);
+      ng.addColorStop(0, 'rgba(255,255,255,0.95)');
+      ng.addColorStop(0.55, 'rgba(212,219,226,0.95)');
+      ng.addColorStop(1, 'rgba(150,161,172,0.85)');
+      ctx.strokeStyle = ng;
+      ctx.lineWidth = Math.max(1, cell * 0.032);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-cell * 0.06, 0);
+      ctx.lineTo(nl, 0);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(246,249,252,0.9)';
+      ctx.beginPath();
+      ctx.ellipse(nl * 0.2, 0, cell * 0.026, cell * 0.012, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  };
+
+  Card.prototype.drawSpool = function(now){
+    var ctx = this.ctx2d;
+    var W = this.spoolW, H = this.spoolH;
+    var cx = this.spool.x, cy = this.spool.y;
+    var tilt = 0, bob = 0, roll = 0;
+
+    var th = this.thread;
+    if (th) {
+      var live = clamp((now - th.t0) / Math.max(240, (th.endT - th.t0) + th.flight + 150), 0, 1);
+      var amp = th.mode === 'cross2' ? 0.10 : th.mode === 'bounce' ? 0.07 : 0.045;
+      tilt = Math.sin(live * Math.PI * 2.4) * amp * (1 - live * 0.3);
+      bob = -Math.sin(live * Math.PI) * 1.4;
+      roll = (now - th.t0) * 0.002;
+    }
+
+    ctx.save();
+    ctx.translate(cx, cy + bob);
+    ctx.rotate(tilt);
+
+    // 그림자
+    ctx.fillStyle = 'rgba(120,95,70,0.13)';
+    ctx.beginPath();
+    ctx.ellipse(0, H * 0.52, W * 0.62, H * 0.10, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    var fh = H * 0.17, fw = W * 1.20;
+    var wood = ctx.createLinearGradient(-fw/2, 0, fw/2, 0);
+    wood.addColorStop(0, '#c9924f');
+    wood.addColorStop(0.32, '#ecc79a');
+    wood.addColorStop(0.62, '#d9a86a');
+    wood.addColorStop(1, '#b6854b');
+    ctx.fillStyle = wood;
+    rr(ctx, -fw/2, -H/2, fw, fh, fh * 0.42); ctx.fill();
+    rr(ctx, -fw/2, H/2 - fh, fw, fh, fh * 0.42); ctx.fill();
+
+    // 감긴 실
+    var bw = W * 0.80;
+    var top = -H/2 + fh - 1;
+    var bh = H - fh * 2 + 2;
+    var thread = ctx.createLinearGradient(-bw/2, 0, bw/2, 0);
+    thread.addColorStop(0, '#8f2d29');
+    thread.addColorStop(0.28, this.threadColor);
+    thread.addColorStop(0.55, '#e7968e');
+    thread.addColorStop(1, '#a83b35');
+    ctx.fillStyle = thread;
+    rr(ctx, -bw/2, top, bw, bh, 3); ctx.fill();
+
+    // 감긴 결
+    var bandShift = -(roll % 2);
+    ctx.lineWidth = 1;
+    for (var i = 0; i < 6; i++) {
+      var y = top + (bh / 6) * (i + 0.5) + bandShift;
+      ctx.strokeStyle = 'rgba(70,30,26,0.22)';
+      ctx.beginPath(); ctx.moveTo(-bw/2 + 1, y); ctx.lineTo(bw/2 - 1, y); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+      ctx.beginPath(); ctx.moveTo(-bw/2 + 1, y + 1.2); ctx.lineTo(bw/2 - 1, y + 1.2); ctx.stroke();
+    }
+
+    // 실이 나오는 위 구멍
+    ctx.fillStyle = 'rgba(80,40,32,0.35)';
+    ctx.beginPath();
+    ctx.ellipse(0, top + 0.5, bw * 0.22, fh * 0.16, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  };
+
+  /* ------------------------------------------------------------- 한 땀 */
+  function drawStitch(ctx, x, y, s, color, p, mode){
+    if (p <= 0) return;
+    var inset = s * 0.135;
+    var ax = x + inset, ay = y + inset, bx = x + s - inset, by = y + s - inset;
+    var lw = s * (mode === 'bounce' ? 0.245 : mode === 'crisp' ? 0.185 : 0.215);
+    var scale = 1, alpha = 1;
+
+    if (mode === 'pop') {
+      var e = easeOutCubic(Math.min(1, p / 0.62));
+      scale = 1.22 - 0.22 * e;
+      alpha = Math.min(1, p * 3.4);
+    } else if (mode === 'bounce') {
+      scale = 0.7 + 0.3 * easeOutBack(Math.min(1, p / 0.85));
+      alpha = Math.min(1, p * 4);
+    } else if (mode === 'crisp') {
+      scale = 0.95 + 0.05 * Math.min(1, p * 3);
+      alpha = Math.min(1, p * 5);
+    } else if (mode === 'cross2') {
+      alpha = Math.min(1, p * 3);
+    }
+    if (alpha <= 0) return;
+
+    var cx = (ax + bx) / 2, cy = (ay + by) / 2;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(cx, cy);
+    ctx.scale(scale, scale);
+    ctx.translate(-cx, -cy);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    var strokes;
+    if (mode === 'cross2') {
+      strokes = [
+        [ax, by, bx, ay, Math.min(1, p * 2.2)],
+        [ax, ay, bx, by, Math.max(0, Math.min(1, (p - 0.42) * 2.4))]
+      ];
+    } else {
+      strokes = [[ax, by, bx, ay, 1], [ax, ay, bx, by, 1]];
+    }
+
+    for (var i = 0; i < 2; i++) {
+      var st = strokes[i];
+      if (st[4] <= 0.002) continue;
+      var ex = st[0] + (st[2] - st[0]) * st[4];
+      var ey = st[1] + (st[3] - st[1]) * st[4];
+      ctx.strokeStyle = 'rgba(72,44,30,0.15)';
+      ctx.lineWidth = lw * 1.22;
+      ctx.beginPath(); ctx.moveTo(st[0] + 0.7, st[1] + 0.9); ctx.lineTo(ex + 0.7, ey + 0.9); ctx.stroke();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = lw;
+      ctx.beginPath(); ctx.moveTo(st[0], st[1]); ctx.lineTo(ex, ey); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.24)';
+      ctx.lineWidth = Math.max(0.8, lw * 0.3);
+      ctx.beginPath(); ctx.moveTo(st[0] - lw*0.12, st[1] - lw*0.12); ctx.lineTo(ex - lw*0.12, ey - lw*0.12); ctx.stroke();
+    }
+
+    if (mode === 'bounce' && p > 0.82) {
+      var g = ctx.createRadialGradient(cx, cy, 0, cx, cy, s * 0.46);
+      g.addColorStop(0, 'rgba(255,255,255,0.22)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(cx, cy, s * 0.46, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  /* ------------------------------------------------------------- 반복 그리기 */
+  var cards = [];
+  var rafId = 0;
+
+  function kick(){
+    if (!rafId) rafId = requestAnimationFrame(tick);
+  }
+  function tick(now){
+    var any = false;
+    for (var i = 0; i < cards.length; i++) {
+      var c = cards[i];
+      if (c.busyUntil > now || c.dirty || c.thread || c.pulse) {
+        c.draw(now);
+        c.dirty = false;
+        any = true;
+      }
+    }
+    rafId = any ? requestAnimationFrame(tick) : 0;
+  }
+
+  /* ------------------------------------------------------------- 시작 */
+  var host = document.getElementById('cards');
+  var chips = document.getElementById('chips');
+
+  STYLES.forEach(function(cfg, i){
+    var card = new Card(cfg, i);
+    cards.push(card);
+    host.appendChild(card.el);
+
+    var chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'chip';
+    chip.innerHTML = '<i>' + cfg.n + '</i>' + cfg.name;
+    chip.addEventListener('click', function(){
+      card.el.scrollIntoView({ behavior:'smooth', block:'start' });
+      card.replay();
+    });
+    chips.appendChild(chip);
+  });
+
+  // 첫 화면에서 바로 그려지도록
+  requestAnimationFrame(function(){
+    cards.forEach(function(c){ c.resize(); });
+  });
+  window.addEventListener('orientationchange', function(){
+    setTimeout(function(){ cards.forEach(function(c){ c.resize(); }); }, 200);
+  });
+})();
+</script>
+</body>
+</html>
