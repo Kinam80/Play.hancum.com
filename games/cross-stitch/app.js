@@ -12,6 +12,11 @@
   var MIN_CELL_PX = 26;          // 처음 열 때 한 칸 최소 크기
   var LS_PROGRESS = 'cs.progress.v3';
   var LS_SETTINGS = 'cs.settings.v3';
+  var LS_BACKUP = 'cs.progress.v3.bak';      // localStorage 사본 (한쪽이 지워져도 살아남게)
+  var LS_LEGACY = 'cs.progress.v3.legacy';   // 도안이 바뀌었을 때의 옛 기록 보관함
+  var IDB_NAME = 'cross-stitch';
+  var IDB_STORE = 'mirror';
+  var IDB_KEY = 'progress.v3';
   var HINT_MAX = 3;
   var HINT_REGEN_MS = 90 * 1000;
   var FABRIC = '#fbf7ee';          // 아이다 천 — 아주 밝은 아이보리
@@ -94,13 +99,125 @@
   function saveSettings() {
     try { localStorage.setItem(LS_SETTINGS, JSON.stringify(S.settings)); } catch (e) { }
   }
+
+  /* --------------------------------------------- 저장 강화 (사본 두 벌)
+     브라우저는 저장 공간이 모자라면 사이트 데이터를 지울 수 있다.
+     ① navigator.storage.persist() 로 '지우지 마세요'를 요청하고
+     ② localStorage 원본 + localStorage 사본 + IndexedDB 사본 세 곳에 남긴다.
+     시작할 때 세 곳을 비교해 더 최신 기록을 되살린다. */
+  var persistTries = 0;
+  function askPersist(force) {
+    try {
+      if (!navigator.storage) return;
+      if (!force && persistTries >= 1) return;
+      persistTries++;
+      if (!navigator.storage.persist) return;
+      var done = navigator.storage.persisted ? navigator.storage.persisted() : Promise.resolve(false);
+      done.then(function (granted) {
+        if (granted) { persistTries = 9; return; }
+        try { navigator.storage.persist(); } catch (e) { }
+      }).catch(function () { });
+    } catch (e) { }
+  }
+
+  var idbPromise = null;
+  function openMirror() {
+    if (idbPromise) return idbPromise;
+    idbPromise = new Promise(function (resolve, reject) {
+      if (!window.indexedDB) { reject(new Error('no-idb')); return; }
+      var req;
+      try { req = indexedDB.open(IDB_NAME, 1); } catch (e) { reject(e); return; }
+      req.onupgradeneeded = function () {
+        var db = req.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+      };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error || new Error('idb-error')); };
+      req.onblocked = function () { reject(new Error('idb-blocked')); };
+    });
+    return idbPromise;
+  }
+  function mirrorWrite(json) {
+    return openMirror().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx;
+        try { tx = db.transaction(IDB_STORE, 'readwrite'); } catch (e) { reject(e); return; }
+        tx.objectStore(IDB_STORE).put(json, IDB_KEY);
+        tx.oncomplete = function () { resolve(true); };
+        tx.onerror = function () { reject(tx.error); };
+        tx.onabort = function () { reject(tx.error); };
+      });
+    }).catch(function () { return false; });
+  }
+  function mirrorRead() {
+    return openMirror().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx, rq;
+        try {
+          tx = db.transaction(IDB_STORE, 'readonly');
+          rq = tx.objectStore(IDB_STORE).get(IDB_KEY);
+        } catch (e) { reject(e); return; }
+        rq.onsuccess = function () { resolve(rq.result || null); };
+        rq.onerror = function () { reject(rq.error); };
+      });
+    }).catch(function () { return null; });
+  }
+
+  var mirrorTimer = null, mirrorPending = null;
+  function mirrorSoon(json) {
+    mirrorPending = json;
+    if (mirrorTimer) return;
+    mirrorTimer = setTimeout(function () {
+      mirrorTimer = null;
+      var body = mirrorPending;
+      mirrorPending = null;
+      if (body) mirrorWrite(body);
+    }, 900);
+  }
+  function mirrorNow() {
+    if (mirrorTimer) { clearTimeout(mirrorTimer); mirrorTimer = null; }
+    if (mirrorPending) { mirrorWrite(mirrorPending); mirrorPending = null; }
+  }
+
+  /* 사본끼리 시각(ts)을 견줘 더 최신 기록만 받아들인다 */
+  function mergeEntries(dst, src) {
+    if (!src || typeof src !== 'object') return false;
+    var changed = false;
+    for (var id in src) {
+      if (!Object.prototype.hasOwnProperty.call(src, id)) continue;
+      var b = src[id];
+      if (!b || typeof b !== 'object' || typeof b.bits !== 'string') continue;
+      var a = dst[id];
+      if (!a) { dst[id] = b; changed = true; continue; }
+      if ((b.ts || 0) > (a.ts || 0)) { dst[id] = b; changed = true; }
+    }
+    return changed;
+  }
+
+  function restoreMirror() {
+    var changed = false;
+    try { changed = mergeEntries(S.progress, JSON.parse(localStorage.getItem(LS_BACKUP) || 'null')); }
+    catch (e) { /* 사본 없음 */ }
+    mirrorRead().then(function (raw) {
+      var obj = null;
+      try { obj = raw ? JSON.parse(raw) : null; } catch (e) { obj = null; }
+      if (mergeEntries(S.progress, obj)) changed = true;
+      if (!changed) return;
+      flushProgress(true);
+      // 갤러리를 보고 있었다면 되살린 기록으로 카드를 다시 그린다
+      if (!G) renderGallery();
+    });
+  }
+
   function saveProgress(force) {
     if (!G.p) return;
     var entry = {
       bits: b64enc(G.stitched),
       ts: Date.now(),
       done: G.completed ? 1 : 0,
-      sig: G.p.sig || ''
+      sig: G.p.sig || '',
+      w: G.p.w,
+      h: G.p.h
     };
     S.progress[G.p.id] = entry;
     if (force) flushProgress();
@@ -111,18 +228,68 @@
     if (flushTimer) return;
     flushTimer = setTimeout(function () { flushTimer = null; flushProgress(); }, 350);
   }
-  function flushProgress() {
+  function flushProgress(quiet) {
     if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
-    try { localStorage.setItem(LS_PROGRESS, JSON.stringify(S.progress)); } catch (e) { }
+    var json;
+    try { json = JSON.stringify(S.progress); } catch (e) { return; }
+    try { localStorage.setItem(LS_PROGRESS, json); } catch (e) { }
+    try { localStorage.setItem(LS_BACKUP, json); } catch (e) { }
+    if (quiet) mirrorWrite(json);
+    else mirrorSoon(json);
   }
+
+  var archivedIds = {};
+  function archiveEntry(p, e) {
+    if (archivedIds[p.id]) return;
+    archivedIds[p.id] = true;
+    try {
+      var arch = JSON.parse(localStorage.getItem(LS_LEGACY) || '{}');
+      if (!arch || typeof arch !== 'object') arch = {};
+      arch[p.id] = { bits: e.bits, ts: e.ts || 0, sig: e.sig || '' };
+      localStorage.setItem(LS_LEGACY, JSON.stringify(arch));
+    } catch (err) { }
+  }
+
+  /* 도안이 새로 그려져 칸 수가 바뀌었을 때 — 놓은 칸을 비율 좌표로 옮겨 준다.
+     (원래 자리·모양이 크게 달라지면 옮기지 않고 옛 기록만 보관한다) */
+  function remapEntry(p, e) {
+    var ow = e.w, oh = e.h;
+    if (!ow || !oh || !e.bits) return null;
+    var old;
+    try { old = b64dec(e.bits); } catch (err) { return null; }
+    if (old.length !== ow * oh) return null;
+    var rw = p.w / ow, rh = p.h / oh;
+    if (rw < 0.5 || rw > 2 || rh < 0.5 || rh > 2) return null;
+    if (Math.abs(rw - rh) > 0.15) return null;      // 가로·세로가 따로 늘었다면 옮기지 않는다
+    var out = new Uint8Array(p.w * p.h), any = false;
+    for (var y = 0; y < p.h; y++) {
+      var sy = Math.min(oh - 1, Math.floor(y * oh / p.h));
+      for (var x = 0; x < p.w; x++) {
+        var sx = Math.min(ow - 1, Math.floor(x * ow / p.w));
+        if (old[sy * ow + sx]) { out[y * p.w + x] = 1; any = true; }
+      }
+    }
+    return any ? { bits: out, ts: e.ts || 0, done: false } : null;
+  }
+
   function entryFor(p) {
     var e = S.progress[p.id];
     if (!e) return null;
-    // 도안이 바뀌었으면(색·크기) 예전 진행은 버린다
-    if (p.sig && e.sig !== p.sig) return null;
     var bits = null;
     try { bits = b64dec(e.bits); } catch (err) { bits = null; }
-    if (!bits || bits.length !== p.w * p.h) return null;
+    if (!bits) return null;
+    if (p.sig && e.sig !== p.sig) {
+      // 도안이 바뀌었을 때: 옛 기록을 보관해 두고, 가능하면 비율로 옮겨 이어 간다
+      archiveEntry(p, e);
+      var moved = remapEntry(p, e);
+      if (moved) return moved;
+      return null;
+    }
+    if (bits.length !== p.w * p.h) {
+      var remapped = remapEntry(p, e);
+      if (remapped) return remapped;
+      return null;
+    }
     return { bits: bits, ts: e.ts || 0, done: !!e.done };
   }
   function stitchedCountOf(p) {
@@ -1422,54 +1589,110 @@
     }
   }
 
-  /* 도안 카드 미리보기 — 아직 놓지 않은 칸은 흑백, 놓은 칸은 실 색으로 채워진다.
-     처음에는 흑백 스케치, 다 채우면 원래 그림. */
-  function drawThumb(canvas, p, entry, fullColor) {
-    var size = 320;
-    canvas.width = size; canvas.height = size;
-    var ctx = canvas.getContext('2d');
-    ctx.clearRect(0, 0, size, size);      // 도안 바깥은 카드 바탕이 비친다 (그림 모양)
-    var cellPx = Math.min(size / p.w, size / p.h) * 0.98;
-    var ox = (size - cellPx * p.w) / 2, oy = (size - cellPx * p.h) / 2;
-    var step = cellPx / 7;
+  /* 도안 카드 미리보기 — 아직 놓지 않은 칸은 흑백 스케치, 놓은 칸은 실 색으로 채워진다.
+     처음에는 흑백 스케치, 다 채우면 원래 그림.
+     흑백 스케치는 도안 격자와 같은 좌표로 그린 고해상도 그림(art/thumb/*.png)을
+     칸보다 섬세하게 보여 줘서, 40칸짜리 도안도 무슨 그림인지 한눈에 알아본다. */
+  var THUMB_SIZE = 320;
+  var thumbCache = {};        // id -> { img, ready, failed, base }
+  var thumbCards = {};        // id -> { canvas, p, entry, fullColor } (지금 화면의 카드)
 
-    // 도안마다 밝기 범위를 맞춰 흑백 스케치가 멍들지 않게
-    var lmin = 1, lmax = 0, i, code, num;
+  function thumbMeta(p) {
+    var t = thumbCache[p.id];
+    if (t) return t;
+    t = thumbCache[p.id] = { img: null, ready: false, failed: false, base: null };
+    if (!p.thumb) { t.failed = true; return t; }
+    var img = new Image();
+    t.img = img;
+    img.onload = function () {
+      t.ready = true;
+      var card = thumbCards[p.id];
+      if (card && card.canvas && card.canvas.isConnected) {
+        drawThumb(card.canvas, card.p, card.entry, card.fullColor);
+      }
+    };
+    img.onerror = function () { t.failed = true; };
+    img.src = p.thumb;
+    return t;
+  }
+
+  /* 흑백 스케치를 카드 크기에 맞춰 미리 한 장 그려 둔다 (카드마다 다시 그리지 않게) */
+  function thumbBase(p, ox, oy, cellPx) {
+    var t = thumbMeta(p);
+    if (!t.ready) return null;
+    if (t.base && t.base.ox === ox && t.base.oy === oy && t.base.cellPx === cellPx) return t.base.canvas;
+    var c = document.createElement('canvas');
+    c.width = c.height = THUMB_SIZE;
+    var g = c.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    g.drawImage(t.img, 0, 0, t.img.naturalWidth, t.img.naturalHeight,
+      ox, oy, cellPx * p.w, cellPx * p.h);
+    t.base = { canvas: c, ox: ox, oy: oy, cellPx: cellPx };
+    return c;
+  }
+
+  /* 스케치 그림이 없거나 아직 안 왔을 때 — 도안 칸을 밝고 또렷한 회색으로 급히 그린다 */
+  function paintGridSketch(ctx, p, entry, ox, oy, cellPx, step) {
+    var lmin = 1, lmax = 0, i, num, lv;
     for (i = 0; i < p.grid.length; i++) {
-      code = p.grid.charCodeAt(i);
-      num = code >= 48 && code <= 57 ? code - 48 : (code >= 97 && code <= 122 ? code - 87 : 0);
+      num = cellNum(p.grid, i);
       if (!num) continue;
-      var lv = luminance(p.colors[num - 1].hex);
+      lv = luminance(p.colors[num - 1].hex);
       if (lv < lmin) lmin = lv;
       if (lv > lmax) lmax = lv;
     }
     var lspan = Math.max(0.18, lmax - lmin);
-
     for (i = 0; i < p.grid.length; i++) {
-      code = p.grid.charCodeAt(i);
-      num = code >= 48 && code <= 57 ? code - 48 : (code >= 97 && code <= 122 ? code - 87 : 0);
+      num = cellNum(p.grid, i);
       if (!num) continue;
+      if (entry && entry.bits[i]) continue;         // 놓은 칸은 실 색이 덮는다
+      var t = clamp((luminance(p.colors[num - 1].hex) - lmin) / lspan, 0, 1);
+      var v = Math.round(72 + 180 * Math.pow(t, 0.78));
+      ctx.fillStyle = 'rgb(' + v + ',' + v + ',' + (v + 1) + ')';
+      ctx.fillRect(ox + (i % p.w) * cellPx, oy + ((i / p.w) | 0) * cellPx,
+        Math.ceil(cellPx), Math.ceil(cellPx));
+    }
+  }
+
+  function cellNum(grid, i) {
+    var c = grid.charCodeAt(i);
+    return c >= 48 && c <= 57 ? c - 48 : (c >= 97 && c <= 122 ? c - 87 : 0);
+  }
+
+  function drawThumb(canvas, p, entry, fullColor) {
+    var size = THUMB_SIZE;
+    if (canvas.width !== size) { canvas.width = size; canvas.height = size; }
+    var ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, size, size);      // 도안 바깥은 카드 바탕이 비친다 (그림 모양)
+    ctx.imageSmoothingEnabled = false;    // 픽셀을 또렷하게 (뭉개진 회색 금지)
+    var cellPx = Math.min(size / p.w, size / p.h) * 0.98;
+    var ox = Math.floor((size - cellPx * p.w) / 2), oy = Math.floor((size - cellPx * p.h) / 2);
+    var step = cellPx / 7;
+
+    if (!fullColor) {
+      thumbCards[p.id] = { canvas: canvas, p: p, entry: entry, fullColor: fullColor };
+      var base = p.thumb ? thumbBase(p, ox, oy, cellPx) : null;
+      if (base) ctx.drawImage(base, 0, 0);
+      else paintGridSketch(ctx, p, entry, ox, oy, cellPx, step);
+    }
+
+    if (!entry && !fullColor) return;      // 아직 아무것도 안 놓았으면 흑백 스케치 그대로
+
+    for (var i = 0; i < p.grid.length; i++) {
+      var num = cellNum(p.grid, i);
+      if (!num) continue;
+      if (!(fullColor || (entry && entry.bits[i]))) continue;
       var px = ox + (i % p.w) * cellPx, py = oy + ((i / p.w) | 0) * cellPx;
       var w = Math.ceil(cellPx), h = Math.ceil(cellPx);
-      var hex = p.colors[num - 1].hex;
-      var stitched = fullColor || (entry && entry.bits[i]);   // 일일 도안은 처음부터 색으로 보여 준다
-
-      if (stitched) {
-        ctx.fillStyle = hex;
-        ctx.fillRect(px, py, w, h);
-        // 실이 놓인 결
-        ctx.strokeStyle = 'rgba(255,255,255,.20)';
-        ctx.lineWidth = step * 1.1;
-        ctx.beginPath();
-        ctx.moveTo(px + step, py + step);
-        ctx.lineTo(px + cellPx - step, py + cellPx - step);
-        ctx.stroke();
-      } else {
-        // 흑백 스케치 — 실 색의 밝기만 남긴다
-        var g = Math.round(66 + 170 * clamp((luminance(hex) - lmin) / lspan, 0, 1));
-        ctx.fillStyle = 'rgb(' + g + ',' + g + ',' + (g + 1) + ')';
-        ctx.fillRect(px, py, w, h);
-      }
+      ctx.fillStyle = p.colors[num - 1].hex;
+      ctx.fillRect(px, py, w, h);
+      // 실이 놓인 결
+      ctx.strokeStyle = 'rgba(255,255,255,.20)';
+      ctx.lineWidth = step * 1.1;
+      ctx.beginPath();
+      ctx.moveTo(px + step, py + step);
+      ctx.lineTo(px + cellPx - step, py + cellPx - step);
+      ctx.stroke();
     }
   }
 
@@ -2544,9 +2767,9 @@
     });
 
     document.addEventListener('visibilitychange', function () {
-      if (document.hidden) { flushProgress(); saveSettings(); }
+      if (document.hidden) { flushProgress(); saveSettings(); mirrorNow(); }
     });
-    window.addEventListener('pagehide', function () { flushProgress(); });
+    window.addEventListener('pagehide', function () { flushProgress(); mirrorNow(); });
 
     // 힌트 충전 타이머
     setInterval(function () {
@@ -2627,16 +2850,20 @@
   function init() {
     cacheDom();
     loadStore();
+    restoreMirror();          // 사본(IndexedDB·localStorage 백업)에서 더 최신 기록이 있으면 되살린다
+    askPersist();             // 브라우저에 "이 사이트 기록은 지우지 마세요" 요청
     makePatterns();
     bindEvents();
     bindTabs();
     buildThemeBar();
     renderDailyHead();
     renderGallery();
-    // 첫 화면에서 오디오 준비(첫 제스처)
+    flushProgress(true);      // 첫 화면부터 사본(IndexedDB)을 원본과 맞춰 둔다
+    // 첫 화면에서 오디오 준비·저장 권한 재요청(첫 제스처)
     document.addEventListener('pointerdown', function once() {
       document.removeEventListener('pointerdown', once);
       ensureAudio();
+      askPersist(true);
     }, { once: true });
   }
 
@@ -2716,7 +2943,17 @@
         var idx = firstUnstitchedOf(n);
         return idx < 0 ? null : this.cellPoint(idx);
       },
-      addHints: function (n) { S.settings.hints = Math.min(HINT_MAX, S.settings.hints + (n || HINT_MAX)); saveSettings(); updateHintBadge(); return S.settings.hints; }
+      addHints: function (n) { S.settings.hints = Math.min(HINT_MAX, S.settings.hints + (n || HINT_MAX)); saveSettings(); updateHintBadge(); return S.settings.hints; },
+      storage: function () {
+        return {
+          ls: Object.keys(S.progress),
+          bak: (function () { try { return Object.keys(JSON.parse(localStorage.getItem(LS_BACKUP) || '{}')); } catch (e) { return []; } })(),
+          legacy: (function () { try { return Object.keys(JSON.parse(localStorage.getItem(LS_LEGACY) || '{}')); } catch (e) { return []; } })(),
+          persistAsked: persistTries
+        };
+      },
+      mirrorRead: function () { return mirrorRead(); },
+      mirrorWriteNow: function () { flushProgress(true); mirrorNow(); return true; }
     };
   }
 })();

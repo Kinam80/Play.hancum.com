@@ -13,6 +13,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, 'source')      # 도안 원화 (480px)
 GAME = os.path.dirname(HERE)           # games/cross-stitch
 PREVIEW = os.path.join(HERE, 'preview')
+THUMB = os.path.join(HERE, 'thumb')     # 갤러리 카드용 고해상도 흑백 스케치
+THUMB_K = 7                             # 한 칸 = 7×7 픽셀 (40칸 도안 → 280px 스케치)
 CHARS = '0123456789abcdefghijklmnopqrstuvwxyz'
 
 # id, 파일, 이름, 이모지, 주제, 난이도, 칸 수, 색 수, 바깥 배경을 빈 칸으로?
@@ -424,6 +426,15 @@ def touches_border(cells, n):
     return False
 
 
+def content_bbox(px, w, h):
+    """그림이 차지하는 사각 범위 (빈 칸만 남은 바깥 줄을 잘라 내기 전)."""
+    xs = [i % w for i, v in enumerate(px) if v >= 0]
+    ys = [i // w for i, v in enumerate(px) if v >= 0]
+    if not xs:
+        return 0, 0, w - 1, h - 1
+    return min(xs), min(ys), max(xs), max(ys)
+
+
 def crop_to_content(px, w, h):
     """빈 칸만 남은 바깥 줄을 잘라 낸다 (그림에 꼭 맞는 도안)."""
     xs = [i % w for i, v in enumerate(px) if v >= 0]
@@ -722,6 +733,75 @@ def build_small(spec):
     return out
 
 
+def _lstar(im):
+    """CIE L* (0~100) — 사람이 느끼는 밝기. 빨강·초록처럼 RGB 값은 달라도
+    밝기가 비슷한 색이 한 덩어리로 뭉개지 않게 한다."""
+    a = np.asarray(im.convert('RGB')).astype(np.float32) / 255.0
+    lin = np.where(a <= 0.04045, a / 12.92, ((a + 0.055) / 1.055) ** 2.4)
+    y = 0.2126 * lin[:, :, 0] + 0.7152 * lin[:, :, 1] + 0.0722 * lin[:, :, 2]
+    return np.where(y > 0.008856, 116.0 * np.power(y, 1.0 / 3.0) - 16.0, 903.3 * y)
+
+
+def write_thumb(pid, n, bbox, px, w, h, k=THUMB_K):
+    """카드 미리보기용 고해상도 흑백 스케치를 art/thumb/<id>.png 로 저장한다.
+
+    40×40 격자를 그대로 확대하면 그림이 뭉개지므로, 같은 원화를 k배 해상도로
+    한 번 더 줄여 '칸보다 섬세한' 밝기 그림을 얻는다. 도안 격자와 같은 좌표·같은
+    실루엣을 쓰고, 흑백 대비를 크게 벌리고 윤곽을 진하게 해서
+    한눈에 무슨 그림인지 알아볼 수 있게 한다.
+    """
+    src = os.path.join(SRC, pid + '.jpg')
+    if not os.path.exists(src):
+        src = os.path.join(SRC, pid + '.png')
+    im = Image.open(src).convert('RGB')
+    big = n * k
+    im = im.resize((big, big), Image.LANCZOS)
+    im = im.filter(ImageFilter.GaussianBlur(1.2 * k / 6.0))
+    im = ImageEnhance.Color(im).enhance(1.02)
+    im = ImageEnhance.Contrast(im).enhance(1.06)
+    im = im.filter(ImageFilter.UnsharpMask(radius=2 * k / 6.0, percent=130, threshold=2))
+
+    x0, y0, _x1, _y1 = bbox
+    L = _lstar(im)[y0 * k:(y0 + h) * k, x0 * k:(x0 + w) * k]
+
+    # 사람이 보는 밝기 범위로 늘려 흰 바탕·진한 윤곽의 선명한 스케치를 만든다
+    p2, p98 = np.percentile(L, 2.0), np.percentile(L, 98.0)
+    span = max(7.0, float(p98 - p2))
+    t = np.clip((L - p2) / span, 0.0, 1.0) ** 0.78
+    g = 70.0 + 182.0 * t
+    # 국소 대비(언샤프) — 은은하게만. 과하면 비닐처럼 번들거린다
+    soft = np.asarray(Image.fromarray(np.clip(g, 0, 255).astype(np.uint8), 'L')
+                      .filter(ImageFilter.GaussianBlur(1.6)), dtype=np.float32)
+    g = g + 0.16 * (g - soft)
+
+    # 윤곽을 살작 진하게 — 칸 경계가 아니라 원화의 선을 따라가므로 그림이 또렷해진다
+    gy, gx = np.gradient(np.asarray(im.convert('L'), dtype=np.float32))
+    gx = gx[y0 * k:(y0 + h) * k, x0 * k:(x0 + w) * k]
+    gy = gy[y0 * k:(y0 + h) * k, x0 * k:(x0 + w) * k]
+    edge = np.clip((np.hypot(gx, gy) - 8.0) / 30.0, 0.0, 1.0) ** 1.2
+    g = g * (1.0 - 0.45 * edge)
+
+    img = Image.fromarray(np.clip(g, 0, 255).astype(np.uint8), 'L')
+
+    # 도안이 비어 있는 칸은 흰 바탕 — 격자 실루엣과 카드 그림자가 정확히 맞는다
+    if any(v < 0 for v in px):
+        mask = Image.new('L', (w, h), 0)
+        md = ImageDraw.Draw(mask)
+        for i, v in enumerate(px):
+            if v < 0:
+                md.rectangle([i % w, i // w, i % w, i // w], fill=255)
+        mask = mask.resize((w * k, h * k), Image.NEAREST)
+        mask = mask.filter(ImageFilter.GaussianBlur(k * 0.45))
+        white = Image.new('L', (w * k, h * k), 255)
+        img = Image.composite(white, img, mask)
+
+    os.makedirs(THUMB, exist_ok=True)
+    path = os.path.join(THUMB, pid + '.png')
+    # 회색 단계를 16단계로 정리 — 그림은 그대로, 파일은 가볍게
+    img.quantize(colors=16, method=Image.MEDIANCUT, dither=Image.Dither.NONE).save(path, optimize=True)
+    return 'art/thumb/' + pid + '.png'
+
+
 def build(spec):
     pid, name, emoji, theme, diff, n, ncolors, want_mask = spec[:8]
     max_frac = spec[8] if len(spec) > 8 else MASK_MAX_FRAC
@@ -847,7 +927,9 @@ def build(spec):
         mask_note = '풍경 도안 — 네모 유지'
 
     # 그림에 꼭 맞게 바깥 빈 줄을 잘라 낸다
+    bbox = content_bbox(px, n, n)
     px, w, h = crop_to_content(px, n, n)
+    thumb_path = write_thumb(pid, n, bbox, px, w, h)
     n = None  # 이제 w*h 격자를 쓴다
 
     counts = {}
@@ -870,7 +952,7 @@ def build(spec):
     print('   ', mask_note)
     out = {'id': pid, 'name': name, 'emoji': emoji, 'theme': theme,
            'difficulty': diff, 'w': w, 'h': h, 'total': total,
-           'colors': colors, 'grid': grid, 'sig': sig}
+           'colors': colors, 'grid': grid, 'sig': sig, 'thumb': thumb_path}
     if pid in DAILY_DAY:
         out['tab'] = 'daily'
         out['day'] = DAILY_DAY[pid]
