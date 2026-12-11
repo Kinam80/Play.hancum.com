@@ -986,6 +986,14 @@ StitchSound.prototype.playStyle = function(style, at, times){
       tilt = Math.sin(live * Math.PI * 2.4) * amp * (1 - live * 0.3);
       bob = -Math.sin(live * Math.PI) * 1.4;
       roll = (now - th.t0) * 0.002;
+      // 다시 감겨 들어갈 때는 실타래가 조금 더 빠르게 흔들리며 돌아간다
+      var reelStart = th.endT + th.hold;
+      if (now > reelStart) {
+        var rr3 = clamp((now - reelStart) / th.reelDur, 0, 1);
+        tilt += Math.sin(rr3 * Math.PI * 5) * 0.055 * (1 - rr3 * 0.4);
+        bob += -Math.sin(rr3 * Math.PI) * 1.2;
+        roll += rr3 * 6;
+      }
     }
 
     ctx.save();
