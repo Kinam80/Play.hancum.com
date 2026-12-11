@@ -38,6 +38,15 @@
         ctx.bezierCurveTo(10.9, 5.6, 12.1, 4.2, 12.4, 2.2);
         ctx.closePath();
         ctx.fill();
+        // 오른쪽으로 피어오르는 작은 불꽃
+        ctx.beginPath();
+        ctx.moveTo(15.6, 8.6);
+        ctx.bezierCurveTo(17.6, 10.6, 18.9, 13.1, 18.4, 15.6);
+        ctx.bezierCurveTo(18.1, 17.2, 17.1, 18.5, 15.8, 19.3);
+        ctx.bezierCurveTo(16.8, 17.0, 16.5, 14.4, 15.2, 12.1);
+        ctx.bezierCurveTo(14.5, 10.9, 15.0, 9.6, 15.6, 8.6);
+        ctx.closePath();
+        ctx.fill();
         // 불꽃 안쪽의 작은 불씨
         if (inner) {
           ctx.save();

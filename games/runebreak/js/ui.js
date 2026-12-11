@@ -100,8 +100,14 @@
     bind: function () {
       var self = this;
 
-      global.addEventListener('resize', function () { self.layout(); self.renderSelectStarsOnly(); });
-      global.addEventListener('orientationchange', function () { setTimeout(function () { self.layout(); }, 220); });
+      global.addEventListener('resize', function () {
+        if (!self.progress) return;
+        self.layout();
+        self.renderSelectStarsOnly();
+      });
+      global.addEventListener('orientationchange', function () {
+        setTimeout(function () { if (self.progress) self.layout(); }, 220);
+      });
 
       this.el.board.addEventListener('pointerdown', function (e) {
         e.preventDefault();
@@ -166,6 +172,7 @@
 
     renderSelect: function () {
       var p = this.progress;
+      if (!p || !this.el) return;
       var cleared = 0, stars = 0;
       for (var k in p.stageStars) if (Object.prototype.hasOwnProperty.call(p.stageStars, k)) {
         cleared++; stars += p.stageStars[k] || 0;
@@ -208,7 +215,7 @@
     },
 
     renderSelectStarsOnly: function () {
-      if (!this.el.screenGame.hidden) return;
+      if (!this.progress || !this.el || !this.el.screenGame.hidden) return;
       this.renderSelect();
     },
 
@@ -268,7 +275,7 @@
     },
 
     layout: function () {
-      if (this.el.screenGame.hidden) return;
+      if (!this.el || !this.stage || this.el.screenGame.hidden) return;
       var area = this.el.boardArea.getBoundingClientRect();
       var availW = Math.max(200, area.width - 14);
       var availH = Math.max(240, area.height - 8);
