@@ -162,6 +162,7 @@
     el.statDone = $('#statDone');
     el.statStitch = $('#statStitch');
     el.statColors = $('#statColors');
+    el.tabBar = $('#tabBar');
   }
 
   /* ------------------------------------------------------------ 캔버스 준비 */
@@ -479,10 +480,12 @@
 
   /* ------------------------------------------------------------ 보기 조작 */
   function fitZoom() {
+    if (!G) return 1;
     var vw = board.cssW, vh = board.cssH;
     return Math.min(vw / (G.w * CELL), vh / (G.h * CELL)) * FIT_MARGIN;
   }
   function clampView() {
+    if (!G) return;                      // 도안을 닫은 뒤 남은 애니메이션은 조용히 끝난다
     var vw = board.cssW, vh = board.cssH;
     var bw = G.w * CELL * view.zoom, bh = G.h * CELL * view.zoom;
     var padX = Math.min(46, vw * 0.12), padY = Math.min(46, vh * 0.12);
@@ -518,6 +521,7 @@
     var t0 = now();
     if (viewAnim) cancelAnimationFrame(viewAnim);
     (function step() {
+      if (!G) { viewAnim = null; return; }
       var t = clamp((now() - t0) / dur, 0, 1);
       var e = easeOut(t);
       view.zoom = lerp(from.zoom, to.zoom, e);
@@ -1260,12 +1264,31 @@
   function fmtInt(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
 
   var galleryTheme = '전체';
+  var galleryTab = 'library';          // 'library' | 'daily'
+
+  function isDaily(p) { return p.tab === 'daily'; }
+  function patternsOfTab() {
+    return PATTERNS.filter(function (p) { return isDaily(p) === (galleryTab === 'daily'); });
+  }
+  function todayDate() { return new Date().getDate(); }
+  function isDecember() { return new Date().getMonth() === 11; }
+  function todaysPattern() {
+    if (!isDecember()) return null;
+    var d = todayDate();
+    var list = PATTERNS.filter(isDaily);
+    return list.filter(function (p) { return p.day === d; })[0] || null;
+  }
+  function fmtDate(d) {
+    var wd = ['일', '월', '화', '수', '목', '금', '토'][d.getDay()];
+    return (d.getMonth() + 1) + '월 ' + d.getDate() + '일 ' + wd + '요일';
+  }
 
   function buildThemeBar() {
     var bar = $('#themeBar');
     if (!bar) return;
     var themes = ['전체'];
     PATTERNS.forEach(function (p) {
+      if (isDaily(p)) return;                    // 일일 도안은 자기 탭에서 보여 준다
       if (p.theme && themes.indexOf(p.theme) < 0) themes.push(p.theme);
     });
     bar.innerHTML = '';
@@ -1293,11 +1316,60 @@
     }
   }
 
+  /* 일일 탭 머리말 — 오늘 날짜와 오늘의 도안 */
+  function renderDailyHead() {
+    var t = todaysPattern();
+    var dateEl = $('#dailyDate');
+    if (dateEl) dateEl.textContent = isDecember() ? fmtDate(new Date()) : '12월의 일일 도안';
+    var countEl = $('#dailyRowCount');
+    if (countEl) countEl.textContent = PATTERNS.filter(isDaily).length + '개';
+    var btn = $('#dailyTodayBtn');
+    var daily = PATTERNS.filter(isDaily);
+    var fresh = 0;
+    daily.forEach(function (p) {
+      var e = entryFor(p);
+      var any = false;
+      if (e) { for (var i = 0; i < e.bits.length; i++) if (e.bits[i]) { any = true; break; } }
+      if (!any) fresh++;
+    });
+    var nb = $('#tabDailyNew');
+    if (nb) {
+      nb.textContent = String(fresh);
+      nb.classList.toggle('hidden', fresh === 0);
+    }
+    if (!btn) return;
+    if (!t) { btn.classList.add('hidden'); return; }
+    btn.classList.remove('hidden');
+    $('#dailyTodayEmoji').textContent = t.emoji;
+    $('#dailyTodayName').textContent = t.name;
+    btn.onclick = function () { openPattern(t); };
+  }
+
+  function setGalleryTab(tab) {
+    if (galleryTab === tab) return;
+    galleryTab = tab;
+    var daily = tab === 'daily';
+    var libBtn = $('#tabLibrary'), dayBtn = $('#tabDaily');
+    if (libBtn) { libBtn.setAttribute('aria-pressed', daily ? 'false' : 'true'); libBtn.setAttribute('aria-selected', daily ? 'false' : 'true'); }
+    if (dayBtn) { dayBtn.setAttribute('aria-pressed', daily ? 'true' : 'false'); dayBtn.setAttribute('aria-selected', daily ? 'true' : 'false'); }
+    var head = $('#dailyHead'), bar = $('#themeBar'), stats = $('#stats');
+    if (head) head.classList.toggle('hidden', !daily);
+    if (bar) bar.classList.toggle('hidden', daily);
+    if (stats) stats.classList.toggle('hidden', daily);
+    if (daily) renderDailyHead();
+    renderGallery();
+    el.gallery.scrollTop = 0;
+    playPop();
+  }
+
   function renderGallery() {
     el.grid.innerHTML = '';
     var totalDone = 0, totalStitch = 0, remaining = 0, best = null;
+    var dailyTab = galleryTab === 'daily';
+    var today = dailyTab ? todaysPattern() : null;
 
     PATTERNS.forEach(function (p) {
+      if (isDaily(p) !== dailyTab) return;      // 이 탭의 도안만 센다
       var e = entryFor(p);
       var done = 0;
       if (e) { for (var i = 0; i < e.bits.length; i++) if (e.bits[i]) done++; }
@@ -1310,17 +1382,21 @@
         if (pct > 0 && (!best || pct > best.pct)) best = { p: p, pct: pct };
       }
 
-      if (galleryTheme !== '전체' && p.theme !== galleryTheme) return;
+      if (!dailyTab && galleryTheme !== '전체' && p.theme !== galleryTheme) return;
+
+      var badge;
+      if (pct >= 100) badge = '<span class="card-badge done">완성</span>';
+      else if (dailyTab && today && p.id === today.id) badge = '<span class="card-badge today">오늘의 도안</span>';
+      else if (dailyTab) badge = '<span class="card-badge date">12월 ' + p.day + '일</span>';
+      else if (pct > 0) badge = '<span class="card-badge soft">' + pct + '%</span>';
+      else badge = '<span class="card-badge">NEW</span>';
 
       var card = document.createElement('button');
-      card.className = 'card';
+      card.className = 'card' + (dailyTab && today && p.id === today.id ? ' is-today' : '');
       card.type = 'button';
       card.setAttribute('data-id', p.id);
       card.innerHTML =
-        '<div class="card-thumb"><canvas></canvas>' +
-        (pct >= 100 ? '<span class="card-badge done">완성</span>'
-          : (pct > 0 ? '<span class="card-badge soft">' + pct + '%</span>'
-            : '<span class="card-badge">NEW</span>')) +
+        '<div class="card-thumb"><canvas></canvas>' + badge +
         '<span class="card-theme">' + (p.theme || '') + '</span>' +
         '</div>' +
         '<div class="card-title">' + p.emoji + ' ' + p.name + '</div>' +
@@ -1329,14 +1405,14 @@
         '<div class="card-bar"><i class="' + (pct >= 100 ? 'done' : '') + '" style="width:' + pct + '%"></i></div>';
       card.addEventListener('click', function () { openPattern(p); });
       el.grid.appendChild(card);
-      drawThumb(card.querySelector('canvas'), p, e);
+      drawThumb(card.querySelector('canvas'), p, e, dailyTab);
     });
 
     el.statDone.textContent = totalDone;
     el.statStitch.textContent = fmtInt(totalStitch);
     el.statColors.textContent = remaining;
 
-    if (best) {
+    if (best && !dailyTab) {
       el.resumeCard.classList.remove('hidden');
       el.resumeName.textContent = best.p.emoji + ' ' + best.p.name;
       el.resumePct.textContent = best.pct + '% 완성';
@@ -1348,7 +1424,7 @@
 
   /* 도안 카드 미리보기 — 아직 놓지 않은 칸은 흑백, 놓은 칸은 실 색으로 채워진다.
      처음에는 흑백 스케치, 다 채우면 원래 그림. */
-  function drawThumb(canvas, p, entry) {
+  function drawThumb(canvas, p, entry, fullColor) {
     var size = 320;
     canvas.width = size; canvas.height = size;
     var ctx = canvas.getContext('2d');
@@ -1376,7 +1452,7 @@
       var px = ox + (i % p.w) * cellPx, py = oy + ((i / p.w) | 0) * cellPx;
       var w = Math.ceil(cellPx), h = Math.ceil(cellPx);
       var hex = p.colors[num - 1].hex;
-      var stitched = entry && entry.bits[i];
+      var stitched = fullColor || (entry && entry.bits[i]);   // 일일 도안은 처음부터 색으로 보여 준다
 
       if (stitched) {
         ctx.fillStyle = hex;
@@ -1437,6 +1513,7 @@
     }
 
     el.gallery.classList.add('hidden');
+    if (el.tabBar) el.tabBar.classList.add('hidden');
     el.game.classList.remove('hidden');
     el.winOverlay.classList.add('hidden');
     el.confirm.classList.add('hidden');
@@ -1578,7 +1655,8 @@
     var u = 'sp' + (n || 1) + '-';
     var lum = luminance(hex);
     var light = lum > 0.86;
-    var d = light ? 0.52 : (lum > 0.68 ? 0.36 : 0.29);
+    // 부드러운 색감 — 그늘을 얕게 두어 실타래가 은은하고 따뜻하게 보이게 한다
+    var d = light ? 0.40 : (lum > 0.68 ? 0.27 : 0.22);
     var sh = function (t) { return light ? mix(hex, '#9c8466', t) : shade(hex, -t); };
     var hi = function (t) { return mix(hex, light ? '#fffdf6' : '#ffffff', t); };
 
@@ -1597,10 +1675,10 @@
     var seams = '', i;
     for (i = 1; i < SP_BANDS; i++) {
       var gp = spSmooth(spSeamPts(i), false);
-      seams += '<path d="' + gp + '" fill="none" stroke="' + sh(d * 1.2) +
-        '" stroke-opacity=".42" stroke-width="1.5" stroke-linecap="round" filter="url(#' + u + 'soft)"/>';
+      seams += '<path d="' + gp + '" fill="none" stroke="' + sh(d * 1.05) +
+        '" stroke-opacity=".22" stroke-width="1.35" stroke-linecap="round" filter="url(#' + u + 'soft)"/>';
       seams += '<path d="' + gp + '" fill="none" stroke="url(#' + u + 'shine)"' +
-        ' stroke-width="1.15" stroke-linecap="round" transform="translate(0 -1.5)" filter="url(#' + u + 'soft)"/>';
+        ' stroke-width="1.05" stroke-linecap="round" transform="translate(0 -1.5)" filter="url(#' + u + 'soft)"/>';
     }
 
     return '<svg class="spool-art" viewBox="0 0 40 56" aria-hidden="true">' +
@@ -1614,10 +1692,10 @@
           '<stop offset=".62" stop-color="#fff" stop-opacity="0"/>' +
         '</linearGradient>' +
         '<linearGradient id="' + u + 'wood" x1="9.5" y1="3" x2="30.5" y2="12" gradientUnits="userSpaceOnUse">' +
-          '<stop offset="0" stop-color="#fde3b8"/>' +
-          '<stop offset=".3" stop-color="#f7d199"/>' +
-          '<stop offset=".68" stop-color="#ebb87c"/>' +
-          '<stop offset="1" stop-color="#dda666"/>' +
+          '<stop offset="0" stop-color="#fdf3e2"/>' +
+          '<stop offset=".3" stop-color="#fae9cf"/>' +
+          '<stop offset=".68" stop-color="#f3dcbe"/>' +
+          '<stop offset="1" stop-color="#e9cda9"/>' +
         '</linearGradient>' +
         '<radialGradient id="' + u + 'sheen" cx="16" cy="5.2" r="11" gradientUnits="userSpaceOnUse">' +
           '<stop offset="0" stop-color="#fffdf4" stop-opacity=".45"/>' +
@@ -1625,19 +1703,19 @@
           '<stop offset="1" stop-color="#fffdf4" stop-opacity="0"/>' +
         '</radialGradient>' +
         '<linearGradient id="' + u + 'woodside" x1="0" y1="7.6" x2="0" y2="12.8" gradientUnits="userSpaceOnUse">' +
-          '<stop offset="0" stop-color="#e8b376"/>' +
-          '<stop offset=".45" stop-color="#d59b5e"/>' +
-          '<stop offset="1" stop-color="#b8803f"/>' +
+          '<stop offset="0" stop-color="#f7e6cd"/>' +
+          '<stop offset=".45" stop-color="#efd9b9"/>' +
+          '<stop offset="1" stop-color="#e2c5a2"/>' +
         '</linearGradient>' +
         '<linearGradient id="' + u + 'hole" x1="0" y1="5" x2="0" y2="8.4" gradientUnits="userSpaceOnUse">' +
-          '<stop offset="0" stop-color="#9a6633"/>' +
-          '<stop offset=".5" stop-color="#bd8649"/>' +
-          '<stop offset="1" stop-color="#dcab6a"/>' +
+          '<stop offset="0" stop-color="#c8a57e"/>' +
+          '<stop offset=".5" stop-color="#dcbe99"/>' +
+          '<stop offset="1" stop-color="#efd7b4"/>' +
         '</linearGradient>' +
         '<radialGradient id="' + u + 'cast" cx="20" cy="49" r="13" gradientUnits="userSpaceOnUse">' +
-          '<stop offset="0" stop-color="#6b4a2c" stop-opacity=".18"/>' +
-          '<stop offset=".5" stop-color="#6b4a2c" stop-opacity=".08"/>' +
-          '<stop offset="1" stop-color="#6b4a2c" stop-opacity="0"/>' +
+          '<stop offset="0" stop-color="#7c5c3d" stop-opacity=".12"/>' +
+          '<stop offset=".5" stop-color="#7c5c3d" stop-opacity=".05"/>' +
+          '<stop offset="1" stop-color="#7c5c3d" stop-opacity="0"/>' +
         '</radialGradient>' +
         '<filter id="' + u + 'soft" filterUnits="userSpaceOnUse" x="0" y="0" width="40" height="56">' +
           '<feGaussianBlur stdDeviation=".34"/>' +
@@ -1654,27 +1732,27 @@
       '<ellipse cx="20" cy="44.7" rx="12.9" ry="5" fill="url(#' + u + 'woodside)"/>' +
       '<ellipse cx="20" cy="43" rx="12.9" ry="5" fill="url(#' + u + 'wood)"/>' +
       '<ellipse cx="20" cy="43" rx="12.9" ry="5" fill="url(#' + u + 'sheen)"/>' +
-      '<ellipse cx="20" cy="43" rx="12.65" ry="4.85" fill="none" stroke="#b07b42" stroke-opacity=".2" stroke-width=".45"/>' +
+      '<ellipse cx="20" cy="43" rx="12.65" ry="4.85" fill="none" stroke="#cba87d" stroke-opacity=".28" stroke-width=".45"/>' +
 
       // 감긴 실뭉치
       '<path d="' + SPOOL_BODY + '" fill="url(#' + u + 'thread)"/>' +
       '<g clip-path="url(#' + u + 'clip)">' +
         seams +
-        '<ellipse cx="15.6" cy="25.7" rx="2.4" ry="13.5" fill="#fff" opacity="' + (light ? '.22' : '.12') +
+        '<ellipse cx="15.6" cy="25.7" rx="2.4" ry="13.5" fill="#fff" opacity="' + (light ? '.18' : '.10') +
           '" filter="url(#' + u + 'soft2)"/>' +
-        '<ellipse cx="20" cy="10.6" rx="10.6" ry="2.2" fill="#3a2a1a" opacity=".15" filter="url(#' + u + 'soft2)"/>' +
-        '<ellipse cx="20" cy="41" rx="10.6" ry="2.4" fill="#3a2a1a" opacity=".14" filter="url(#' + u + 'soft2)"/>' +
+        '<ellipse cx="20" cy="10.6" rx="10.6" ry="2.2" fill="#4a3623" opacity=".08" filter="url(#' + u + 'soft2)"/>' +
+        '<ellipse cx="20" cy="41" rx="10.6" ry="2.4" fill="#4a3623" opacity=".07" filter="url(#' + u + 'soft2)"/>' +
       '</g>' +
-      '<path d="' + SPOOL_BODY + '" fill="none" stroke="' + sh(d * 0.8) + '" stroke-opacity=".38" stroke-width=".45"/>' +
+      '<path d="' + SPOOL_BODY + '" fill="none" stroke="' + sh(d * 0.75) + '" stroke-opacity=".22" stroke-width=".45"/>' +
 
       // 위 나무 원판
       '<ellipse cx="20" cy="9.3" rx="12.9" ry="5" fill="url(#' + u + 'woodside)"/>' +
       '<ellipse cx="20" cy="7.4" rx="12.9" ry="5" fill="url(#' + u + 'wood)"/>' +
       '<ellipse cx="20" cy="7.4" rx="12.9" ry="5" fill="url(#' + u + 'sheen)"/>' +
-      '<ellipse cx="20" cy="7.4" rx="12.65" ry="4.85" fill="none" stroke="#b07b42" stroke-opacity=".2" stroke-width=".45"/>' +
-      '<path d="M11.2 8.6C15.2 10.8 24.8 10.8 28.8 8.6" fill="none" stroke="#bb8342" stroke-opacity=".09" stroke-width=".6"/>' +
+      '<ellipse cx="20" cy="7.4" rx="12.65" ry="4.85" fill="none" stroke="#cba87d" stroke-opacity=".28" stroke-width=".45"/>' +
+      '<path d="M11.2 8.6C15.2 10.8 24.8 10.8 28.8 8.6" fill="none" stroke="#d3b287" stroke-opacity=".18" stroke-width=".6"/>' +
       '<ellipse cx="20" cy="6.6" rx="4.2" ry="1.55" fill="url(#' + u + 'hole)"/>' +
-      '<ellipse cx="20" cy="6.45" rx="4.2" ry="1.45" fill="none" stroke="#8d5d2c" stroke-opacity=".26" stroke-width=".45"/>' +
+      '<ellipse cx="20" cy="6.45" rx="4.2" ry="1.45" fill="none" stroke="#bfa07c" stroke-opacity=".3" stroke-width=".45"/>' +
       '<path d="M16.2 7.1C17.2 8 22.8 8 23.8 7.1" fill="none" stroke="#ffe9c6" stroke-opacity=".36" stroke-width=".5"/>' +
       '</svg>';
   }
@@ -2378,6 +2456,13 @@
   }
 
   /* ------------------------------------------------------------ 이벤트 연결 */
+  /* 하단 탭 (라이브러리 · 일일) */
+  function bindTabs() {
+    var lib = $('#tabLibrary'), day = $('#tabDaily');
+    if (lib) lib.addEventListener('click', function () { setGalleryTab('library'); });
+    if (day) day.addEventListener('click', function () { setGalleryTab('daily'); });
+  }
+
   function bindEvents() {
     el.board.addEventListener('pointerdown', onDown);
     el.board.addEventListener('pointermove', onMove);
@@ -2495,15 +2580,18 @@
     flushProgress();
     el.game.classList.add('hidden');
     el.gallery.classList.remove('hidden');
+    if (el.tabBar) el.tabBar.classList.remove('hidden');
     renderGallery();
     G = null;
   }
 
   function nextPattern() {
     if (!G) return;
-    var cur = PATTERNS.findIndex(function (p) { return p.id === G.p.id; });
-    for (var k = 1; k <= PATTERNS.length; k++) {
-      var p = PATTERNS[(cur + k) % PATTERNS.length];
+    // 같은 탭 안에서만 다음 도안으로 넘어간다 (둘러보던 흐름 유지)
+    var pool = PATTERNS.filter(function (p) { return isDaily(p) === isDaily(G.p); });
+    var cur = pool.findIndex(function (p) { return p.id === G.p.id; });
+    for (var k = 1; k <= pool.length; k++) {
+      var p = pool[(cur + k) % pool.length];
       var e = entryFor(p);
       var done = false;
       if (e) {
@@ -2541,7 +2629,9 @@
     loadStore();
     makePatterns();
     bindEvents();
+    bindTabs();
     buildThemeBar();
+    renderDailyHead();
     renderGallery();
     // 첫 화면에서 오디오 준비(첫 제스처)
     document.addEventListener('pointerdown', function once() {
@@ -2564,7 +2654,10 @@
           audio: audio.ctx ? audio.ctx.state : 'none'
         } : null;
       },
+      setTab: function (t) { setGalleryTab(t); },
+      galleryTab: function () { return galleryTab; },
       patterns: function () { return PATTERNS.map(function (p) { return p.id; }); },
+      dailyPatterns: function () { return PATTERNS.filter(function (p) { return p.tab === 'daily'; }).map(function (p) { return { id: p.id, name: p.name, day: p.day }; }); },
       open: function (id) { var p = PATTERNS.filter(function (q) { return q.id === id; })[0]; if (p) openPattern(p); },
       fillColor: function (n) {
         if (!G) return 0;
