@@ -742,17 +742,18 @@
   /* 아래 실타래에서 실이 스르륵 딸려 올라오는 효과.
      쏘아 보내는 궤적이나 반짝임 대신, 여유 있게 늘어진 실 가닥이 천천히 뽑혀 나와
      한 땀에 닿으면 천으로 스며들듯 사그라진다. */
-  var THREAD_HOLD = 120;   // 한 땀에 닿은 뒤 잠깐 머무는 시간
-  var THREAD_SINK = 330;   // 천으로 스며들며 사라지는 시간
-  var THREAD_REEL = 460;   // 실타래로 다시 감겨 들어가는 시간
-  var THREAD_TAU = 46;     // 목표에 가까워질수록 천천히 미끄러지는 정도
-  var THREAD_RAMP = 130;   // 처음에 부드럽게 떠나는 시간 (급하게 튀어나가지 않게)
-  var THREAD_ACCEL = 95;   // 속도가 붙는 데 걸리는 시간
-  var THREAD_VMAX = 2500;  // 너무 멀어도 너무 빨라지지 않게
+  var THREAD_SINK = 340;   // 천으로 스며들며 사라지는 시간
+  var THREAD_REEL = 520;   // 실타래로 다시 감겨 들어가는 시간
+  var THREAD_TAU = 40;     // 목표에 가까워질수록 천천히 미끄러지는 정도
+  var THREAD_RAMP = 90;    // 처음에 부드럽게 떠나는 시간 (급하게 튀어나가지 않게)
+  var THREAD_ACCEL = 80;   // 속도가 붙는 데 걸리는 시간
+  var THREAD_VMAX = 3400;  // 너무 멀어도 너무 빨라지지 않게
+  var THREAD_IDLE = 900;   // 새 목표 없이 이만큼 지나면 실타래로 감긴다
 
   function newThread(ax, ay, target, hex, t) {
     return {
       ax: ax, ay: ay,
+      anchorAt: t,
       tipX: ax, tipY: ay,
       tx: target.x, ty: target.y,
       vel: 0,
@@ -761,11 +762,11 @@
       hex: hex,
       t0: t,
       lastTargetAt: t,
-      wave: false,
       reel: 0,
       reelAt: 0,
       reelX: 0, reelY: 0,
       colorIdx: 0,
+      sway: Math.random() * Math.PI * 2,
       side: Math.random() < 0.5 ? -1 : 1
     };
   }
@@ -777,27 +778,60 @@
     return { x: r.left + r.width / 2, y: r.top + Math.min(10, r.height * 0.24) };
   }
 
+  /* 한 색의 실은 화면에 하나만 나와 있게 한다.
+     새 칸을 누르면 그 실 가닥의 끝만 새 칸으로 미끄러지듯 옮겨 간다.
+     (예전에는 목표가 멀면 새 가닥을 또 뽑아, 실타래에서 화면 위로
+      곧은 실이 여러 개 부챗살처럼 남아 있었다.) */
+  function findThread(hex) {
+    for (var i = fx.pulls.length - 1; i >= 0; i--) {
+      var p = fx.pulls[i];
+      if (p.hex === hex) return p;
+    }
+    return null;
+  }
+
   function pullThread(idx, colorIdx) {
     if (!G || !G.palette[colorIdx - 1]) return null;
     var t = now();
     var target = cellScreenPos(idx);
     var hex = G.palette[colorIdx - 1].hex;
+    var cur = findThread(hex);
 
-    // 같은 실이 이미 뽑혀 나오고 있으면 새로 쏘지 않고 실끝만 옮긴다
+    if (cur) {
+      // 감겨 들어가던 중이어도 방금 탭이 들어왔으면 다시 풀려 나온다
+      if (cur.phase === 'reel') {
+        if ((t - cur.reelAt) < THREAD_REEL * 0.55) {
+          cur.phase = 'draw'; cur.reel = 0; cur.vel = 0;
+        } else {
+          cur = null;
+        }
+      } else if (cur.phase === 'settle') {
+        if ((t - cur.sinkAt) < THREAD_SINK * 0.5) {
+          cur.phase = 'draw'; cur.vel = 0; cur.sinkAt = 0;
+        } else {
+          cur = null;
+        }
+      }
+      if (cur) {
+        var a0 = spoolAnchor(colorIdx);
+        cur.ax = a0.x; cur.ay = a0.y; cur.anchorAt = t;
+        moveThreadTip(cur, target.x, target.y, t, true);
+        return cur;
+      }
+    }
+
+    // 다른 실이 아직 화면에 남아 있으면 먼저 감아 넣고 새 실을 뽑는다
     for (var i = fx.pulls.length - 1; i >= 0; i--) {
-      var cur = fx.pulls[i];
-      if (cur.hex !== hex || cur.phase === 'settle' || cur.phase === 'reel') continue;
-      if (t - cur.t0 > 1400) continue;
-      if (Math.hypot(target.x - cur.tx, target.y - cur.ty) > 260) break;
-      moveThreadTip(cur, target.x, target.y, t);
-      return cur;
+      if (fx.pulls[i].phase === 'draw' || fx.pulls[i].phase === 'settle') {
+        reelThread(fx.pulls[i], 0);
+      }
     }
 
     var a = spoolAnchor(colorIdx);
     var th = newThread(a.x, a.y, target, hex, t);
     th.colorIdx = colorIdx;
     fx.pulls.push(th);
-    if (fx.pulls.length > 4) fx.pulls.shift();
+    if (fx.pulls.length > 3) fx.pulls.shift();
     startFx();
     return th;
   }
@@ -816,13 +850,6 @@
     windSpool(p.colorIdx, delay);
   }
 
-  // 물결이 끝나면 남아 있는 실을 모두 실타래로 감아 넣는다
-  function reelLooseThreads(delay) {
-    for (var i = 0; i < fx.pulls.length; i++) {
-      if (fx.pulls[i].phase === 'draw' && !fx.pulls[i].wave) reelThread(fx.pulls[i], delay || 0);
-    }
-  }
-
   // 감기는 동안 실타래가 같이 돌아간다
   function windSpool(colorIdx, delay) {
     if (!colorIdx || !el.tray) return;
@@ -837,8 +864,8 @@
   }
 
   // 이어진 칸이 물결처럼 번질 때, 실끝이 그 물결을 따라 미끄러지듯 움직인다
-  function moveThreadTip(p, tx, ty, t) {
-    if (Math.hypot(tx - p.tipX, ty - p.tipY) < 2) return;
+  function moveThreadTip(p, tx, ty, t, force) {
+    if (!force && Math.hypot(tx - p.tipX, ty - p.tipY) < 2) return;
     p.tx = tx; p.ty = ty;
     p.lastTargetAt = t;
     p.phase = 'draw';
@@ -846,10 +873,11 @@
   }
 
   // 화면 밖으로 나간 칸까지 실을 끌고 가면 가닥이 화면을 가로지르므로,
-  // 보이는 범위 안에 있는 칸으로만 실끝을 옮긴다
+  // 도안이 보이는 영역 안에 있는 칸으로만 실끝을 옮긴다 (도구바·트레이 위로는 내려가지 않게)
   function onStage(x, y) {
-    var m = 18;
-    return x > m && y > m && x < window.innerWidth - m && y < window.innerHeight - m;
+    var r = el.board.getBoundingClientRect();
+    var m = 10;
+    return x > r.left + m && x < r.right - m && y > r.top + m && y < r.bottom - m;
   }
 
   // 물결이 번지는 동안 이미 뽑혀 나온 실 가닥을 찾아 실끝만 그 자리로 옮긴다
@@ -861,7 +889,7 @@
     if (!onStage(target.x, target.y)) return;
     for (var i = fx.pulls.length - 1; i >= 0; i--) {
       var p = fx.pulls[i];
-      if (p.hex !== hex || p.phase === 'settle' || p.phase === 'reel') continue;
+      if (p.hex !== hex || p.phase === 'reel') continue;
       moveThreadTip(p, target.x, target.y, t);
       return;
     }
@@ -888,37 +916,42 @@
     startFx();
   }
 
-  /* 실 가닥 하나를 그린다. 실타래에서 한 땀으로 여유 있게 늘어지고,
+  /* 실 가닥 하나를 그린다.
+     실타래 구멍에서 위로 빠져나와 한 땀 아래로 휘어 오르는 곡선 —
+     곧은 사선이 아니라 실이 딸려 나오며 늘어지는 결이 보이게 하고,
      끝은 가늘게 사그라들며 천에 스며든다. */
   function drawThreadStrand(ctx, p, t) {
     var ax = p.ax, ay = p.ay, bx = p.tipX, by = p.tipY;
     var dx = bx - ax, dy = by - ay;
     var len = Math.hypot(dx, dy);
-    if (len < 1.5) return;
+    if (len < 1.2) return;
 
-    // 늘어짐 방향 — 아래로 처지듯, 미세하게 흔들린다
-    var side = p.side;
     var nx = -dy / len, ny = dx / len;
-    if (Math.abs(ny) > 0.3 && ny * side < 0) side = -side;
-    var sag = Math.min(94, 17 + len * 0.17) * (1 + 0.05 * Math.sin((t - p.t0) / 280));
-    var c1x = ax + dx * 0.26 + nx * sag * side;
-    var c1y = ay + dy * 0.26 + ny * sag * side;
-    var c2x = ax + dx * 0.68 + nx * sag * 0.88 * side;
-    var c2y = ay + dy * 0.68 + ny * sag * 0.88 * side;
+    // 실타래 위로 뽑혀 올라오는 높이 — 가까운 칸에도 짧게 고개를 든다
+    var lift = clamp((ay - by) * 0.58, 14, 150);
+    // 미세하게 흔들리는 늘어짐
+    var bow = p.side * Math.min(34, len * 0.075)
+            + Math.sin((t - p.t0) / 520 + p.sway) * Math.min(8, len * 0.022);
+    var c1x = ax + dx * 0.10 + nx * bow * 0.6;
+    var c1y = ay - lift;
+    var c2x = bx - dx * 0.20 + nx * bow;
+    var c2y = by + clamp((ay - by) * 0.20, 0, 60);
 
-    var u0 = 0, alpha = 1, sink = 0;
+    var u0 = 0, alpha = 1, sink = 0, base = 1;
     if (p.phase === 'settle') {
       sink = clamp((t - p.sinkAt) / THREAD_SINK, 0, 1);
-      u0 = easeInOutSine(sink) * 0.92;   // 실타래 쪽부터 천으로 빨려 들어간다
-      alpha = 1 - easeInOutSine(sink);
+      u0 = easeInOutSine(sink) * 0.90;   // 실타래 쪽부터 천으로 빨려 들어간다
+      alpha = 1 - easeInOutSine(sink) * 0.96;
+      base = 1 - sink;
     } else if (p.phase === 'reel') {
-      // 끝이 실타래로 감겨 들어가며 마지막에 사라진다
       var rr = clamp(p.reel || 0, 0, 1);
-      alpha = rr < 0.68 ? 1 : Math.max(0, 1 - (rr - 0.68) / 0.32);
+      alpha = rr < 0.74 ? 1 : Math.max(0, 1 - (rr - 0.74) / 0.26);
+      base = 1 - rr;
     }
 
-    var N = 22, k;
+    var N = 28, k;
     var pts = [], lw = [];
+    var w0 = 4.9 * (p.phase === 'reel' ? (1 - 0.18 * clamp(p.reel || 0, 0, 1)) : 1);
     for (k = 0; k <= N; k++) {
       var u = u0 + (1 - u0) * (k / N);
       var v = 1 - u;
@@ -928,29 +961,36 @@
       var dvy = 3 * v * v * (c1y - ay) + 6 * v * u * (c2y - c1y) + 3 * u * u * (by - c2y);
       var tl = Math.hypot(dvx, dvy) || 1;
       pts.push({ x: x, y: y, nx: -dvy / tl, ny: dvx / tl });
-      lw.push(3.2 * (1 - 0.60 * Math.pow(k / N, 1.6)));   // 실끝으로 갈수록 가늘게
+      lw.push(w0 * (1 - 0.70 * Math.pow(k / N, 1.25)) + 0.8);   // 실끝으로 갈수록 가늘게
     }
 
-    // 보푸라기처럼 번지는 테 — 가닥이 딱딱한 선으로 보이지 않게
-    ctx.save();
-    ctx.globalAlpha = alpha * 0.20;
-    ctx.beginPath();
-    ctx.moveTo(pts[0].x, pts[0].y);
-    for (k = 1; k <= N; k++) ctx.lineTo(pts[k].x, pts[k].y);
-    ctx.strokeStyle = p.hex;
-    ctx.lineWidth = 7.5;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.stroke();
-    ctx.restore();
+    function strokePath(width, color, a) {
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (var m = 1; m <= N; m++) ctx.lineTo(pts[m].x, pts[m].y);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 번지는 테 — 숫자가 빽빽한 천 위에서도 가닥이 떠 보이게
+    var lum = luminance(p.hex);
+    strokePath(w0 * 2.5 + 2, lum > 0.82 ? 'rgba(120,101,78,.22)' : rgba(p.hex, 0.30), alpha * 0.30);
+    // 바탕에 눌린 그림자 테
+    strokePath(w0 + 2.6, 'rgba(74,58,42,.22)', alpha * 0.5);
 
     // 실 가닥 본체
     ctx.save();
     ctx.globalAlpha = alpha;
     var grad = ctx.createLinearGradient(pts[0].x, pts[0].y, pts[N].x, pts[N].y);
-    grad.addColorStop(0, rgba(p.hex, 0.97));
-    grad.addColorStop(0.7, rgba(p.hex, 0.93));
-    grad.addColorStop(1, rgba(p.hex, 0.42));
+    grad.addColorStop(0, rgba(p.hex, 0.99));
+    grad.addColorStop(0.75, rgba(p.hex, 0.96));
+    grad.addColorStop(1, rgba(p.hex, 0.55));
     ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.moveTo(pts[0].x + pts[0].nx * lw[0] / 2, pts[0].y + pts[0].ny * lw[0] / 2);
@@ -958,35 +998,50 @@
     for (k = N; k >= 0; k--) ctx.lineTo(pts[k].x - pts[k].nx * lw[k] / 2, pts[k].y - pts[k].ny * lw[k] / 2);
     ctx.closePath();
     ctx.fill();
-    // 밝은 실도 천에 묻히지 않게 가장자리를 살짝 눌러 준다
-    var lum = luminance(p.hex);
-    ctx.globalAlpha = alpha * (lum > 0.8 ? 0.5 : (lum > 0.6 ? 0.34 : 0.22));
-    ctx.strokeStyle = shade(p.hex, -0.34);
-    ctx.lineWidth = 0.85;
+    // 밝은 실도 천에 묻히지 않게 가장자리를 눌러 준다 (흰 실은 회갈색 테)
+    ctx.globalAlpha = alpha * (lum > 0.82 ? 0.72 : (lum > 0.6 ? 0.42 : 0.28));
+    ctx.strokeStyle = lum > 0.82 ? '#8f7f66' : shade(p.hex, -0.40);
+    ctx.lineWidth = lum > 0.82 ? 1.2 : 0.9;
     ctx.lineJoin = 'round';
     ctx.stroke();
     ctx.restore();
 
-    // 실의 결 — 은은한 하이라이트
-    ctx.save();
-    ctx.globalAlpha = alpha * 0.55;
-    ctx.beginPath();
-    ctx.moveTo(pts[0].x, pts[0].y);
-    for (k = 1; k <= N; k++) ctx.lineTo(pts[k].x, pts[k].y);
-    ctx.strokeStyle = 'rgba(255,255,255,.5)';
-    ctx.lineWidth = 1.0;
-    ctx.lineCap = 'round';
-    ctx.stroke();
-    ctx.restore();
+    // 실의 결 — 은은한 하이라이트 (흰 실에는 그리지 않는다)
+    if (lum < 0.86) {
+      ctx.save();
+      ctx.globalAlpha = alpha * 0.5;
+      ctx.beginPath();
+      ctx.moveTo(pts[1].x, pts[1].y);
+      for (k = 2; k <= N - 1; k++) ctx.lineTo(pts[k].x, pts[k].y);
+      ctx.strokeStyle = 'rgba(255,255,255,.55)';
+      ctx.lineWidth = 1.1;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 실타래 구멍에 걸린 실고리 — 실이 어디서 나오는지 한눈에 보이게
+    if (base > 0.01) {
+      ctx.save();
+      ctx.globalAlpha = alpha * base;
+      ctx.beginPath();
+      ctx.ellipse(ax, ay + 1, 3.6, 2.4, 0, 0, Math.PI * 2);
+      ctx.fillStyle = rgba(p.hex, 0.95);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(80,60,44,.35)';
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // 실끝 — 작고 둥글게. 흰 점이 번쩍이지 않는다
-    var nub = 2.4 * (1 - sink * 0.85) * (p.phase === 'reel' ? (1 - (p.reel || 0) * 0.75) : 1);
+    var nub = 2.6 * (1 - sink * 0.85) * (p.phase === 'reel' ? (1 - (p.reel || 0) * 0.8) : 1);
     if (nub > 0.3) {
       ctx.save();
       ctx.globalAlpha = alpha;
       ctx.beginPath();
       ctx.arc(bx, by, nub, 0, Math.PI * 2);
-      ctx.fillStyle = rgba(p.hex, 0.95);
+      ctx.fillStyle = rgba(p.hex, 0.97);
       ctx.fill();
       ctx.beginPath();
       ctx.arc(bx - 0.4, by - 0.4, nub * 0.4, 0, Math.PI * 2);
@@ -1011,6 +1066,11 @@
     for (var i = fx.pulls.length - 1; i >= 0; i--) {
       var p = fx.pulls[i];
       alive++;
+      // 트레이가 스크롤되어 실타래가 움직이면 실의 시작점도 함께 따라간다
+      if (p.phase !== 'settle' && t - (p.anchorAt || 0) > 150) {
+        var sp = spoolAnchor(p.colorIdx);
+        p.ax = sp.x; p.ay = sp.y; p.anchorAt = t;
+      }
       if (p.phase === 'reel') {
         // 감겨 들어가는 중 — 실끝이 실타래 위 구멍으로 돌아간다
         var rt = (t - p.reelAt) / THREAD_REEL;
@@ -1036,10 +1096,9 @@
         } else {
           p.tipX = p.tx; p.tipY = p.ty; p.vel = 0;
         }
-        // 물결 실은 끝까지 따라간 뒤 실타래로 감긴다 (한 땀만 놓을 때는 천에 스민다)
-        if (!p.wave && Math.hypot(p.tx - p.tipX, p.ty - p.tipY) < 1.6 && t - p.lastTargetAt > THREAD_HOLD) {
-          p.phase = 'settle'; p.sinkAt = t; p.vel = 0;
-        }
+        // 손을 멈추면 잠시 뒤 실타래로 감겨 들어간다.
+        // 연속으로 칸을 놓는 동안에는 실이 줄어들지 않고 계속 이어져 있다.
+        if (t - p.lastTargetAt > THREAD_IDLE) reelThread(p, 0);
       } else if (t - p.sinkAt >= THREAD_SINK) {
         fx.pulls.splice(i, 1);
         continue;
@@ -1563,7 +1622,7 @@
     fillTimers.length = 0;
     // 도중에 멈춰도 실은 실타래로 감아 넣는다
     for (var j = 0; j < fx.pulls.length; j++) {
-      if (fx.pulls[j].wave && fx.pulls[j].phase === 'draw') reelThread(fx.pulls[j], 0);
+      if (fx.pulls[j].phase === 'draw') reelThread(fx.pulls[j], 0);
     }
   }
 
@@ -1636,8 +1695,7 @@
     if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) { } }
 
     // 물결 전체를 하나의 실 가닥이 따라간다
-    var thread = pullThread(startIdx, color);
-    if (thread) thread.wave = true;
+    pullThread(startIdx, color);
 
     // 감기는 소리 — 칸이 채워지는 시각에 맞춰 한 번에 예약한다
     var ac = S.settings.sound ? ensureAudio() : null;
@@ -1655,7 +1713,7 @@
     function endWave() {
       if (ended) return;
       ended = true;
-      reelThread(thread, THREAD_HOLD);   // 한 땀 머문 뒤 실타래로 감긴다
+      // 물결은 끝났지만 실은 아직 화면에 두고, 잠시 뒤(THREAD_IDLE) 실타래로 감아 들어간다
     }
 
     function runStep(k) {
@@ -1926,11 +1984,9 @@
   }
 
   function onUp(e) {
-    var wasStitch = mode === 'stitch';
     pointers.delete(e.pointerId);
     if (pointers.size === 0) {
-      // 끌어서 놓기를 마치면 뽑혀 있던 실도 실타래로 감아 넣는다
-      if (wasStitch) reelLooseThreads(THREAD_HOLD);
+      // 놓은 실은 fxTick 의 유휴 시간(THREAD_IDLE)이 지나면 스스로 실타래로 감긴다
       mode = null;
       panStart = null;
       pinch = null;
