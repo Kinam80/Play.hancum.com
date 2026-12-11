@@ -199,16 +199,16 @@
    모든 어택을 10ms 이상으로 늘려 '딱딱' 소리와 귀에 꽂히는 소음을 없앤다.
    ===================================================================== */
 var MIX = {
-  1: { band:650, q:0.60, lp:2400, trem:13, depth:0.22, bed:0.175, attack:0.12, low:0.012,
+  1: { band:650, q:0.60, lp:2400, trem:13, depth:0.22, bed:0.175, attack:0.12, low:0.006,
        sw:{f:620, f2:900, q:0.70, lp:2400, gain:0.052, attack:0.022, decay:0.110},
        acc:{f:430, q:0.80, gain:0.075, attack:0.022, decay:0.200} },
-  2: { band:470, q:0.70, lp:1800, trem:9,  depth:0.18, bed:0.195, attack:0.16, low:0.013,
+  2: { band:470, q:0.70, lp:1800, trem:9,  depth:0.18, bed:0.195, attack:0.16, low:0.007,
        sw:{f:420, f2:700, q:0.80, lp:1700, gain:0.047, attack:0.040, decay:0.260},
        acc:{f:330, q:0.90, gain:0.070, attack:0.040, decay:0.340} },
-  3: { band:340, q:0.80, lp:1500, trem:8,  depth:0.20, bed:0.170, attack:0.14, low:0.015,
+  3: { band:340, q:0.80, lp:1500, trem:8,  depth:0.20, bed:0.170, attack:0.14, low:0.008,
        sw:{f:360, f2:620, q:0.80, lp:1500, gain:0.042, attack:0.030, decay:0.200},
        acc:{f:280, q:0.90, gain:0.075, attack:0.035, decay:0.280} },
-  4: { band:900, q:0.60, lp:3200, trem:16, depth:0.24, bed:0.150, attack:0.09, low:0.010,
+  4: { band:900, q:0.60, lp:3200, trem:16, depth:0.24, bed:0.150, attack:0.09, low:0.005,
        sw:{f:840, f2:1040, q:0.70, lp:3000, gain:0.058, attack:0.010, decay:0.055},
        acc:{f:560, q:0.90, gain:0.062, attack:0.012, decay:0.100} }
 };
@@ -216,7 +216,7 @@ var MIX = {
 function StitchSound(ac, dest){
   this.ac = ac;
   this.bus = ac.createGain();
-  this.bus.gain.value = 2.2;
+  this.bus.gain.value = 3.0;
   this.bus.connect(dest);
   this.dest = this.bus;
   this.white = this.makeNoise('white', 1.2);
