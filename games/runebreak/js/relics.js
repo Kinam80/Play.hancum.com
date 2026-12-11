@@ -171,6 +171,60 @@
         ctx.closePath();
         ctx.fill();
         break;
+      case 'portal':
+        // ⇄ 맞바꾸는 두 화살표
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(4.4, 8.4);
+        ctx.lineTo(19.4, 8.4);
+        ctx.moveTo(16.2, 5.6);
+        ctx.lineTo(19.6, 8.4);
+        ctx.lineTo(16.2, 11.2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(19.6, 15.6);
+        ctx.lineTo(4.6, 15.6);
+        ctx.moveTo(7.8, 12.8);
+        ctx.lineTo(4.4, 15.6);
+        ctx.lineTo(7.8, 18.4);
+        ctx.stroke();
+        break;
+      case 'chest':
+        // 뚜껑 달린 상자 + 자물쇠
+        roundRect(ctx, 3.6, 10.4, 16.8, 10.4, 1.8);
+        ctx.fill();
+        roundRect(ctx, 2.8, 5.2, 18.4, 5.4, 2.4);
+        ctx.fill();
+        ctx.save();
+        ctx.globalAlpha = 0.9;
+        ctx.strokeStyle = 'rgba(255, 230, 172, .85)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(3.2, 10.6);
+        ctx.lineTo(20.8, 10.6);
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(255, 230, 172, .95)';
+        roundRect(ctx, 10.2, 11.4, 3.6, 5.2, 1);
+        ctx.fill();
+        ctx.restore();
+        break;
+      case 'pin':
+        // 둥근 머리 + 굵은 몸통 + 사슬 고리
+        ctx.beginPath();
+        ctx.arc(12, 5.6, 3.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(10.4, 8.6);
+        ctx.lineTo(13.6, 8.6);
+        ctx.lineTo(12.6, 20);
+        ctx.lineTo(11.4, 20);
+        ctx.closePath();
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(18, 15, 2.6, 0.5, Math.PI * 1.9);
+        ctx.stroke();
+        break;
     }
   }
 
@@ -226,7 +280,8 @@
     var pad = Math.max(1, s * 0.035);
     var size = s - pad * 2;
     var r = size * 0.24;
-    var isSpecial = (typeId === 'key' || typeId === 'bomb');
+    var isSpecial = (typeId === 'key' || typeId === 'bomb' || typeId === 'teleport');
+    var isObstacle = (typeId === 'chest' || typeId === 'pin');
 
     ctx.save();
 
@@ -384,6 +439,27 @@
       roundRect(ctx, x + pad, y + pad, size, size, r);
       ctx.fillStyle = 'rgba(9,7,18,.52)';
       ctx.fill();
+      ctx.restore();
+    }
+
+    // 장애물 남은 조건 배지 (상자: 남은 매치, 핀: 남은 연결 유물)
+    if (o.badge != null && s > 22) {
+      ctx.save();
+      var bx = x + pad + size - size * 0.07;
+      var by = y + pad + size - size * 0.07;
+      var br = size * 0.20;
+      ctx.beginPath();
+      ctx.arc(bx, by, br, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(12,9,22,.86)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(232,180,81,.8)';
+      ctx.lineWidth = Math.max(1, s * 0.018);
+      ctx.stroke();
+      ctx.fillStyle = '#ffe6ac';
+      ctx.font = '900 ' + Math.max(8, Math.round(s * 0.24)) + 'px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(o.badge), bx, by + s * 0.008);
       ctx.restore();
     }
 

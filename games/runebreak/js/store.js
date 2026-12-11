@@ -3,7 +3,8 @@
    ---------------------------------------------------------------
    * 원본 저장: IndexedDB 'runebreak' > 'save' > 'progress'
    * 설정/간단 플래그와 포털 배지: localStorage
-   * schemaVersion 으로 확장·마이그레이션
+   * schemaVersion 2 — Easy / Normal / Hard 진행을 따로 저장한다.
+     (1 → 2 마이그레이션: 예전 20스테이지 기록을 Easy 1~20 으로 옮긴다)
    * 로그인 없음 — 모든 기록은 이 브라우저에만 남는다.
    ===================================================================== */
 (function (global) {
@@ -14,31 +15,71 @@
   var STORE = 'save';
   var KEY = 'progress';
   var LS_SAVE = 'rb.save.v1';
+  var LS_SAVE2 = 'rb.save.v2';
   var LS_QUICK = 'rb.quick.v1';
   var LS_SETTINGS = 'rb.settings.v1';
-  var SCHEMA = 1;
+  var SCHEMA = 2;
+  var DIFFS = ['easy', 'normal', 'hard'];
+
+  function blankDiff() {
+    return { unlocked: 1, stars: {}, best: {}, current: 1 };
+  }
 
   function defaults() {
     return {
       gameId: 'runebreak',
       schemaVersion: SCHEMA,
-      currentStage: 1,
-      unlockedStage: 1,
-      stageStars: {},
-      bestScores: {},
+      difficulty: 'easy',
+      diffs: { easy: blankDiff(), normal: blankDiff(), hard: blankDiff() },
       coins: 0,
       settings: { sound: true },
       lastSavedAt: null
     };
   }
 
+  function clampStage(n) {
+    n = Math.floor(Number(n) || 1);
+    return Math.max(1, Math.min(100, n));
+  }
+
+  function cleanMap(obj, max) {
+    var out = {};
+    if (!obj || typeof obj !== 'object') return out;
+    for (var k in obj) {
+      if (!Object.prototype.hasOwnProperty.call(obj, k)) continue;
+      var n = parseInt(k, 10);
+      if (!isFinite(n) || n < 1 || n > max) continue;
+      var v = Number(obj[k]);
+      if (!isFinite(v)) continue;
+      out[n] = v;
+    }
+    return out;
+  }
+
   function migrate(raw) {
     var out = defaults();
     if (!raw || typeof raw !== 'object') return out;
-    if (typeof raw.currentStage === 'number') out.currentStage = raw.currentStage;
-    if (typeof raw.unlockedStage === 'number') out.unlockedStage = raw.unlockedStage;
-    if (raw.stageStars && typeof raw.stageStars === 'object') out.stageStars = raw.stageStars;
-    if (raw.bestScores && typeof raw.bestScores === 'object') out.bestScores = raw.bestScores;
+
+    if (raw.diffs && typeof raw.diffs === 'object') {
+      // schemaVersion 2
+      for (var i = 0; i < DIFFS.length; i++) {
+        var d = DIFFS[i];
+        var src = raw.diffs[d];
+        if (!src || typeof src !== 'object') continue;
+        out.diffs[d].unlocked = clampStage(src.unlocked);
+        out.diffs[d].current = clampStage(src.current || src.unlocked);
+        out.diffs[d].stars = cleanMap(src.stars, 100);
+        out.diffs[d].best = cleanMap(src.best, 100);
+      }
+      if (DIFFS.indexOf(raw.difficulty) >= 0) out.difficulty = raw.difficulty;
+    } else {
+      // schemaVersion 1 — 단일 20스테이지 기록을 Easy 로 옮긴다
+      var easy = out.diffs.easy;
+      easy.unlocked = clampStage(raw.unlockedStage);
+      easy.current = clampStage(raw.currentStage);
+      easy.stars = cleanMap(raw.stageStars, 100);
+      easy.best = cleanMap(raw.bestScores, 100);
+    }
     if (typeof raw.coins === 'number') out.coins = raw.coins;
     if (raw.settings && typeof raw.settings === 'object') {
       out.settings.sound = raw.settings.sound !== false;
@@ -87,9 +128,11 @@
   }
 
   var Store = {
+    DIFFS: DIFFS,
     defaults: defaults,
     migrate: migrate,
     LS_QUICK: LS_QUICK,
+    SCHEMA: SCHEMA,
 
     load: function () {
       var self = this;
@@ -99,12 +142,12 @@
           try {
             tx = db.transaction(STORE, 'readonly');
             req = tx.objectStore(STORE).get(KEY);
-          } catch (e) { db.close(); resolve(migrate(readLS(LS_SAVE))); return; }
-          req.onsuccess = function () { db.close(); resolve(migrate(req.result || readLS(LS_SAVE))); };
-          req.onerror = function () { db.close(); resolve(migrate(readLS(LS_SAVE))); };
+          } catch (e) { db.close(); resolve(migrate(readLS(LS_SAVE2) || readLS(LS_SAVE))); return; }
+          req.onsuccess = function () { db.close(); resolve(migrate(req.result || readLS(LS_SAVE2) || readLS(LS_SAVE))); };
+          req.onerror = function () { db.close(); resolve(migrate(readLS(LS_SAVE2) || readLS(LS_SAVE))); };
         });
       }).catch(function () {
-        return migrate(readLS(LS_SAVE));
+        return migrate(readLS(LS_SAVE2) || readLS(LS_SAVE));
       }).then(function (p) {
         // 설정은 localStorage 우선(빠른 토글)
         var s = readLS(LS_SETTINGS);
@@ -118,7 +161,7 @@
       progress.schemaVersion = SCHEMA;
       progress.gameId = 'runebreak';
       progress.lastSavedAt = new Date().toISOString();
-      writeLS(LS_SAVE, progress);
+      writeLS(LS_SAVE2, progress);
       writeLS(LS_SETTINGS, progress.settings || { sound: true });
       this.writeQuick(progress);
       var data = JSON.parse(JSON.stringify(progress));
@@ -137,14 +180,25 @@
 
     /* 포털 카드 배지용 요약 (localStorage) */
     writeQuick: function (p) {
-      var stars = 0;
-      for (var k in p.stageStars) if (Object.prototype.hasOwnProperty.call(p.stageStars, k)) stars += p.stageStars[k] || 0;
+      var stars = 0, cleared = 0;
+      var diffs = p.diffs || {};
+      for (var i = 0; i < DIFFS.length; i++) {
+        var d = diffs[DIFFS[i]] || {};
+        var st = d.stars || {};
+        for (var k in st) {
+          if (!Object.prototype.hasOwnProperty.call(st, k)) continue;
+          stars += st[k] || 0;
+          if ((st[k] || 0) > 0) cleared++;
+        }
+      }
+      var cur = diffs[p.difficulty] || { unlocked: 1 };
       writeLS(LS_QUICK, {
         gameId: 'runebreak',
-        currentStage: p.currentStage,
-        unlockedStage: p.unlockedStage,
+        difficulty: p.difficulty || 'easy',
+        currentStage: cur.current || 1,
+        unlockedStage: cur.unlocked || 1,
         stars: stars,
-        cleared: Object.keys(p.stageStars || {}).length,
+        cleared: cleared,
         coins: p.coins,
         savedAt: new Date().toISOString()
       });
@@ -158,9 +212,7 @@
 
     readQuick: function () { return readLS(LS_QUICK); },
 
-    /* 브라우저에 "이 사이트 기록은 지우지 마세요" 요청 (거절·미지원이여도 그냥 넘어간다).
-       IndexedDB 는 저장 공간이 모자라면 브라우저가 지울 수 있어서, 백업인 localStorage 와
-       함께 살아남도록 저장 영구 보관을 한 번 청해 둔다. */
+    /* 브라우저에 "이 사이트 기록은 지우지 마세요" 요청 (거절·미지원이여도 그냥 넘어간다). */
     askPersist: function () {
       try {
         var st = global.navigator && global.navigator.storage;
@@ -177,7 +229,11 @@
 
     /** 테스트·복구용 */
     clear: function () {
-      try { global.localStorage.removeItem(LS_SAVE); global.localStorage.removeItem(LS_QUICK); } catch (e) {}
+      try {
+        global.localStorage.removeItem(LS_SAVE);
+        global.localStorage.removeItem(LS_SAVE2);
+        global.localStorage.removeItem(LS_QUICK);
+      } catch (e) {}
       return openDB().then(function (db) {
         return new Promise(function (resolve) {
           var tx = db.transaction(STORE, 'readwrite');

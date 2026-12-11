@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "gameId": "runebreak",
   "types": [
     { "id": "flame",     "name": "화염석",   "color": "#ef5a45", "light": "#ff9a7a", "deep": "#9c2418", "emblem": "flame",   "glyph": "🔥" },
@@ -10,7 +10,10 @@
     { "id": "moon",      "name": "달의 파편", "color": "#c3cfe2", "light": "#ffffff", "deep": "#6f7e9a", "emblem": "crescent","glyph": "🌙" },
     { "id": "rainbow",   "name": "무지개 수정", "color": "#63d4c4", "light": "#c7fff4", "deep": "#2a8d84", "emblem": "rainbow", "glyph": "🌈", "wild": true },
     { "id": "key",       "name": "열쇠 룬",   "color": "#e8b451", "light": "#ffe3a6", "deep": "#8a5a12", "emblem": "key",     "glyph": "🗝" },
-    { "id": "bomb",      "name": "폭발 룬",   "color": "#e8663c", "light": "#ffb08a", "deep": "#7c2410", "emblem": "bomb",    "glyph": "💥" }
+    { "id": "bomb",      "name": "폭발 룬",   "color": "#e8663c", "light": "#ffb08a", "deep": "#7c2410", "emblem": "bomb",    "glyph": "💥" },
+    { "id": "teleport",  "name": "순간이동 룬", "color": "#8a74e8", "light": "#cdbcff", "deep": "#3f2b9c", "emblem": "portal",  "glyph": "🌀" },
+    { "id": "chest",     "name": "저주받은 상자", "color": "#a87548", "light": "#e0b183", "deep": "#4d2c14", "emblem": "chest",   "glyph": "🧰" },
+    { "id": "pin",       "name": "금속 핀",   "color": "#93a0b4", "light": "#d8e2f0", "deep": "#48515f", "emblem": "pin",     "glyph": "📌" }
   ],
   "sealColors": ["flame", "water", "life", "lightning", "magic", "moon"]
 }

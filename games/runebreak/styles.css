@@ -192,10 +192,48 @@ body.muted .icon-btn .i-off { display: block; }
 .summary i { width: 1px; height: 24px; background: var(--line-soft); }
 
 .stage-list { flex: none; padding: 0 16px; }
+
+/* 난이도 탭 — 스크롤해도 위에 붙어 있다 */
+.diff-tabs {
+  position: sticky; top: 0; z-index: 8;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
+  padding: 6px 0 12px;
+  background: linear-gradient(180deg, rgba(18, 15, 28, .98) 62%, rgba(18, 15, 28, 0));
+}
+.diff-tab {
+  display: flex; flex-direction: column; align-items: center; gap: 1px;
+  padding: 9px 4px 8px; border-radius: 13px;
+  border: 1px solid var(--line-soft);
+  background: rgba(255, 255, 255, .045);
+  color: var(--ink-soft); font-weight: 800;
+  transition: transform .15s ease, background .18s ease;
+}
+.diff-tab:active { transform: scale(.97); }
+.diff-tab b { font-size: 13.5px; letter-spacing: -.3px; line-height: 1.1; }
+.diff-tab span { font-size: 9.5px; font-weight: 700; color: var(--ink-faint); letter-spacing: -.2px; }
+.diff-tab.easy.active { background: linear-gradient(180deg, #b9f2ce, #4fbf83); border-color: transparent; color: #0c2a19; box-shadow: 0 6px 16px rgba(79, 191, 131, .26); }
+.diff-tab.normal.active { background: linear-gradient(180deg, #ffe6ac, #e8b451); border-color: transparent; color: #2a1d05; box-shadow: 0 6px 16px rgba(232, 180, 81, .28); }
+.diff-tab.hard.active { background: linear-gradient(180deg, #ffb6a1, #e2654a); border-color: transparent; color: #2e0e07; box-shadow: 0 6px 16px rgba(226, 101, 74, .3); }
+.diff-tab.active span { color: rgba(20, 12, 4, .66); }
+
+.chapter { margin: 0 0 16px; }
+.chapter-head {
+  display: flex; align-items: center; gap: 7px;
+  margin: 2px 1px 8px;
+  font-size: 11.5px; font-weight: 800; color: var(--ink-faint);
+  letter-spacing: -.2px;
+}
+.chapter-head span {
+  font-size: 9.5px; font-weight: 900; letter-spacing: .2px;
+  color: var(--gold); background: rgba(232, 180, 81, .12);
+  border: 1px solid rgba(232, 180, 81, .3);
+  padding: 2px 7px; border-radius: 99px;
+}
+
 .stage-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
+  gap: 9px;
 }
 .stage-card {
   position: relative;
@@ -287,6 +325,15 @@ body.muted .icon-btn .i-off { display: block; }
   background: linear-gradient(180deg, #ffe6ac, #e8b451 68%, #c08a2c);
   box-shadow: 0 2px 8px rgba(232, 180, 81, .28), inset 0 1px 0 rgba(255, 255, 255, .5);
 }
+.diff-chip {
+  flex: none;
+  font-size: 9px; font-weight: 900; letter-spacing: .3px;
+  padding: 3px 6px; border-radius: 99px;
+  color: #2a1d05; background: linear-gradient(180deg, #ffe6ac, #e8b451);
+}
+.diff-chip.easy { background: linear-gradient(180deg, #b9f2ce, #4fbf83); color: #0c2a19; }
+.diff-chip.hard { background: linear-gradient(180deg, #ffb6a1, #e2654a); color: #2e0e07; }
+.stage-meta small.danger { color: #ff9384; }
 .stage-meta { min-width: 0; display: flex; flex-direction: column; line-height: 1.15; }
 .stage-meta strong {
   font-size: 13.5px; font-weight: 800; letter-spacing: -.4px;
@@ -440,6 +487,7 @@ body.muted .icon-btn .i-off { display: block; }
   left: 50%; bottom: calc(152px + var(--safe-b));
   transform: translate(-50%, 14px);
   max-width: calc(100% - 40px);
+  pointer-events: none;
   padding: 10px 16px;
   border-radius: 13px;
   background: rgba(24, 19, 40, .92);
