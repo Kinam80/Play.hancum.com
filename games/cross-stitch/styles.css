@@ -276,6 +276,9 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
   transition:transform .16s cubic-bezier(.2,.8,.3,1),opacity .2s;
 }
 .spool-art{width:34px;height:46px;display:block;filter:drop-shadow(0 2px 3px rgba(90,68,48,.22))}
+.spool-art.winding{animation:spoolWind .52s cubic-bezier(.3,.8,.3,1)}
+@keyframes spoolWind{0%{transform:rotate(0)}22%{transform:rotate(-3deg)}48%{transform:rotate(2.4deg)}74%{transform:rotate(-1.4deg)}100%{transform:rotate(0)}}
+@media (prefers-reduced-motion:reduce){.spool-art.winding{animation:none}}
 .spool.is-active{transform:translateY(-6px) scale(1.06)}
 .spool.is-active .spool-art{filter:drop-shadow(0 6px 8px rgba(90,68,48,.3))}
 .spool.is-done{opacity:.42}

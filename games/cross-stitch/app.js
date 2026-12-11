@@ -475,8 +475,42 @@
     };
   }
 
-  /* ------------------------------------------------------------ 소리 */
-  var audio = { ctx: null, master: null, noise: null };
+  /* ------------------------------------------------------------ 소리
+     1번 '감기는 촤르륵'(samples.html) 그대로 — 날카로운 클릭·비프음 없이
+     천을 스치는 백색 소음과 감기는 리듬만 남긴다. 3kHz 위는 거의 남기지 않고
+     모든 어택을 10ms 이상으로 늘려 '딱딱' 소리와 귀에 꽂히는 소음을 없앴다. */
+  var MIX = {
+    band: 650, q: 0.60, lp: 2400, trem: 13, depth: 0.22, bed: 0.175, attack: 0.12, low: 0.006,
+    sw: { f: 620, f2: 900, q: 0.70, lp: 2400, gain: 0.052, attack: 0.022, decay: 0.110 },
+    acc: { f: 430, q: 0.80, gain: 0.075, attack: 0.022, decay: 0.200 }
+  };
+
+  var audio = { ctx: null, out: null, bus: null, white: null, pink: null };
+
+  function makeNoise(ac, kind, sec) {
+    var len = Math.max(1, Math.floor(ac.sampleRate * sec));
+    var buf = ac.createBuffer(1, len, ac.sampleRate);
+    var d = buf.getChannelData(0);
+    var i, w;
+    if (kind === 'pink') {
+      var b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+      for (i = 0; i < len; i++) {
+        w = Math.random() * 2 - 1;
+        b0 = 0.99886 * b0 + w * 0.0555179;
+        b1 = 0.99332 * b1 + w * 0.0750759;
+        b2 = 0.96900 * b2 + w * 0.1538520;
+        b3 = 0.86650 * b3 + w * 0.3104856;
+        b4 = 0.55000 * b4 + w * 0.5329522;
+        b5 = -0.7616 * b5 - w * 0.0168980;
+        d[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.11;
+        b6 = w * 0.115926;
+      }
+    } else {
+      for (i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    }
+    return buf;
+  }
+
   function ensureAudio() {
     if (audio.ctx) {
       if (audio.ctx.state === 'suspended') audio.ctx.resume();
@@ -484,74 +518,211 @@
     }
     var AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
-    audio.ctx = new AC();
-    audio.master = audio.ctx.createGain();
-    audio.master.gain.value = 0.55;
-    audio.master.connect(audio.ctx.destination);
-    // 짧은 천 소리용 노이즈 버퍼
-    var len = Math.floor(audio.ctx.sampleRate * 0.08);
-    var buf = audio.ctx.createBuffer(1, len, audio.ctx.sampleRate);
-    var d = buf.getChannelData(0);
-    for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
-    audio.noise = buf;
-    return audio.ctx;
+    var ac;
+    try { ac = new AC(); } catch (e) { return null; }
+
+    var out = ac.createGain();
+    out.gain.value = 0.9;
+    if (ac.createDynamicsCompressor) {
+      var comp = ac.createDynamicsCompressor();
+      comp.threshold.value = -16;
+      comp.knee.value = 20;
+      comp.ratio.value = 3;
+      comp.attack.value = 0.004;
+      comp.release.value = 0.24;
+      out.connect(comp);
+      comp.connect(ac.destination);
+    } else {
+      out.connect(ac.destination);
+    }
+
+    audio.ctx = ac;
+    audio.out = out;
+    audio.white = makeNoise(ac, 'white', 1.2);
+    audio.pink = makeNoise(ac, 'pink', 3.0);
+    audio.bus = ac.createGain();
+    audio.bus.gain.value = S.settings.sound ? 3.0 : 0;
+    audio.bus.connect(out);
+
+    if (ac.state === 'suspended') ac.resume();
+    // iOS 잠금 해제용 무음 한 알
+    try {
+      var b = ac.createBuffer(1, 1, ac.sampleRate);
+      var s = ac.createBufferSource();
+      s.buffer = b; s.connect(out); s.start(0);
+    } catch (e) { }
+    return ac;
   }
-  function playStitch(progress) {
+
+  // 소리를 끄면 이미 울리던 감기는 소리도 함께 잦아든다
+  function applySoundGain() {
+    if (!audio.ctx || !audio.bus) return;
+    var t = audio.ctx.currentTime;
+    var target = S.settings.sound ? 3.0 : 0;
+    if (audio.bus.gain.setTargetAtTime) audio.bus.gain.setTargetAtTime(target, t, 0.04);
+    else audio.bus.gain.value = target;
+  }
+
+  /* 천이 스치는 부드러운 소리 — 낮은 대역만 남기고 어택을 길게 */
+  function sfxSwish(t, o) {
+    var ac = audio.ctx;
+    var src = ac.createBufferSource(); src.buffer = audio.pink;
+    var hp = ac.createBiquadFilter();
+    hp.type = 'highpass'; hp.frequency.value = 210; hp.Q.value = 0.7;
+    var hp2 = ac.createBiquadFilter();
+    hp2.type = 'highpass'; hp2.frequency.value = 170; hp2.Q.value = 0.7;
+    var bp = ac.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.value = o.q == null ? 0.7 : o.q;
+    var a = o.attack == null ? 0.02 : o.attack;
+    var d = o.decay == null ? 0.12 : o.decay;
+    bp.frequency.setValueAtTime(o.f, t);
+    if (o.f2) bp.frequency.linearRampToValueAtTime(o.f2, t + a + d * 0.6);
+    var lp = ac.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = o.lp || 2400; lp.Q.value = 0.4;
+    var g = ac.createGain();
+    g.gain.setValueAtTime(0.00001, t);
+    g.gain.linearRampToValueAtTime(o.gain, t + a);
+    g.gain.exponentialRampToValueAtTime(0.00001, t + a + d);
+    src.connect(hp); hp.connect(hp2); hp2.connect(bp); bp.connect(lp); lp.connect(g); g.connect(audio.bus);
+    src.start(t, Math.random() * 1.8);
+    src.stop(t + a + d + 0.05);
+  }
+
+  /* 둥근 저음 한 알 — 바늘/실이 천에 닿는 쿠션 */
+  function sfxTone(t, o) {
+    var ac = audio.ctx;
+    var g = ac.createGain();
+    var a = o.attack == null ? 0.012 : o.attack;
+    var d = o.decay == null ? 0.18 : o.decay;
+    g.gain.setValueAtTime(0.00001, t);
+    g.gain.linearRampToValueAtTime(o.gain, t + a);
+    g.gain.exponentialRampToValueAtTime(0.00001, t + a + d);
+    var oscs = [];
+    function mk(mult, amp) {
+      var osc = ac.createOscillator();
+      osc.type = o.type || 'sine';
+      osc.frequency.setValueAtTime((o.freq || 200) * mult, t);
+      var node = g;
+      if (amp !== 1) { node = ac.createGain(); node.gain.value = amp; node.connect(g); }
+      osc.connect(node);
+      oscs.push(osc);
+    }
+    mk(1, 1);
+    if (o.harm) o.harm.forEach(function (h) { mk(h[0], h[1]); });
+    g.connect(audio.bus);
+    oscs.forEach(function (osc) { osc.start(t); osc.stop(t + a + d + 0.03); });
+  }
+
+  /* 실이 풀려 나오는 바닥 소리 — 감기는 리듬(트레몰로)을 얹은 노이즈 */
+  function sfxBed(t, dur) {
+    var ac = audio.ctx, m = MIX;
+    dur = Math.max(0.4, dur);
+    var src = ac.createBufferSource(); src.buffer = audio.pink; src.loop = true;
+    var hp = ac.createBiquadFilter();
+    hp.type = 'highpass'; hp.frequency.value = 210; hp.Q.value = 0.7;
+    var hp2 = ac.createBiquadFilter();
+    hp2.type = 'highpass'; hp2.frequency.value = 170; hp2.Q.value = 0.7;
+    var bp = ac.createBiquadFilter();
+    bp.type = 'bandpass'; bp.frequency.value = m.band; bp.Q.value = m.q;
+    var lp = ac.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = m.lp; lp.Q.value = 0.4;
+    var g = ac.createGain();
+    g.gain.setValueAtTime(0.00001, t);
+    g.gain.linearRampToValueAtTime(m.bed, t + m.attack);
+    g.gain.setValueAtTime(m.bed, t + Math.max(m.attack + 0.05, dur - 0.5));
+    g.gain.linearRampToValueAtTime(0.00001, t + dur);
+    src.connect(hp); hp.connect(hp2); hp2.connect(bp); bp.connect(lp); lp.connect(g); g.connect(audio.bus);
+
+    var lfo = ac.createOscillator();
+    lfo.type = 'sine'; lfo.frequency.value = m.trem;
+    var lg = ac.createGain(); lg.gain.value = m.bed * m.depth;
+    lfo.connect(lg); lg.connect(g.gain);
+
+    // 낮은 온기
+    var src2 = ac.createBufferSource(); src2.buffer = audio.white; src2.loop = true;
+    var lp2 = ac.createBiquadFilter();
+    lp2.type = 'lowpass'; lp2.frequency.value = 175; lp2.Q.value = 0.6;
+    var g2 = ac.createGain();
+    g2.gain.setValueAtTime(0.00001, t);
+    g2.gain.linearRampToValueAtTime(m.low, t + Math.min(dur * 0.5, 0.45));
+    g2.gain.setValueAtTime(m.low, t + Math.max(0.5, dur - 0.45));
+    g2.gain.linearRampToValueAtTime(0.00001, t + dur);
+    src2.connect(lp2); lp2.connect(g2); g2.connect(audio.bus);
+
+    src.start(t, Math.random() * 0.8); src.stop(t + dur + 0.06);
+    src2.start(t, 0); src2.stop(t + dur + 0.06);
+    lfo.start(t); lfo.stop(t + dur + 0.06);
+  }
+
+  function sfxLanding(t) {
+    sfxTone(t, { freq: 224, type: 'sine', gain: 0.075, attack: 0.016, decay: 0.22 });
+    sfxSwish(t, {
+      f: MIX.acc.f, q: MIX.acc.q, lp: MIX.lp, gain: MIX.acc.gain * 0.8,
+      attack: 0.03, decay: MIX.acc.decay
+    });
+  }
+
+  function sfxStitch(t, k) {
+    var m = MIX;
+    var f = m.sw.f * (1 + (k % 7) * 0.018);
+    sfxSwish(t, {
+      f: f, f2: m.sw.f2, q: m.sw.q, lp: m.sw.lp,
+      gain: m.sw.gain, attack: m.sw.attack, decay: m.sw.decay
+    });
+    if (k % 6 === 0) sfxTone(t, { freq: 212, gain: 0.034, attack: 0.018, decay: 0.2 });
+  }
+
+  /* 실이 다시 실타래로 감겨 들어가는 소리 */
+  function sfxReel(t) {
+    sfxSwish(t, { f: 820, f2: 400, q: 0.6, lp: 1500, gain: 0.05, attack: 0.07, decay: 0.40 });
+  }
+
+  /* 빈 천을 눌렀을 때 */
+  function sfxCloth(t) {
+    sfxSwish(t, { f: 520, q: 0.6, lp: 1100, gain: 0.05, attack: 0.018, decay: 0.09 });
+  }
+
+  /* 한 번 누를 때의 전체 소리. times = 각 칸이 채워지는 시각(초, AudioContext 시간) */
+  function playWave(times, at) {
+    if (!S.settings.sound || !times || !times.length) return;
+    var ac = ensureAudio();
+    if (!ac || !audio.bus) return;
+    var last = times[times.length - 1];
+    sfxBed(at, last - at + 0.55);
+    sfxLanding(times[0]);
+    for (var k = 0; k < times.length; k++) sfxStitch(times[k], k);
+    sfxReel(last + 0.12);
+  }
+
+  var stitchTick = 0;
+  /* 끌어서 놓을 때의 한 땀 — 짧은 천 스침 한 번 */
+  function playStitch() {
     if (!S.settings.sound) return;
     var ac = ensureAudio();
-    if (!ac) return;
-    var t = ac.currentTime;
-    var step = Math.min(14, Math.floor(progress * 16));
-    var f0 = 560 + step * 26 + Math.random() * 40;
-
-    var o = ac.createOscillator(), g = ac.createGain();
-    o.type = 'triangle';
-    o.frequency.setValueAtTime(f0 * 1.5, t);
-    o.frequency.exponentialRampToValueAtTime(f0, t + 0.03);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.085, t + 0.008);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
-    o.connect(g); g.connect(audio.master);
-    o.start(t); o.stop(t + 0.1);
-
-    var nsrc = ac.createBufferSource(), bp = ac.createBiquadFilter(), ng = ac.createGain();
-    nsrc.buffer = audio.noise;
-    bp.type = 'bandpass'; bp.frequency.value = 2400 + Math.random() * 900; bp.Q.value = 0.9;
-    ng.gain.setValueAtTime(0.06, t);
-    ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
-    nsrc.connect(bp); bp.connect(ng); ng.connect(audio.master);
-    nsrc.start(t); nsrc.stop(t + 0.08);
+    if (!ac || !audio.bus) return;
+    sfxStitch(ac.currentTime + 0.012, stitchTick++);
   }
+
   function playChime() {
     if (!S.settings.sound) return;
     var ac = ensureAudio();
-    if (!ac) return;
-    var notes = [523.25, 659.25, 783.99, 1046.5];
-    notes.forEach(function (f, i) {
-      var t = ac.currentTime + i * 0.09;
-      var o = ac.createOscillator(), g = ac.createGain();
-      o.type = 'sine'; o.frequency.value = f;
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(0.14, t + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5);
-      o.connect(g); g.connect(audio.master);
-      o.start(t); o.stop(t + 0.55);
-    });
+    if (!ac || !audio.bus) return;
+    var t = ac.currentTime + 0.02;
+    sfxReel(t);
+    var notes = [392.0, 493.88, 587.33];
+    for (var i = 0; i < notes.length; i++) {
+      sfxTone(t + 0.10 + i * 0.13, { freq: notes[i], gain: 0.055, attack: 0.05, decay: 0.55 });
+    }
   }
+
   function playPop() {
     if (!S.settings.sound) return;
     var ac = ensureAudio();
-    if (!ac) return;
-    var t = ac.currentTime;
-    var o = ac.createOscillator(), g = ac.createGain();
-    o.type = 'sine';
-    o.frequency.setValueAtTime(880, t);
-    o.frequency.exponentialRampToValueAtTime(1320, t + 0.08);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.09, t + 0.01);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
-    o.connect(g); g.connect(audio.master);
-    o.start(t); o.stop(t + 0.18);
+    if (!ac || !audio.bus) return;
+    var t = ac.currentTime + 0.01;
+    sfxSwish(t, { f: 600, f2: 760, q: 0.7, lp: 2200, gain: 0.04, attack: 0.03, decay: 0.13 });
+    sfxTone(t, { freq: 214, gain: 0.04, attack: 0.02, decay: 0.22 });
   }
 
   /* ------------------------------------------------------------ 효과 */
@@ -571,8 +742,9 @@
   /* 아래 실타래에서 실이 스르륵 딸려 올라오는 효과.
      쏘아 보내는 궤적이나 반짝임 대신, 여유 있게 늘어진 실 가닥이 천천히 뽑혀 나와
      한 땀에 닿으면 천으로 스며들듯 사그라진다. */
-  var THREAD_HOLD = 140;   // 한 땀에 닿은 뒤 잠깐 머무는 시간
+  var THREAD_HOLD = 120;   // 한 땀에 닿은 뒤 잠깐 머무는 시간
   var THREAD_SINK = 330;   // 천으로 스며들며 사라지는 시간
+  var THREAD_REEL = 460;   // 실타래로 다시 감겨 들어가는 시간
   var THREAD_TAU = 46;     // 목표에 가까워질수록 천천히 미끄러지는 정도
   var THREAD_RAMP = 130;   // 처음에 부드럽게 떠나는 시간 (급하게 튀어나가지 않게)
   var THREAD_ACCEL = 95;   // 속도가 붙는 데 걸리는 시간
@@ -589,6 +761,11 @@
       hex: hex,
       t0: t,
       lastTargetAt: t,
+      wave: false,
+      reel: 0,
+      reelAt: 0,
+      reelX: 0, reelY: 0,
+      colorIdx: 0,
       side: Math.random() < 0.5 ? -1 : 1
     };
   }
@@ -601,7 +778,7 @@
   }
 
   function pullThread(idx, colorIdx) {
-    if (!G || !G.palette[colorIdx - 1]) return;
+    if (!G || !G.palette[colorIdx - 1]) return null;
     var t = now();
     var target = cellScreenPos(idx);
     var hex = G.palette[colorIdx - 1].hex;
@@ -609,17 +786,54 @@
     // 같은 실이 이미 뽑혀 나오고 있으면 새로 쏘지 않고 실끝만 옮긴다
     for (var i = fx.pulls.length - 1; i >= 0; i--) {
       var cur = fx.pulls[i];
-      if (cur.hex !== hex || cur.phase === 'settle') continue;
+      if (cur.hex !== hex || cur.phase === 'settle' || cur.phase === 'reel') continue;
       if (t - cur.t0 > 1400) continue;
       if (Math.hypot(target.x - cur.tx, target.y - cur.ty) > 260) break;
       moveThreadTip(cur, target.x, target.y, t);
-      return;
+      return cur;
     }
 
     var a = spoolAnchor(colorIdx);
-    fx.pulls.push(newThread(a.x, a.y, target, hex, t));
+    var th = newThread(a.x, a.y, target, hex, t);
+    th.colorIdx = colorIdx;
+    fx.pulls.push(th);
     if (fx.pulls.length > 4) fx.pulls.shift();
     startFx();
+    return th;
+  }
+
+  // 실이 실타래 위 구멍으로 다시 감겨 들어간다 (1번 손맛)
+  function reelThread(p, delay) {
+    if (!p || p.phase === 'settle' || p.phase === 'reel') return;
+    var t = now();
+    p.phase = 'reel';
+    p.reelAt = t + Math.max(0, delay || 0);
+    p.reelX = p.tipX;
+    p.reelY = p.tipY;
+    p.reel = 0;
+    p.vel = 0;
+    startFx();
+    windSpool(p.colorIdx, delay);
+  }
+
+  // 물결이 끝나면 남아 있는 실을 모두 실타래로 감아 넣는다
+  function reelLooseThreads(delay) {
+    for (var i = 0; i < fx.pulls.length; i++) {
+      if (fx.pulls[i].phase === 'draw' && !fx.pulls[i].wave) reelThread(fx.pulls[i], delay || 0);
+    }
+  }
+
+  // 감기는 동안 실타래가 같이 돌아간다
+  function windSpool(colorIdx, delay) {
+    if (!colorIdx || !el.tray) return;
+    var node = el.tray.querySelector('.spool[data-n="' + colorIdx + '"] .spool-art');
+    if (!node) return;
+    setTimeout(function () {
+      if (!node.isConnected) return;
+      node.classList.remove('winding');
+      void node.offsetWidth;                 // 애니메이션 다시 시작
+      node.classList.add('winding');
+    }, Math.max(0, delay || 0));
   }
 
   // 이어진 칸이 물결처럼 번질 때, 실끝이 그 물결을 따라 미끄러지듯 움직인다
@@ -647,8 +861,7 @@
     if (!onStage(target.x, target.y)) return;
     for (var i = fx.pulls.length - 1; i >= 0; i--) {
       var p = fx.pulls[i];
-      if (p.hex !== hex || p.phase === 'settle') continue;
-      if (Math.hypot(target.x - p.tipX, target.y - p.tipY) > 230) return;
+      if (p.hex !== hex || p.phase === 'settle' || p.phase === 'reel') continue;
       moveThreadTip(p, target.x, target.y, t);
       return;
     }
@@ -698,6 +911,10 @@
       sink = clamp((t - p.sinkAt) / THREAD_SINK, 0, 1);
       u0 = easeInOutSine(sink) * 0.92;   // 실타래 쪽부터 천으로 빨려 들어간다
       alpha = 1 - easeInOutSine(sink);
+    } else if (p.phase === 'reel') {
+      // 끝이 실타래로 감겨 들어가며 마지막에 사라진다
+      var rr = clamp(p.reel || 0, 0, 1);
+      alpha = rr < 0.68 ? 1 : Math.max(0, 1 - (rr - 0.68) / 0.32);
     }
 
     var N = 22, k;
@@ -763,7 +980,7 @@
     ctx.restore();
 
     // 실끝 — 작고 둥글게. 흰 점이 번쩍이지 않는다
-    var nub = 2.4 * (1 - sink * 0.85);
+    var nub = 2.4 * (1 - sink * 0.85) * (p.phase === 'reel' ? (1 - (p.reel || 0) * 0.75) : 1);
     if (nub > 0.3) {
       ctx.save();
       ctx.globalAlpha = alpha;
@@ -794,6 +1011,19 @@
     for (var i = fx.pulls.length - 1; i >= 0; i--) {
       var p = fx.pulls[i];
       alive++;
+      if (p.phase === 'reel') {
+        // 감겨 들어가는 중 — 실끝이 실타래 위 구멍으로 돌아간다
+        var rt = (t - p.reelAt) / THREAD_REEL;
+        if (rt >= 1) { fx.pulls.splice(i, 1); continue; }
+        if (rt > 0) {
+          var re = easeInOutSine(clamp(rt, 0, 1));
+          p.tipX = lerp(p.reelX, p.ax, re);
+          p.tipY = lerp(p.reelY, p.ay, re) - Math.sin(Math.PI * re) * 12;
+          p.reel = rt;
+        }
+        drawThreadStrand(ctx, p, t);
+        continue;
+      }
       if (p.phase === 'draw') {
         var dd = Math.hypot(p.tx - p.tipX, p.ty - p.tipY);
         if (dd > 0.6) {
@@ -806,7 +1036,8 @@
         } else {
           p.tipX = p.tx; p.tipY = p.ty; p.vel = 0;
         }
-        if (Math.hypot(p.tx - p.tipX, p.ty - p.tipY) < 1.6 && t - p.lastTargetAt > THREAD_HOLD) {
+        // 물결 실은 끝까지 따라간 뒤 실타래로 감긴다 (한 땀만 놓을 때는 천에 스민다)
+        if (!p.wave && Math.hypot(p.tx - p.tipX, p.ty - p.tipY) < 1.6 && t - p.lastTargetAt > THREAD_HOLD) {
           p.phase = 'settle'; p.sinkAt = t; p.vel = 0;
         }
       } else if (t - p.sinkAt >= THREAD_SINK) {
@@ -1306,7 +1537,7 @@
     var c = commitCell(idx, G.sel);
     if (!c) return;
 
-    playStitch(G.total ? G.stitchedCount / G.total : 0);
+    playStitch();
     if (navigator.vibrate) { try { navigator.vibrate(isFirst ? 8 : 4); } catch (e) { } }
     pullThread(idx, c);
     updateProgressUI();
@@ -1330,6 +1561,10 @@
     fillWaveToken++;
     for (var i = 0; i < fillTimers.length; i++) clearTimeout(fillTimers[i]);
     fillTimers.length = 0;
+    // 도중에 멈춰도 실은 실타래로 감아 넣는다
+    for (var j = 0; j < fx.pulls.length; j++) {
+      if (fx.pulls[j].wave && fx.pulls[j].phase === 'draw') reelThread(fx.pulls[j], 0);
+    }
   }
 
   function connectedCells(start, color) {
@@ -1377,43 +1612,82 @@
     var cells = found.cells;
     if (!cells.length) return 0;
 
-    var maxDepth = found.maxDepth;
-    var steps = Math.min(maxDepth + 1, 24);
-    var group = Math.max(1, Math.ceil((maxDepth + 1) / steps));
-    var stepMs = Math.min(30, Math.max(14, Math.round(480 / steps)));
-    var buckets = [];
-
+    // 1번 손맛 — 누른 칸에서 옆으로 쓸듯이 번진다 (가로가 먼저, 17ms 간격)
+    var w = G.w, sx = startIdx % w, sy = (startIdx / w) | 0;
+    var list = [];
     for (var i = 0; i < cells.length; i++) {
-      var k = Math.floor(found.depth[cells[i]] / group);
-      if (!buckets[k]) buckets[k] = [];
-      buckets[k].push(cells[i]);
+      var idx = cells[i];
+      var dc = (idx % w) - sx, dr = ((idx / w) | 0) - sy;
+      list.push({ idx: idx, key: Math.abs(dc) + Math.abs(dr) * 2.1 + Math.random() * 0.30 });
+    }
+    list.sort(function (a, b) { return a.key - b.key; });
+
+    var STEP_MS = 17;         // 샘플 1번과 같은 물결 간격
+    var MAX_STEPS = 30;       // 40×40 도안에서도 반 초 안에 다 번지게
+    var group = Math.max(1, Math.ceil(list.length / MAX_STEPS));
+    var buckets = [];
+    for (var q = 0; q < list.length; q++) {
+      var bk = Math.floor(q / group);
+      if (!buckets[bk]) buckets[bk] = [];
+      buckets[bk].push(list[q].idx);
     }
 
     var token = fillWaveToken;
     if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) { } }
+
     // 물결 전체를 하나의 실 가닥이 따라간다
-    pullThread(startIdx, color);
+    var thread = pullThread(startIdx, color);
+    if (thread) thread.wave = true;
+
+    // 감기는 소리 — 칸이 채워지는 시각에 맞춰 한 번에 예약한다
+    var ac = S.settings.sound ? ensureAudio() : null;
+    if (ac) {
+      var at = ac.currentTime + 0.03;
+      var times = [];
+      for (var ti = 0; ti < buckets.length; ti++) {
+        times.push(at + ti * STEP_MS / 1000);
+        if (buckets[ti].length > 6) times.push(at + ti * STEP_MS / 1000 + 0.006);
+      }
+      playWave(times, at);
+    }
+
+    var ended = false;
+    var leadIdx = startIdx;
+    function endWave() {
+      if (ended) return;
+      ended = true;
+      reelThread(thread, THREAD_HOLD);   // 한 땀 머문 뒤 실타래로 감긴다
+    }
 
     function runStep(k) {
       if (token !== fillWaveToken || !G || G.completed) return;
-      var list = buckets[k];
-      if (list) {
-        for (var j = 0; j < list.length; j++) commitCell(list[j], color);
-        if (k % 2 === 0) playStitch(G.total ? G.stitchedCount / G.total : 0);
-        moveThreadTipLive(color, list[0]);
+      var list2 = buckets[k];
+      if (list2) {
+        for (var j = 0; j < list2.length; j++) commitCell(list2[j], color);
+        // 물결의 선두 — 바로 앞 칸에서 가장 가까운 칸으로 이어 실이 크게 튀지 않게
+        var lx = leadIdx % w, ly = (leadIdx / w) | 0, lead = list2[0], bestD = Infinity;
+        for (var j2 = 0; j2 < list2.length; j2++) {
+          var d2 = Math.abs((list2[j2] % w) - lx) + Math.abs(((list2[j2] / w) | 0) - ly);
+          if (d2 < bestD) { bestD = d2; lead = list2[j2]; }
+        }
+        leadIdx = lead;
+        moveThreadTipLive(color, lead);
         updateProgressUI();
         composite();
       }
 
       // 이 색의 마지막 칸까지 다 놓았으면 여기서 마무리
       if (G.left[color] <= 0) {
+        endWave();
         saveProgress(false);
         if (!G.doneColors[color]) { G.doneColors[color] = 1; onColorComplete(color); }
         return;
       }
-      if (k + 1 < steps) {
-        fillTimers.push(setTimeout(function () { runStep(k + 1); }, stepMs));
+      if (k + 1 < buckets.length) {
+        fillTimers.push(setTimeout(function () { runStep(k + 1); }, STEP_MS));
+        if (fillTimers.length > 120) fillTimers.splice(0, 60);
       } else {
+        endWave();
         saveProgress(false);
       }
     }
@@ -1490,6 +1764,9 @@
 
     var colors = G.palette.map(function (c) { return c.hex; });
     colors = colors.concat(['#ffd873', '#fff6cc', '#c2453f']);
+
+    // 남아 있는 실은 모두 실타래로 감아 넣는다
+    for (var i = 0; i < fx.pulls.length; i++) reelThread(fx.pulls[i], 0);
 
     el.winName.textContent = G.p.emoji + ' ' + G.p.name;
     el.winStats.textContent = G.total + '개의 한 땀을 모두 놓았어요';
@@ -1650,8 +1927,11 @@
   }
 
   function onUp(e) {
+    var wasStitch = mode === 'stitch';
     pointers.delete(e.pointerId);
     if (pointers.size === 0) {
+      // 끌어서 놓기를 마치면 뽑혀 있던 실도 실타래로 감아 넣는다
+      if (wasStitch) reelLooseThreads(THREAD_HOLD);
       mode = null;
       panStart = null;
       pinch = null;
@@ -1703,6 +1983,7 @@
       saveSettings();
       ev.currentTarget.textContent = S.settings.sound ? '🔊' : '🔇';
       ev.currentTarget.setAttribute('aria-pressed', S.settings.sound ? 'true' : 'false');
+      applySoundGain();
       if (S.settings.sound) playPop();
     });
     $('#btnSound').textContent = S.settings.sound ? '🔊' : '🔇';
@@ -1845,7 +2126,8 @@
         return G ? {
           id: G.p.id, sel: G.sel, stitched: G.stitchedCount, total: G.total,
           left: G.left.slice(), completed: G.completed, zoom: view.zoom,
-          hints: S.settings.hints
+          hints: S.settings.hints, sound: S.settings.sound,
+          audio: audio.ctx ? audio.ctx.state : 'none'
         } : null;
       },
       patterns: function () { return PATTERNS.map(function (p) { return p.id; }); },
