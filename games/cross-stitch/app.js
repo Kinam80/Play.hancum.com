@@ -166,8 +166,9 @@
 
   /* ------------------------------------------------------------ 캔버스 준비 */
   var board = { ctx: null, dpr: 1, cssW: 0, cssH: 0 };
-  var layers = { fabric: null, stitch: null, fctx: null, sctx: null };
+  var layers = { fabric: null, stitch: null, fctx: null, sctx: null, shadow: null };
   var fabPattern = null;
+  var SHADOW_PAD = 26;
 
   function makePatterns() {
     var t = document.createElement('canvas');
@@ -223,16 +224,81 @@
     layers.stitch.width = w; layers.stitch.height = h;
     layers.sctx = layers.stitch.getContext('2d');
 
+    buildGridPath();
     drawFabricLayer();
+    buildShadowLayer();
     drawAllStitches();
   }
 
+  /* 천 그림자를 도안마다 한 번만 만들어 둔다 — 매 프레임 흐림(shadowBlur)을 돌리면
+     화면을 움직일 떄 프레임이 떨어진다. */
+  function buildShadowLayer() {
+    var w = G.w * CELL, h = G.h * CELL;
+    var c = document.createElement('canvas');
+    c.width = w + SHADOW_PAD * 2;
+    c.height = h + SHADOW_PAD * 2;
+    var s = c.getContext('2d');
+    s.save();
+    s.shadowColor = 'rgba(74,54,34,.34)';
+    s.shadowBlur = 16;
+    s.shadowOffsetY = 5;
+    s.shadowOffsetX = -4000;                 // 그림자만 남기고 천은 캔버스 밖으로
+    s.drawImage(layers.fabric, 4000 + SHADOW_PAD, SHADOW_PAD);
+    s.restore();
+    layers.shadow = c;
+  }
+
+  /* 도안 안쪽 칸 사이의 격자선만 담은 경로 — 빈 칸(0) 쪽으로는 선이 나가지 않아
+     그림의 테두리가 네모로 보이지 않는다. 배율이 바뀌어도 다시 만들 필요가 없다. */
+  function buildGridPath() {
+    var p = new Path2D();
+    for (var y = 0; y < G.h; y++) {
+      for (var x = 0; x < G.w; x++) {
+        var idx = y * G.w + x;
+        if (!G.grid[idx]) continue;
+        if (x + 1 < G.w && G.grid[idx + 1]) {
+          p.moveTo((x + 1) * CELL, y * CELL);
+          p.lineTo((x + 1) * CELL, (y + 1) * CELL);
+        }
+        if (y + 1 < G.h && G.grid[idx + G.w]) {
+          p.moveTo(x * CELL, (y + 1) * CELL);
+          p.lineTo((x + 1) * CELL, (y + 1) * CELL);
+        }
+      }
+    }
+    G.gridPath = p;
+  }
+
+  /* 천도 도안 모양대로 오린다 — 빈 칸에는 천이 없다 (그림 모양 도안) */
   function drawFabricLayer() {
-    var f = layers.fctx, w = G.w * CELL, h = G.h * CELL;
+    var f = layers.fctx, w = G.w * CELL, h = G.h * CELL, i, x, y;
     f.setTransform(1, 0, 0, 1, 0, 0);
     f.clearRect(0, 0, w, h);
     f.fillStyle = f.createPattern(fabPattern, 'repeat');
-    f.fillRect(0, 0, w, h);
+    for (i = 0; i < G.grid.length; i++) {
+      if (!G.grid[i]) continue;
+      x = (i % G.w) * CELL; y = ((i / G.w) | 0) * CELL;
+      f.fillRect(x, y, CELL, CELL);
+    }
+
+    // 오린 천의 가장자리 — 빈 칸과 맞닿은 변에만 실밥을 두른다
+    f.strokeStyle = 'rgba(' + GRID_RGB + ',.34)';
+    f.lineWidth = 2.2;
+    f.beginPath();
+    for (y = 0; y < G.h; y++) {
+      for (x = 0; x < G.w; x++) {
+        i = y * G.w + x;
+        if (!G.grid[i]) continue;
+        if (y === 0 || !G.grid[i - G.w]) { f.moveTo(x * CELL, y * CELL); f.lineTo((x + 1) * CELL, y * CELL); }
+        if (y === G.h - 1 || !G.grid[i + G.w]) { f.moveTo(x * CELL, (y + 1) * CELL); f.lineTo((x + 1) * CELL, (y + 1) * CELL); }
+        if (x === 0 || !G.grid[i - 1]) { f.moveTo(x * CELL, y * CELL); f.lineTo(x * CELL, (y + 1) * CELL); }
+        if (x === G.w - 1 || !G.grid[i + 1]) { f.moveTo((x + 1) * CELL, y * CELL); f.lineTo((x + 1) * CELL, (y + 1) * CELL); }
+      }
+    }
+    f.stroke();
+    f.strokeStyle = 'rgba(255,255,255,.5)';
+    f.lineWidth = 0.9;
+    f.stroke();
   }
 
   /* 칸 바탕·격자·숫자 — 오프스크린 천 레이어에 굽지 않고 화면 해상도로 그린다.
@@ -262,13 +328,10 @@
       }
     }
 
-    // 2) 칸 경계 — 눈에 거슬리지 않는 가는 격자
-    g.beginPath();
-    for (x = x0; x <= x1 + 1; x++) { g.moveTo(x * CELL, y0 * CELL); g.lineTo(x * CELL, (y1 + 1) * CELL); }
-    for (y = y0; y <= y1 + 1; y++) { g.moveTo(x0 * CELL, y * CELL); g.lineTo((x1 + 1) * CELL, y * CELL); }
+    // 2) 칸 경계 — 도안 안쪽에만 눈에 거슬리지 않는 가는 격자
     g.strokeStyle = 'rgba(' + GRID_RGB + ',.13)';
     g.lineWidth = hair;
-    g.stroke();
+    if (G.gridPath) g.stroke(G.gridPath);
 
     // 3) 지금 놓을 칸 — 실 색이 무엇이든 한눈에 구분되는 하이라이트
     g.fillStyle = CELL_ACTIVE;
@@ -291,7 +354,7 @@
     }
 
     // 4) 숫자
-    if (cellPx >= 10) {
+    if (cellPx >= 7) {
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       for (y = y0; y <= y1; y++) {
@@ -328,13 +391,30 @@
   // 한 칸의 십자수를 그린다 (레이어에도, 놓는 순간의 애니메이션에도 같은 그림)
   function paintStitch(s, px, py, hex) {
     var p = CELL * 0.09;
+    var lum = luminance(hex);
 
     // 실이 깔린 바탕 (칸 모서리엔 천이 비치는 어두운 결)
     s.fillStyle = shade(hex, -0.12);
     s.fillRect(px, py, CELL, CELL);
 
-    // 두 갈래 실
     s.lineCap = 'round';
+
+    // 흰 실·연한 실은 천·바탕과 비슷해 사라져 보인다 — 누른 테를 먼저 깐다
+    if (lum > 0.84) {
+      s.strokeStyle = 'rgba(122,104,80,.20)';
+      s.lineWidth = CELL * 0.03;
+      s.strokeRect(px + CELL * 0.02, py + CELL * 0.02, CELL * 0.96, CELL * 0.96);
+      s.strokeStyle = 'rgba(122,104,80,.30)';
+      s.lineWidth = CELL * 0.245;
+      s.beginPath();
+      s.moveTo(px + p, py + p);
+      s.lineTo(px + CELL - p, py + CELL - p);
+      s.moveTo(px + CELL - p, py + p);
+      s.lineTo(px + p, py + CELL - p);
+      s.stroke();
+    }
+
+    // 두 갈래 실
     s.strokeStyle = hex;
     s.lineWidth = CELL * 0.205;
     s.beginPath();
@@ -345,14 +425,16 @@
     s.stroke();
 
     // 윗면 광택
-    s.strokeStyle = shade(hex, 0.20);
-    s.lineWidth = CELL * 0.075;
-    s.beginPath();
-    s.moveTo(px + p * 1.5, py + p * 2.0);
-    s.lineTo(px + CELL * 0.60, py + CELL - p * 1.5);
-    s.moveTo(px + CELL - p * 1.5, py + p * 2.0);
-    s.lineTo(px + CELL * 0.40, py + CELL - p * 1.5);
-    s.stroke();
+    if (lum < 0.9) {
+      s.strokeStyle = shade(hex, 0.20);
+      s.lineWidth = CELL * 0.075;
+      s.beginPath();
+      s.moveTo(px + p * 1.5, py + p * 2.0);
+      s.lineTo(px + CELL * 0.60, py + CELL - p * 1.5);
+      s.moveTo(px + CELL - p * 1.5, py + p * 2.0);
+      s.lineTo(px + CELL * 0.40, py + CELL - p * 1.5);
+      s.stroke();
+    }
 
     // 네 모서리의 아이다 구멍
     s.fillStyle = 'rgba(90,68,48,.20)';
@@ -379,26 +461,20 @@
 
     var bw = G.w * CELL * view.zoom, bh = G.h * CELL * view.zoom;
 
-    // 천 그림자
-    ctx.save();
-    ctx.shadowColor = 'rgba(80,58,38,.22)';
-    ctx.shadowBlur = 18;
-    ctx.shadowOffsetY = 4;
-    ctx.fillStyle = FABRIC;
-    ctx.fillRect(view.panX, view.panY, bw, bh);
-    ctx.restore();
+    // 천 그림자 — 오린 천 모양을 그대로 따라간다 (미리 구워 둔 그림자)
+    if (layers.shadow) {
+      var padX2 = SHADOW_PAD * view.zoom;
+      ctx.drawImage(layers.shadow, view.panX - padX2, view.panY - padX2,
+        bw + padX2 * 2, bh + padX2 * 2);
+    }
 
-    ctx.setTransform(dpr * view.zoom, 0, 0, dpr * view.zoom, dpr * view.panX, dpr * view.panY);
+    ctx.setTransform(dpr * view.zoom, 0, 0, dpr * view.zoom,
+      Math.round(dpr * view.panX), Math.round(dpr * view.panY));
     ctx.drawImage(layers.fabric, 0, 0);
     drawGuides(ctx);          // 칸 바탕·격자·숫자 (놓인 실 아래로 깔린다)
     ctx.drawImage(layers.stitch, 0, 0);
     drawCellAnims(ctx);       // 방금 놓은 한 땀 — 부드럽게 자리잡는 애니메이션
-
-    // 가장자리 실밥
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.strokeStyle = 'rgba(' + GRID_RGB + ',.35)';
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(view.panX + 0.75, view.panY + 0.75, bw - 1.5, bh - 1.5);
   }
 
   /* ------------------------------------------------------------ 보기 조작 */
@@ -464,7 +540,9 @@
     var by = (sy - view.panY) / (CELL * view.zoom);
     var x = Math.floor(bx), y = Math.floor(by);
     if (x < 0 || y < 0 || x >= G.w || y >= G.h) return -1;
-    return y * G.w + x;
+    var idx = y * G.w + x;
+    // 도안 바깥 빈 칸은 천이 아니다 — 누르면 그냥 화면이 움직인다
+    return G.grid[idx] ? idx : -1;
   }
   function cellScreenPos(idx) {
     var x = idx % G.w, y = (idx / G.w) | 0;
@@ -767,7 +845,9 @@
       reelX: 0, reelY: 0,
       colorIdx: 0,
       sway: Math.random() * Math.PI * 2,
-      side: Math.random() < 0.5 ? -1 : 1
+      side: Math.random() < 0.5 ? -1 : 1,
+      bowScale: 1,
+      widthScale: 1
     };
   }
 
@@ -778,62 +858,76 @@
     return { x: r.left + r.width / 2, y: r.top + Math.min(10, r.height * 0.24) };
   }
 
-  /* 한 색의 실은 화면에 하나만 나와 있게 한다.
-     새 칸을 누르면 그 실 가닥의 끝만 새 칸으로 미끄러지듯 옮겨 간다.
-     (예전에는 목표가 멀면 새 가닥을 또 뽑아, 실타래에서 화면 위로
-      곧은 실이 여러 개 부챗살처럼 남아 있었다.) */
-  function findThread(hex) {
-    for (var i = fx.pulls.length - 1; i >= 0; i--) {
-      var p = fx.pulls[i];
-      if (p.hex === hex) return p;
+  /* 한 색의 실은 실타래에서 한 가닥만 나오게 한다.
+     다만 넓은 무늬를 한 번에 채울 때는 두세 가닥이 함께 나와 부챗살처럼 퍼지며
+     물결의 서로 다른 앞머리를 따라간다 (2~3가닥).
+     같은 색의 가닥들은 모두 한 실타래에서 나온다. */
+  function threadsOf(hex) {
+    var out = [];
+    for (var i = 0; i < fx.pulls.length; i++) {
+      if (fx.pulls[i].hex === hex && fx.pulls[i].phase !== 'reel') out.push(fx.pulls[i]);
     }
-    return null;
+    return out;
+  }
+
+  /* 실타래에서 1~3가닥을 뽑아 각각 targets[i] 로 보낸다.
+     이미 나와 있는 가닥은 끝만 옮기고, 남는 가닥은 감아 넣는다. */
+  function pullThreads(colorIdx, count, targets) {
+    if (!G || !G.palette[colorIdx - 1]) return [];
+    count = Math.max(1, Math.min(3, count || 1));
+    var t = now();
+    var hex = G.palette[colorIdx - 1].hex;
+    var a = spoolAnchor(colorIdx);
+    var live = threadsOf(hex);
+    var group = [], i, p;
+
+    for (i = 0; i < live.length && group.length < count; i++) {
+      p = live[i];
+      if (p.phase === 'settle') {
+        // 방금 천으로 스며들던 실은 새 탭에 다시 풀려 나온다
+        if (t - p.sinkAt < THREAD_SINK * 0.5) { p.phase = 'draw'; p.vel = 0; p.sinkAt = 0; }
+        else continue;
+      }
+      p.ax = a.x; p.ay = a.y; p.anchorAt = t;
+      group.push(p);
+    }
+    for (i = 0; i < live.length; i++) {
+      if (group.indexOf(live[i]) < 0) reelThread(live[i], 0);
+    }
+    // 다른 색 실은 먼저 감아 넣는다
+    for (i = fx.pulls.length - 1; i >= 0; i--) {
+      p = fx.pulls[i];
+      if (p.hex !== hex && (p.phase === 'draw' || p.phase === 'settle')) reelThread(p, 0);
+    }
+
+    while (group.length < count) {
+      var tg = (targets && (targets[group.length] || targets[0])) || { x: a.x, y: a.y - 40 };
+      var th = newThread(a.x, a.y, tg, hex, t);
+      th.colorIdx = colorIdx;
+      th.side = group.length % 2 ? -1 : 1;          // 좌우로 번갈아 휘어 부챗살이 된다
+      th.bowScale = 1 + group.length * 0.55;
+      th.widthScale = count > 1 ? 0.88 : 1;
+      fx.pulls.push(th);
+      group.push(th);
+      startFx();
+    }
+    if (fx.pulls.length > 7) fx.pulls.splice(0, fx.pulls.length - 7);
+
+    for (i = 0; i < group.length; i++) {
+      group[i].widthScale = count > 1 ? 0.88 : 1;
+      group[i].bowScale = 1 + i * 0.55;
+    }
+
+    for (i = 0; i < group.length; i++) {
+      var tt = targets && (targets[i] || targets[0]);
+      if (tt) moveThreadTip(group[i], tt.x, tt.y, t, i === 0);
+      else group[i].lastTargetAt = t;
+    }
+    return group;
   }
 
   function pullThread(idx, colorIdx) {
-    if (!G || !G.palette[colorIdx - 1]) return null;
-    var t = now();
-    var target = cellScreenPos(idx);
-    var hex = G.palette[colorIdx - 1].hex;
-    var cur = findThread(hex);
-
-    if (cur) {
-      // 감겨 들어가던 중이어도 방금 탭이 들어왔으면 다시 풀려 나온다
-      if (cur.phase === 'reel') {
-        if ((t - cur.reelAt) < THREAD_REEL * 0.55) {
-          cur.phase = 'draw'; cur.reel = 0; cur.vel = 0;
-        } else {
-          cur = null;
-        }
-      } else if (cur.phase === 'settle') {
-        if ((t - cur.sinkAt) < THREAD_SINK * 0.5) {
-          cur.phase = 'draw'; cur.vel = 0; cur.sinkAt = 0;
-        } else {
-          cur = null;
-        }
-      }
-      if (cur) {
-        var a0 = spoolAnchor(colorIdx);
-        cur.ax = a0.x; cur.ay = a0.y; cur.anchorAt = t;
-        moveThreadTip(cur, target.x, target.y, t, true);
-        return cur;
-      }
-    }
-
-    // 다른 실이 아직 화면에 남아 있으면 먼저 감아 넣고 새 실을 뽑는다
-    for (var i = fx.pulls.length - 1; i >= 0; i--) {
-      if (fx.pulls[i].phase === 'draw' || fx.pulls[i].phase === 'settle') {
-        reelThread(fx.pulls[i], 0);
-      }
-    }
-
-    var a = spoolAnchor(colorIdx);
-    var th = newThread(a.x, a.y, target, hex, t);
-    th.colorIdx = colorIdx;
-    fx.pulls.push(th);
-    if (fx.pulls.length > 3) fx.pulls.shift();
-    startFx();
-    return th;
+    return pullThreads(colorIdx, 1, [cellScreenPos(idx)])[0] || null;
   }
 
   // 실이 실타래 위 구멍으로 다시 감겨 들어간다 (1번 손맛)
@@ -880,19 +974,13 @@
     return x > r.left + m && x < r.right - m && y > r.top + m && y < r.bottom - m;
   }
 
-  // 물결이 번지는 동안 이미 뽑혀 나온 실 가닥을 찾아 실끝만 그 자리로 옮긴다
-  function moveThreadTipLive(color, idx) {
-    if (!G || !G.palette[color - 1]) return;
-    var hex = G.palette[color - 1].hex;
-    var t = now();
+  /* 여러 가닥일 때 — 이 가닥만 자기 앞머리로 옮긴다 */
+  function moveStrand(p, idx, t) {
+    if (!p || p.phase === 'reel') return false;
     var target = cellScreenPos(idx);
-    if (!onStage(target.x, target.y)) return;
-    for (var i = fx.pulls.length - 1; i >= 0; i--) {
-      var p = fx.pulls[i];
-      if (p.hex !== hex || p.phase === 'reel') continue;
-      moveThreadTip(p, target.x, target.y, t);
-      return;
-    }
+    if (!onStage(target.x, target.y)) { p.lastTargetAt = t; return false; }
+    moveThreadTip(p, target.x, target.y, t);
+    return true;
   }
 
   function pulseAt(x, y, hex) {
@@ -929,8 +1017,8 @@
     var nx = -dy / len, ny = dx / len;
     // 실타래 위로 뽑혀 올라오는 높이 — 가까운 칸에도 짧게 고개를 든다
     var lift = clamp((ay - by) * 0.58, 14, 150);
-    // 미세하게 흔들리는 늘어짐
-    var bow = p.side * Math.min(34, len * 0.075)
+    // 미세하게 흔들리는 늘어짐 (가닥마다 조금씩 다르게 휘어 부챗살이 된다)
+    var bow = p.side * Math.min(34, len * 0.075) * (p.bowScale || 1)
             + Math.sin((t - p.t0) / 520 + p.sway) * Math.min(8, len * 0.022);
     var c1x = ax + dx * 0.10 + nx * bow * 0.6;
     var c1y = ay - lift;
@@ -951,7 +1039,7 @@
 
     var N = 28, k;
     var pts = [], lw = [];
-    var w0 = 4.9 * (p.phase === 'reel' ? (1 - 0.18 * clamp(p.reel || 0, 0, 1)) : 1);
+    var w0 = 4.9 * (p.widthScale || 1) * (p.phase === 'reel' ? (1 - 0.18 * clamp(p.reel || 0, 0, 1)) : 1);
     for (k = 0; k <= N; k++) {
       var u = u0 + (1 - u0) * (k / N);
       var v = 1 - u;
@@ -1263,9 +1351,8 @@
     var size = 320;
     canvas.width = size; canvas.height = size;
     var ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#f2f6fd';
-    ctx.fillRect(0, 0, size, size);
-    var cellPx = Math.min(size / p.w, size / p.h);
+    ctx.clearRect(0, 0, size, size);      // 도안 바깥은 카드 바탕이 비친다 (그림 모양)
+    var cellPx = Math.min(size / p.w, size / p.h) * 0.98;
     var ox = (size - cellPx * p.w) / 2, oy = (size - cellPx * p.h) / 2;
     var step = cellPx / 7;
 
@@ -1385,21 +1472,34 @@
     return 1;
   }
 
+  var introTimer = 0;
+  function cancelIntro() {
+    if (introTimer) { clearTimeout(introTimer); introTimer = 0; }
+  }
+
   function resetView() {
-    var z = Math.max(fitZoom(), Math.min(MIN_CELL_PX / CELL, MAX_ZOOM));
-    z = Math.min(z, MAX_ZOOM);
-    view.zoom = z;
+    var fit = fitZoom();
+    var z = Math.min(Math.max(fit, MIN_CELL_PX / CELL), MAX_ZOOM);
+    // 처음엔 도안 전체(그림 모양)를 보여 주고, 잠시 뒤 첫 실로 시선을 옮긴다
+    view.zoom = fit;
     view.panX = 0; view.panY = 0;
     clampView();
-    // 현재 실의 첫 칸(혹은 도안 가운데)으로 시선 이동
     var target = firstUnstitchedOf(G.sel);
+    var tx = view.panX, ty = view.panY;
     if (target >= 0) {
       var x = target % G.w, y = (target / G.w) | 0;
-      view.panX = board.cssW / 2 - (x + 0.5) * CELL * z;
-      view.panY = board.cssH / 2 - (y + 0.5) * CELL * z;
+      tx = board.cssW / 2 - (x + 0.5) * CELL * z;
+      ty = board.cssH / 2 - (y + 0.5) * CELL * z;
     }
-    clampView();
     composite();
+    cancelIntro();
+    if (z > fit * 1.02) {
+      introTimer = setTimeout(function () {
+        introTimer = 0;
+        if (!G || !G.p) return;
+        animateView({ zoom: z, panX: tx, panY: ty }, 640);
+      }, 560);
+    }
   }
 
   function firstUnstitchedOf(n) {
@@ -1694,8 +1794,74 @@
     var token = fillWaveToken;
     if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) { } }
 
-    // 물결 전체를 하나의 실 가닥이 따라간다
-    pullThread(startIdx, color);
+    /* 넓은 곳은 실을 두세 가닥으로 펼친다 —
+       1~14칸: 한 가닥 · 15~49칸: 두 가닥 · 50칸~: 세 가닥.
+       무늬를 자리끼리 몇 구역으로 나눠, 가닥마다 자기 구역의 물결 앞머리를 따라간다. */
+    var nStrands = cells.length >= 50 ? 3 : (cells.length >= 15 ? 2 : 1);
+    var sectorOf = {};
+    if (nStrands === 1) {
+      for (var ci = 0; ci < cells.length; ci++) sectorOf[cells[ci]] = 0;
+    } else {
+      // 처음 중심: 누른 칸 → 가장 먼 칸 → 그 둘에서 가장 먼 칸
+      var centers = [[sx, sy]];
+      for (var cc = 1; cc < nStrands; cc++) {
+        var far = cells[0], fd = -1;
+        for (var ca = 0; ca < cells.length; ca++) {
+          var cx0 = cells[ca] % w, cy0 = (cells[ca] / w) | 0, dm = 1e9;
+          for (var cb = 0; cb < centers.length; cb++) {
+            var ddx = cx0 - centers[cb][0], ddy = cy0 - centers[cb][1];
+            dm = Math.min(dm, ddx * ddx + ddy * ddy);
+          }
+          if (dm > fd) { fd = dm; far = cells[ca]; }
+        }
+        centers.push([far % w, (far / w) | 0]);
+      }
+      // 자리끼리 묶는다 (k-means 몇 바퀴)
+      var assign = [];
+      for (var it = 0; it < 8; it++) {
+        var sums = [], cnts = [], si2, ca2;
+        for (si2 = 0; si2 < nStrands; si2++) { sums.push([0, 0]); cnts.push(0); }
+        for (ca2 = 0; ca2 < cells.length; ca2++) {
+          var px2 = cells[ca2] % w, py2 = (cells[ca2] / w) | 0, bestC = 0, bd2 = 1e9;
+          for (si2 = 0; si2 < nStrands; si2++) {
+            var ex = px2 - centers[si2][0], ey = py2 - centers[si2][1];
+            var dd = ex * ex + ey * ey;
+            if (dd < bd2) { bd2 = dd; bestC = si2; }
+          }
+          assign[ca2] = bestC;
+          sums[bestC][0] += px2; sums[bestC][1] += py2; cnts[bestC]++;
+        }
+        for (si2 = 0; si2 < nStrands; si2++) {
+          if (cnts[si2]) centers[si2] = [sums[si2][0] / cnts[si2], sums[si2][1] / cnts[si2]];
+        }
+      }
+      for (var cg = 0; cg < cells.length; cg++) sectorOf[cells[cg]] = assign[cg];
+    }
+    var leads = [];
+    var seedTargets = [];
+    var brect = el.board.getBoundingClientRect();
+    function cellOnStage(idx) {
+      var cx3 = idx % w, cy3 = (idx / w) | 0;
+      var pxs = brect.left + (cx3 + 0.5) * CELL * view.zoom + view.panX;
+      var pys = brect.top + (cy3 + 0.5) * CELL * view.zoom + view.panY;
+      return pxs > brect.left + 10 && pxs < brect.right - 10 &&
+             pys > brect.top + 10 && pys < brect.bottom - 10;
+    }
+    for (var si = 0; si < nStrands; si++) {
+      // 가닥마다 자기 구역에서 누른 칸에 가장 가까운 '화면에 보이는' 칸으로 먼저 나간다
+      var pickIdx = startIdx, bd3 = 1e9;
+      for (var sc = 0; sc < cells.length; sc++) {
+        if (sectorOf[cells[sc]] !== si) continue;
+        var qx = cells[sc] % w, qy = (cells[sc] / w) | 0;
+        var qd = Math.abs(qx - sx) + Math.abs(qy - sy);
+        if (qd >= bd3) continue;
+        if (!cellOnStage(cells[sc])) continue;
+        bd3 = qd; pickIdx = cells[sc];
+      }
+      leads.push(pickIdx);
+      seedTargets.push(cellScreenPos(pickIdx));
+    }
+    var strands = pullThreads(color, nStrands, seedTargets);
 
     // 감기는 소리 — 칸이 채워지는 시각에 맞춰 한 번에 예약한다
     var ac = S.settings.sound ? ensureAudio() : null;
@@ -1709,7 +1875,6 @@
     }
 
     var ended = false;
-    var leadIdx = startIdx;
     function endWave() {
       if (ended) return;
       ended = true;
@@ -1721,14 +1886,35 @@
       var list2 = buckets[k];
       if (list2) {
         for (var j = 0; j < list2.length; j++) commitCell(list2[j], color);
-        // 물결의 선두 — 바로 앞 칸에서 가장 가까운 칸으로 이어 실이 크게 튀지 않게
-        var lx = leadIdx % w, ly = (leadIdx / w) | 0, lead = list2[0], bestD = Infinity;
-        for (var j2 = 0; j2 < list2.length; j2++) {
-          var d2 = Math.abs((list2[j2] % w) - lx) + Math.abs(((list2[j2] / w) | 0) - ly);
-          if (d2 < bestD) { bestD = d2; lead = list2[j2]; }
+        var tnow = now();
+        for (var s = 0; s < nStrands; s++) {
+          // 이 가닥 구역의 물결 앞머리 — 두어 걸음 앞까지 내다보고 가장 앞선 칸으로 간다.
+          // 가닥마다 구역이 달라, 실이 부챗살처럼 펴진다.
+          var lx = leads[s] % w, ly = (leads[s] / w) | 0;
+          var best = -1, bestRad = -1, bestD2 = Infinity;
+          var lookEnd = Math.min(buckets.length - 1, k + 2);
+          for (var bk = k; bk <= lookEnd; bk++) {
+            var arr = buckets[bk];
+            if (!arr) continue;
+            for (var j2 = 0; j2 < arr.length; j2++) {
+              var c2 = arr[j2];
+              if (sectorOf[c2] !== s) continue;
+              if (!cellOnStage(c2)) continue;
+              var rx = (c2 % w) - sx, ry = ((c2 / w) | 0) - sy;
+              var rad = Math.abs(rx) + Math.abs(ry) * 2.1;
+              var d2 = Math.abs((c2 % w) - lx) + Math.abs(((c2 / w) | 0) - ly);
+              if (rad > bestRad + 0.6 || (Math.abs(rad - bestRad) <= 0.6 && d2 < bestD2)) {
+                bestRad = rad; bestD2 = d2; best = c2;
+              }
+            }
+          }
+          if (best >= 0) {
+            leads[s] = best;
+            moveStrand(strands[s], best, tnow);
+          } else if (strands[s]) {
+            strands[s].lastTargetAt = tnow;      // 이번엔 이 가닥 차례가 아니어도 실은 유지
+          }
         }
-        leadIdx = lead;
-        moveThreadTipLive(color, lead);
         updateProgressUI();
         composite();
       }
@@ -1808,6 +1994,8 @@
 
   function onComplete() {
     if (G.completed) return;
+    cancelIntro();
+    if (viewAnim) { cancelAnimationFrame(viewAnim); viewAnim = null; }
     G.completed = true;
     G.winShown = true;
     saveProgress(true);
@@ -1906,6 +2094,8 @@
 
   function onDown(e) {
     if (!G) return;
+    cancelIntro();
+    if (viewAnim) { cancelAnimationFrame(viewAnim); viewAnim = null; }
     ensureAudio();
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     el.board.setPointerCapture(e.pointerId);
@@ -2110,6 +2300,7 @@
 
   /* ------------------------------------------------------------ 화면 이동 */
   function backToGallery() {
+    cancelIntro();
     cancelFillWave();
     clearThreads();
     if (G) { saveProgress(true); }
@@ -2211,7 +2402,8 @@
           running: fx.running, hasCtx: !!fx.ctx, dpr: fx.dpr,
           threads: fx.pulls.map(function (p) {
             return {
-              phase: p.phase, hex: p.hex,
+              phase: p.phase, hex: p.hex, reel: p.reel,
+              age: Math.round(performance.now() - p.lastTargetAt),
               ax: Math.round(p.ax), ay: Math.round(p.ay),
               tipX: Math.round(p.tipX), tipY: Math.round(p.tipY),
               tx: Math.round(p.tx), ty: Math.round(p.ty)
@@ -2221,6 +2413,18 @@
         };
       },
       hint: function () { useHint(false); },
+      clusters: function () {
+        if (!G) return [];
+        var out = [], seen = new Uint8Array(G.grid.length), i, k, f;
+        for (i = 0; i < G.grid.length; i++) {
+          if (seen[i] || G.grid[i] !== G.sel || G.stitched[i]) continue;
+          f = connectedCells(i, G.sel);
+          for (k = 0; k < f.cells.length; k++) seen[f.cells[k]] = 1;
+          out.push({ start: i, size: f.cells.length });
+        }
+        out.sort(function (a, b) { return b.size - a.size; });
+        return out;
+      },
       cellPoint: function (idx) {
         if (!G || idx < 0 || idx >= G.grid.length) return null;
         var p = cellScreenPos(idx);

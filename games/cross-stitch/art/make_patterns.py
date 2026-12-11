@@ -14,18 +14,26 @@ GAME = os.path.dirname(HERE)           # games/cross-stitch
 PREVIEW = os.path.join(HERE, 'preview')
 CHARS = '0123456789abcdefghijklmnopqrstuvwxyz'
 
-# id, 파일, 이름, 이모지, 주제, 난이도, 칸 수, 색 수
+# id, 파일, 이름, 이모지, 주제, 난이도, 칸 수, 색 수, 바깥 배경을 빈 칸으로?
+# mask=True  → 그림이 배경 위에 떠 있는 그림(고양이·나비·소녀…). 바깥 배경을 지워
+#               '고양이는 고양이 모양' 도안으로 만든다.
+# mask=False → 하늘·들판이 그림의 일부인 풍경(튤립·해바라기·별빛 호수). 네모를 유지한다.
 SPECS = [
-    ('cat',        '귀여운 고양이',   '🐱', '동물', '쉬움',  40, 30),
-    ('tulip',      '봄의 튤립',       '🌷', '꽃',   '쉬움',  40, 30),
-    ('strawberry', '딸기 바구니',     '🍓', '음식', '쉬움',  40, 28),
-    ('butterfly',  '나비와 정원',     '🦋', '동물', '보통',  42, 32),
-    ('sunflower',  '해바라기',        '🌻', '꽃',   '보통',  42, 30),
-    ('brunch',     '브런치 타임',     '🍳', '음식', '보통',  42, 32),
-    ('camera',     '빈티지 카메라',   '📷', '사물', '보통',  40, 28),
-    ('girl',       '리본 소녀',       '🎀', '사람', '보통',  42, 32),
-    ('nightsky',   '별빛 호수',       '🌙', '풍경', '어려움', 44, 34),
+    ('cat',        '귀여운 고양이',   '🐱', '동물', '쉬움',  40, 30, True),
+    ('tulip',      '봄의 튤립',       '🌷', '꽃',   '쉬움',  40, 30, False),
+    ('strawberry', '딸기 바구니',     '🍓', '음식', '쉬움',  40, 28, True),
+    ('butterfly',  '나비와 정원',     '🦋', '동물', '보통',  42, 32, True),
+    ('sunflower',  '해바라기',        '🌻', '꽃',   '보통',  42, 30, False),
+    ('brunch',     '브런치 타임',     '🍳', '음식', '보통',  42, 32, True),
+    ('camera',     '빈티지 카메라',   '📷', '사물', '보통',  40, 28, True),
+    ('girl',       '리본 소녀',       '🎀', '사람', '보통',  42, 32, True),
+    ('nightsky',   '별빛 호수',       '🌙', '풍경', '어려움', 44, 34, False),
 ]
+
+MASK_TOL = 55.0        # 가장자리 배경색과 이 정도로 비슷하면 배경으로 본다
+MASK_MIN_FRAC = 0.05   # 이보다 적게 지워지면 그림 모양이 되지 않는다 — 네모 유지
+MASK_MAX_FRAC = 0.58   # 이보다 많이 지워지면 그림이 사라진다 — 네모 유지
+MASK_KEEP_FRAC = 0.03  # 배경 위에 떠 있는 이 비율보다 작은 조각은 지운다
 
 
 def hue_name(r, g, b):
@@ -204,8 +212,162 @@ def bridge_gaps(px, n, rgb_of):
     return px
 
 
+def same_ish(c1, c2, tol=MASK_TOL):
+    return color_gap(c1, c2) <= tol
+
+
+def mask_background(px, n, rgb_of):
+    """도안 가장자리와 이어진 배경을 빈 칸(-1)으로 만든다.
+
+    가장자리에서 4방향으로 번지며 배경색과 비슷한 칸만 지운다. 그래서
+    고양이 흰 털·소녀 눈처럼 안쪽에 갇힌 밝은 색은 그대로 실로 놓을 수 있다.
+    """
+    border = [i for i in range(n * n) if (i % n in (0, n - 1)) or (i // n in (0, n - 1))]
+    counts = {}
+    for i in border:
+        counts[px[i]] = counts.get(px[i], 0) + 1
+    bg = max(counts.items(), key=lambda kv: kv[1])[0]
+    if counts[bg] < len(border) * 0.30:
+        return px, 0.0, '가장자리가 여러 색(풍경)'      # 배경이 한 색으로 둘러싸이지 않음
+    bgc = rgb_of(bg)
+
+    out = list(px)
+    seen = [False] * (n * n)
+    q = [i for i in border if same_ish(rgb_of(px[i]), bgc)]
+    for i in q:
+        seen[i] = True
+    while q:
+        c = q.pop()
+        out[c] = -1
+        x, y = c % n, c // n
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            nx, ny = x + dx, y + dy
+            if 0 <= nx < n and 0 <= ny < n:
+                ni = ny * n + nx
+                if not seen[ni] and same_ish(rgb_of(px[ni]), bgc):
+                    seen[ni] = True
+                    q.append(ni)
+
+    frac = sum(1 for v in out if v < 0) / float(n * n)
+    if frac < MASK_MIN_FRAC or frac > MASK_MAX_FRAC:
+        return px, 0.0, '배경 비율 %.0f%% — 네모 유지' % (frac * 100)
+
+    # 배경색과 비슷한 잔점(도트 무늬·얼룩)은 함께 지운다
+    for _ in range(4):
+        changed = False
+        for v, cells in components(out, n):
+            if v < 0 or len(cells) > 10:
+                continue
+            if all(same_ish(rgb_of(out[c]), bgc, MASK_TOL * 1.7) for c in cells):
+                for c in cells:
+                    out[c] = -1
+                changed = True
+        if not changed:
+            break
+
+    # 배경 위에 떠 있는 작은 조각 (원화의 장식 점·먼지)은 지운다
+    keep_min = max(18, int(n * n * MASK_KEEP_FRAC))
+    for cells in solid_components(out, n):
+        if len(cells) < keep_min:
+            for c in cells:
+                out[c] = -1
+
+    # 도안 안쪽에 갇힌 한두 칸짜리 구멍은 옆 색으로 메운다 (찌꺼기 구멍)
+    for cells in empty_components(out, n):
+        if len(cells) > 6 or touches_border(cells, n):
+            continue
+        vote = {}
+        for c in cells:
+            x, y = c % n, c // n
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                nx, ny = x + dx, y + dy
+                if 0 <= nx < n and 0 <= ny < n:
+                    v = out[ny * n + nx]
+                    if v >= 0:
+                        vote[v] = vote.get(v, 0) + 1
+        if vote:
+            fill = max(vote.items(), key=lambda kv: kv[1])[0]
+            for c in cells:
+                out[c] = fill
+
+    frac = sum(1 for v in out if v < 0) / float(n * n)
+    return out, frac, '배경 지움 %.0f%%' % (frac * 100)
+
+
+def solid_components(px, n):
+    """색과 상관없이 맞닿아 있는 칸 덩어리 (배경을 지운 뒤 남은 그림 조각)"""
+    seen = [False] * (n * n)
+    out = []
+    for i in range(n * n):
+        if seen[i] or px[i] < 0:
+            continue
+        comp = [i]
+        seen[i] = True
+        q = [i]
+        while q:
+            c = q.pop()
+            x, y = c % n, c // n
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                nx, ny = x + dx, y + dy
+                if 0 <= nx < n and 0 <= ny < n:
+                    ni = ny * n + nx
+                    if not seen[ni] and px[ni] >= 0:
+                        seen[ni] = True
+                        comp.append(ni)
+                        q.append(ni)
+        out.append(comp)
+    return out
+
+
+def empty_components(px, n):
+    """빈 칸(-1) 끼리 맞닿은 덩어리"""
+    seen = [False] * (n * n)
+    out = []
+    for i in range(n * n):
+        if seen[i] or px[i] >= 0:
+            continue
+        comp = [i]
+        seen[i] = True
+        q = [i]
+        while q:
+            c = q.pop()
+            x, y = c % n, c // n
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                nx, ny = x + dx, y + dy
+                if 0 <= nx < n and 0 <= ny < n:
+                    ni = ny * n + nx
+                    if not seen[ni] and px[ni] < 0:
+                        seen[ni] = True
+                        comp.append(ni)
+                        q.append(ni)
+        out.append(comp)
+    return out
+
+
+def touches_border(cells, n):
+    for c in cells:
+        if c % n in (0, n - 1) or c // n in (0, n - 1):
+            return True
+    return False
+
+
+def crop_to_content(px, w, h):
+    """빈 칸만 남은 바깥 줄을 잘라 낸다 (그림에 꼭 맞는 도안)."""
+    xs = [i % w for i, v in enumerate(px) if v >= 0]
+    ys = [i // w for i, v in enumerate(px) if v >= 0]
+    if not xs:
+        return px, w, h
+    x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
+    if (x0, y0, x1, y1) == (0, 0, w - 1, h - 1):
+        return px, w, h
+    out = []
+    for y in range(y0, y1 + 1):
+        out.extend(px[y * w + x0:y * w + x1 + 1])
+    return out, x1 - x0 + 1, y1 - y0 + 1
+
+
 def build(spec):
-    pid, name, emoji, theme, diff, n, ncolors = spec
+    pid, name, emoji, theme, diff, n, ncolors, want_mask = spec
     src = os.path.join(SRC, pid + '.jpg')
     if not os.path.exists(src):
         src = os.path.join(SRC, pid + '.png')
@@ -315,8 +477,21 @@ def build(spec):
             if v == i:
                 px[j] = best
 
+    # 배경을 빈 칸으로 — 그림 모양 도안
+    mask_note = ''
+    if want_mask:
+        px, frac, mask_note = mask_background(px, n, rgb_of)
+    else:
+        mask_note = '풍경 도안 — 네모 유지'
+
+    # 그림에 꼭 맞게 바깥 빈 줄을 잘라 낸다
+    px, w, h = crop_to_content(px, n, n)
+    n = None  # 이제 w*h 격자를 쓴다
+
     counts = {}
     for v in px:
+        if v < 0:
+            continue
         counts[v] = counts.get(v, 0) + 1
 
     # 많이 쓰인 색부터 1번 — 처음 누르는 숫자부터 크게 이어져 물결이 시원하게 번진다
@@ -327,18 +502,19 @@ def build(spec):
         r, g, b = rgb_of(i)
         colors.append({'hex': '#%02x%02x%02x' % (r, g, b), 'name': hue_name(r, g, b),
                        'count': counts[i]})
-    grid = ''.join(CHARS[num[v]] for v in px)
+    grid = ''.join('0' if v < 0 else CHARS[num[v]] for v in px)
     total = sum(counts.values())
     sig = hashlib.sha1((grid + '|' + ','.join(c['hex'] for c in colors)).encode('utf-8')).hexdigest()[:10]
+    print('   ', mask_note)
     return {'id': pid, 'name': name, 'emoji': emoji, 'theme': theme,
-            'difficulty': diff, 'w': n, 'h': n, 'total': total,
+            'difficulty': diff, 'w': w, 'h': h, 'total': total,
             'colors': colors, 'grid': grid, 'sig': sig}
 
 
 def render_pattern(p, path, scale=10):
     """도안을 그대로 픽셀로 그려 검토용 PNG 로 저장"""
     w, h = p['w'], p['h']
-    img = Image.new('RGB', (w * scale, h * scale), (242, 246, 253))
+    img = Image.new('RGB', (w * scale, h * scale), (255, 255, 255))
     d = ImageDraw.Draw(img)
     for i, ch in enumerate(p['grid']):
         n = int(ch, 36)
@@ -366,7 +542,7 @@ def main():
     pats = [build(s) for s in SPECS]
     body = json.dumps(pats, ensure_ascii=False, separators=(',', ':'))
     js = ("/* 숫자 십자수 — 도안 데이터 (자동 생성 file: games/cross-stitch/art/make_patterns.py)\n"
-          "   grid: 패턴 가로*세로, 한 글자 = 한 칸. '0' = 비어 있는 아이다 천,\n"
+          "   grid: 패턴 가로*세로, 한 글자 = 한 칸. '0' = 도안 바깥 빈 칸(천도 숫자도 없음),\n"
           "   '1'..'9','a'..'z' = colors 배열의 index+1 */\n"
           "const PATTERNS = " + body + ";\n")
     with open(os.path.join(GAME, 'patterns.js'), 'w', encoding='utf-8') as f:
