@@ -31,11 +31,16 @@
         return r.json();
       })
     ]).then(function (res) {
-      var stages = res[0];
+      var data = res[0];
       var relics = res[1];
-      if (!stages || !stages.stages || !stages.stages.length) throw new Error('empty stages');
+      var groups = data && data.difficulties ? data.difficulties : null;
+      if (!groups) {
+        // 예전 형식(단일 stages 배열)도 읽는다
+        groups = { easy: (data && data.stages) || [] };
+      }
+      if (!groups.easy || !groups.easy.length) throw new Error('empty stages');
       global.RB.Relics.load(relics);
-      return global.RB.UI.init(stages.stages, relics);
+      return global.RB.UI.init(groups, relics);
     }).then(function () {
       document.body.classList.add('ready');
     }).catch(function (err) {

@@ -1,6 +1,7 @@
 # 🪨 룬브레이크 — 겹친 룬을 깨우는 퍼즐 (RUNEBREAK)
 
 고대 유적에 겹겹이 쌓인 유물을 꺼내 **같은 룬 3개**를 맞추는 판타지 캐주얼 퍼즐입니다.
+**이지 · 노말 · 하드 각 100스테이지, 총 300스테이지.**
 설치·로그인·서버 없이 브라우저에서 바로 플레이하고, 진행은 이 브라우저에만 저장됩니다.
 
 > https://play.hancum.com/games/runebreak/
@@ -9,26 +10,55 @@
 
 1. 보드에서 **밝게 빛나는(덮이지 않은) 유물**을 누르면 아래 7칸 슬롯으로 날아갑니다.
 2. 같은 유물이 3개 모이면 자동으로 터지며 점수를 줍니다. 슬롯이 7칸 모두 차면 실패!
-3. 모든 기본 유물(무지개 포함)을 없애면 클리어. 남은 폭발·열쇠 룬은 자동으로 정리됩니다.
+3. 모든 기본 유물(무지개 포함)을 없애면 클리어. 남은 폭발·열쇠·순간이동 룬은 자동으로 정리됩니다.
 
 **연타(탁탁탁탁)**: 앞 유물이 아직 날아가는 중이어도 슬롯 자리만 있으면 다음 유물을 바로 집습니다.
 모델은 탭 즉시 갱신되므로 같은 유물이 두 번 집히지 않고, 착지한 유물로 3매칭이 완성되면
 기다리지 않고 그 자리에서 터집니다.
+
+## 난이도 3종 (각 100스테이지)
+
+| 난이도 | 타일 수 | 레이어 | 유물 종류 | 장애물 밀도 | 도구 | 특징 |
+| --- | --- | --- | --- | --- | --- | --- |
+| **이지** | 12~38 | 최대 3 | 3~6 | 낮음 (×0.62) | 되돌리기 4 · 힌트 4 | 입문. 장애물이 적고 손맛 위주 |
+| **노말** | 15~48 | 최대 4 | 4~6 | 보통 (×1.0) | 되돌리기 3 · 힌트 3 | 기획서 기본 난이도. 81~100 행동 제한 |
+| **하드** | 18~58 | 최대 4 | 4~6 | 높음 (×1.35) | 되돌리기 2 · 힌트 2 | 복합 봉인·고밀도. 61~100 행동 제한 |
+
+같은 번호의 스테이지라도 난이도마다 **레이어 수·유물 종류·장애물 수·별점 컷**이 다릅니다.
+각 난이도의 진행(해금·별점·최고 점수)은 **서로 독립**으로 저장됩니다.
+
+## 구간(로드맵) — 세 난이도 공통
+
+| 스테이지 | 새 규칙 |
+| --- | --- |
+| 1–5 | 기본 선택·슬롯·3매칭 |
+| 6–10 | 레이어와 가려진 유물 |
+| 11–15 | 폭발 룬 |
+| 16–20 | 열쇠 룬 · 색상 봉인 |
+| 21–30 | 무지개 수정, **순간이동 룬(26~)** |
+| 31–45 | 얼음 봉인, **금속 핀(38~)**, **저주받은 상자(41~)** |
+| 46–60 | 두 가지 이상 장애물 조합 |
+| 61–80 | 레이어 증가·슬롯 압박, **행동 제한**(노말 81~, 하드 61~) |
+| 81–100 | 복합 봉인 · 고난도 전략 |
 
 ### 특수 요소
 
 | 요소 | 규칙 | 처음 나오는 스테이지 |
 | --- | --- | --- |
 | 폭발 룬 | 누르면 주변 3×3칸의 유물을 제거. 슬롯을 차지하지 않음 | 11 |
-| 열쇠 룬 | 같은 색 **색상 봉인**을 모두 해제. 슬롯을 차지하지 않음 | 13 |
-| 무지개 수정 | 어떤 기본 유물과도 짝이 되는 와일드카드 | 16 |
-| 얼음 봉인 | 3매치가 일어날 때마다 1씩 녹고, 0이 되면 선택 가능 | 18 |
+| 열쇠 룬 | 같은 색 **색상 봉인**을 모두 해제. 슬롯을 차지하지 않음 | 16 |
+| 무지개 수정 | 어떤 기본 유물과도 짝이 되는 와일드카드 | 21 |
+| 순간이동 룬 | 지정된 두 유물의 자리를 맞바꿈(보드 기하는 그대로). 슬롯 X | 26 |
+| 얼음 봉인 | 3매치가 일어날 때마다 1씩 녹고, 0이 되면 선택 가능 | 31 |
+| 금속 핀 | 연결된 유물을 모두 치우면 함께 풀려 아래가 열림. 배지 = 남은 연결 수 | 38 |
+| 저주받은 상자 | 정해진 횟수만큼 3매치를 하면 열림. 배지 = 남은 매치 | 41 |
+| 행동 제한 | 정해진 수 안에 클리어해야 함 (`limit`) | 하드 61 · 노말 81 |
 
 ### 도구 (스테이지마다 새로 지급)
 
-- **되돌리기 3회** — 직전 상태로 되돌립니다. 실패 화면에서도 쓸 수 있습니다.
-- **힌트 3회** — 지금 상태에서 클리어까지 가는 다음 수를 솔버로 찾아 표시합니다.
-- **폭발 1회** (11스테이지부터) — 원하는 유물을 골라 주변을 날립니다.
+- **되돌리기** — 직전 상태로 되돌립니다. 실패 화면에서도 쓸 수 있습니다.
+- **힌트** — 지금 상태에서 클리어까지 가는 다음 수를 솔버로 찾아 표시합니다.
+- **폭발** (11스테이지부터) — 원하는 유물을 골라 주변을 날립니다.
 
 ### 별점 (점수와 분리)
 
@@ -40,24 +70,24 @@
 
 ```
 games/runebreak/
-  index.html            화면 마크업
+  index.html            화면 마크업 (난이도 탭 · 챕터별 스테이지 목록)
   styles.css            모바일 세로(390×844) 우선 스타일
-  data/relics.json      유물 9종 정의(색·문양)
-  data/stages.json      20개 스테이지 데이터 (좌표·레이어·봉인·도구·별점 목표)
-  js/relics.js          유물/문양 캔버스 드로잉
+  data/relics.json      유물 12종 정의(색·문양) — 기본 6 + 무지개·열쇠·폭발·순간이동·상자·핀
+  data/stages.json      300개 스테이지 (difficulties.easy|normal|hard, 각 100)
+  js/relics.js          유물/문양 캔버스 드로잉 (장애물 남은 조건 배지 포함)
   js/audio.js           Web Audio 샘플 효과음 + 앰비언트 BGM (무음 토글, 숨김 시 정지)
   audio/bgm.ogg|mp3     배경음 루프 (33.6초, 이음매 없음) — ogg 우선, 사파리는 mp3
   audio/sfx/*.mp3       효과음 13종 (pick·drop·match·combo·seal·bomb·ice·win·fail …)
   tools/build_audio.py  CC0 원본을 게임용으로 다듬어 audio/ 재생성
-  js/store.js           IndexedDB 저장 + localStorage 폴백
-  js/rules.js           순수 규칙(레이어 가림, 3매칭, 봉인, 얼음, 폭발)
-  js/solver.js          힌트용 백트래킹 솔버 (브라우저)
-  js/engine.js          단일 상태 머신 컨트롤러
-  js/ui.js              화면·연출·입력
+  js/store.js           IndexedDB 저장 + localStorage 폴백 (schemaVersion 2, 난이도별 진행)
+  js/rules.js           순수 규칙(레이어 가림, 3매칭, 봉인, 얼음, 폭발, 순간이동, 상자, 핀)
+  js/solver.js          힌트용 백트래킹 솔버 (브라우저, 위 규칙 전부 시뮬레이션)
+  js/engine.js          단일 상태 머신 컨트롤러 (+ 행동 제한 판정)
+  js/ui.js              화면·연출·입력 (난이도 탭, 챕터 목록, HUD)
   js/main.js            부트스트랩
-  verify_stages.py      20스테이지 클리어 경로 검증기 (배포 전 필수)
-  tools/build_stages.py 스테이지 생성기 (생성 즉시 검증, 실패한 판은 버림)
-  tools/playtest.py     Playwright 모바일 플레이테스트
+  verify_stages.py      300스테이지 클리어 경로 검증기 (배포 전 필수)
+  tools/build_stages.py 300스테이지 생성기 (생성 즉시 검증, 실패한 판은 버림)
+  tools/playtest.py     Playwright 모바일 E2E (난이도·100스테이지·신규 기믹·저장 마이그레이션)
   tools/playtest_improvements.py  연타·화면복구·오디오 집중 검증
 ```
 
@@ -76,19 +106,23 @@ games/runebreak/
 ```json
 {
   "gameId": "runebreak",
-  "schemaVersion": 1,
-  "currentStage": 3,
-  "unlockedStage": 4,
-  "stageStars": { "1": 3, "2": 2 },
-  "bestScores": { "1": 1450 },
+  "schemaVersion": 2,
+  "difficulty": "normal",
+  "diffs": {
+    "easy":   { "unlocked": 12, "current": 12, "stars": { "1": 3, "2": 2 }, "best": { "1": 1450 } },
+    "normal": { "unlocked": 3,  "current": 3,  "stars": { "1": 2 }, "best": { "1": 980 } },
+    "hard":   { "unlocked": 1,  "current": 1,  "stars": {}, "best": {} }
+  },
   "coins": 96,
   "settings": { "sound": true },
-  "lastSavedAt": "2026-12-11T08:00:00.000Z"
+  "lastSavedAt": "2026-12-12T08:00:00.000Z"
 }
 ```
 
 - 원본: IndexedDB `runebreak` › `save` › `progress`
-- 폴백/설정/포털 배지: localStorage `rb.save.v1`, `rb.settings.v1`, `rb.quick.v1`
+- 폴백/설정/포털 배지: localStorage `rb.save.v2`(이전 `rb.save.v1`), `rb.settings.v1`, `rb.quick.v1`
+- **마이그레이션**: 예전(schemaVersion 1) 20스테이지 기록은 읽을 때 자동으로
+  `diffs.easy` 1~20 으로 옮겨집니다. 노말/하드는 1부터 새로 시작합니다.
 - 로그인 없음. 기록은 그 브라우저에만 남습니다.
 
 ## 오디오
@@ -114,29 +148,35 @@ games/runebreak/
 ## 검증
 
 ```bash
-# 1) 20개 스테이지 모두 클리어 가능한가 (배포 전 필수)
-python3 verify_stages.py
+# 1) 300개 스테이지 모두 클리어 가능한가 (배포 전 필수)
+python3 verify_stages.py                 # 이지·노말·하드 300/300
+python3 verify_stages.py --diff hard     # 하드 100개만
+python3 verify_stages.py --stage 137 --path   # 한 판의 해답 경로까지
 
-# 2) 스테이지 다시 만들기 (생성 즉시 검증)
+# 2) 스테이지 다시 만들기 (생성 즉시 검증, 4코어 병렬)
 python3 tools/build_stages.py
+python3 tools/build_stages.py --diff normal --dry
 
-# 3) 실제 브라우저 플레이테스트 (390×844)
-LD_LIBRARY_PATH=/workspace/.libs/root/usr/lib/x86_64-linux-gnu \
-  python3 tools/playtest.py
+# 3) 실제 브라우저 E2E (390×844 · 360×640 · 데스크톱)
+LD_LIBRARY_PATH=/workspace/tmp-libs/root/lib python3 tools/playtest.py
 
 # 4) 연타 · 화면 복구 · 오디오 집중 검증
-LD_LIBRARY_PATH=/workspace/.libs/root/usr/lib/x86_64-linux-gnu \
-  python3 tools/playtest_improvements.py
+LD_LIBRARY_PATH=/workspace/tmp-libs/root/lib python3 tools/playtest_improvements.py
 
 # 5) 오디오 에셋 다시 굽기 (원본: /workspace/tmp/audio_src)
 python3 tools/build_audio.py
 ```
 
-`verify_stages.py` 는 레이어 가림·7칸 슬롯·3매칭·무지개·폭발·열쇠/봉인·얼음을 모두
-시뮬레이션하고, 각 스테이지의 해답 경로(수 순서)까지 출력합니다.
+> 헤드리스 크롬이 `libnspr4.so` 등을 못 찾으면 `/workspace/tmp-libs/root/lib` 를
+> `LD_LIBRARY_PATH` 에 넣습니다(레포에 포함되지 않는 로컬 의존성).
+
+`verify_stages.py` 는 레이어 가림·7칸 슬롯·3매칭·무지개·폭발·열쇠/봉인·얼음에 더해
+**순간이동·저주받은 상자·금속 핀**까지 시뮬레이션하고, 각 스테이지의 해답 경로(수 순서)까지 출력합니다.
+`playtest.py` 는 브라우저에서 이지·노말·하드 각 100스테이지 진입과 실제 탭 클리어,
+신규 기믹 4종, 예전 저장 마이그레이션, 포털 배지, 콘솔 오류 0건을 확인합니다.
 
 스테이지 수치를 손으로 고칠 때는 **반드시** `verify_stages.py` 를 다시 돌려
-20/20 이 나오는지 확인하세요. 풀 수 없는 판은 배포하지 않습니다.
+300/300 이 나오는지 확인하세요. 풀 수 없는 판은 배포하지 않습니다.
 
 ## 규칙을 바꿀 때
 

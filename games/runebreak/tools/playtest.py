@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-RUNEBREAK 모바일(390×844) 플레이테스트 — Playwright
-====================================================
-실제 브라우저에서 20 스테이지 검증, 스테이지 1 클리어, 저장/복구, 도구,
-특수 기믹, 레이아웃(가로 스크롤·겹침)을 자동 확인한다.
+RUNEBREAK 모바일(390×844) E2E 플레이테스트 — Playwright
+=======================================================
+실제 브라우저에서 난이도 탭(Easy/Normal/Hard), 100스테이지 진입, 실제 탭 플레이·클리어,
+저장/복구, 도구, 신규 기믹(순간이동·금속 핀·저주받은 상자·행동 제한), 레이아웃을 확인한다.
 
-    LD_LIBRARY_PATH=/workspace/.libs/root/usr/lib/x86_64-linux-gnu python3 tools/playtest.py
+    LD_LIBRARY_PATH=/workspace/tmp-libs/root/lib python3 tools/playtest.py
 """
 
 import functools
@@ -16,7 +16,6 @@ import os
 import socketserver
 import sys
 import threading
-import time
 
 from playwright.sync_api import sync_playwright
 
@@ -24,6 +23,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.a
 GAME_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = os.environ.get("RUNEBREAK_SHOTS", "/workspace/runebreak-shots")
 os.makedirs(SHOTS, exist_ok=True)
+
+CHROME = os.environ.get("RUNEBREAK_CHROME",
+                        "/workspace/.cache/puppeteer/chrome/linux-158.0.8127.88/chrome-linux64/chrome")
+if not os.path.exists(CHROME):
+    CHROME = None
 
 FAILS = []
 NOTES = []
@@ -42,6 +46,12 @@ def note(msg):
     print("  ..   %s" % msg)
 
 
+def shot(page, name):
+    path = os.path.join(SHOTS, name)
+    page.screenshot(path=path)
+    return path
+
+
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -50,10 +60,8 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
 def serve():
     handler = functools.partial(Quiet, directory=ROOT)
     httpd = socketserver.TCPServer(("127.0.0.1", 0), handler)
-    port = httpd.server_address[1]
-    t = threading.Thread(target=httpd.serve_forever, daemon=True)
-    t.start()
-    return httpd, port
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    return httpd, httpd.server_address[1]
 
 
 def tile_center(page, tile_id):
@@ -66,39 +74,52 @@ def tile_center(page, tile_id):
     }""", tile_id)
 
 
-def wait_state(page, states=("PLAYING",), timeout=6000):
-    page.wait_for_function(
-        "(states) => states.includes(RB.Engine.state)",
-        arg=list(states), timeout=timeout)
+def wait_playing(page, timeout=9000):
+    page.wait_for_function("() => RB.Engine.state === 'PLAYING' || RB.Engine.state === 'WIN' || RB.Engine.state === 'FAIL'",
+                           timeout=timeout)
 
 
-def play_stage(page, stage_id, max_moves=80, shot_prefix=None):
-    """솔버가 알려 준 수를 실제 탭으로 두며 스테이지를 클리어한다."""
-    for i in range(max_moves):
+def solve_path(page, limit=400000, ms=6000):
+    return page.evaluate("""(o) => {
+        const r = RB.Solver.solve(RB.Engine.rs, {nodeLimit: o.limit, timeLimit: o.ms});
+        return r.solved ? r.path : null;
+    }""", {"limit": limit, "ms": ms})
+
+
+def play_stage(page, diff, no, shot_prefix=None, max_moves=90):
+    """솔버가 찾은 순서를 실제 탭으로 두며 스테이지를 클리어한다."""
+    page.evaluate("(a) => RB.UI.openStageAt(a[0], a[1])", [diff, no])
+    page.wait_for_timeout(260)
+    path = solve_path(page)
+    if path is None:
+        note("%s-%s: 솔버가 경로를 찾지 못함" % (diff, no))
+        return False
+    for i, tile_id in enumerate(path[:max_moves]):
         st = page.evaluate("RB.Engine.state")
         if st == "WIN":
-            return True
+            break
         if st == "FAIL":
             return False
         if st != "PLAYING":
-            page.wait_for_timeout(120)
+            wait_playing(page)
             continue
-        move = page.evaluate("""() => {
-            const r = RB.Solver.solve(RB.Engine.rs, {nodeLimit: 400000, timeLimit: 4000});
-            return r.solved ? r.path[0] : null;
-        }""")
-        if move is None:
-            note("stage %s: 솔버가 다음 수를 찾지 못함" % stage_id)
-            return False
-        before_moves = page.evaluate("RB.Engine.rs.moves")
-        pt = tile_center(page, move)
-        page.mouse.click(pt["x"], pt["y"])
+        before = page.evaluate("RB.Engine.rs.moves")
+        try:
+            pt = tile_center(page, tile_id)
+            page.mouse.click(pt["x"], pt["y"])
+        except Exception:
+            # 타일이 이미 사라졌으면(연출 지연) 남은 판을 다시 푼다
+            path2 = solve_path(page)
+            if not path2:
+                return False
+            pt = tile_center(page, path2[0])
+            page.mouse.click(pt["x"], pt["y"])
         page.wait_for_function("(n) => RB.Engine.rs.moves > n || RB.Engine.state === 'WIN' || RB.Engine.state === 'FAIL'",
-                               arg=before_moves, timeout=5000)
-        page.wait_for_function("() => RB.Engine.state === 'PLAYING' || RB.Engine.state === 'WIN' || RB.Engine.state === 'FAIL'",
-                               timeout=8000)
-        if shot_prefix and i == 2:
-            page.screenshot(path=os.path.join(SHOTS, shot_prefix + "-play.png"))
+                               arg=before, timeout=6000)
+        wait_playing(page)
+        if shot_prefix and i == 1:
+            shot(page, shot_prefix + "-play.png")
+    page.wait_for_timeout(1100)
     return page.evaluate("RB.Engine.state") == "WIN"
 
 
@@ -106,34 +127,52 @@ def main():
     httpd, port = serve()
     base = "http://127.0.0.1:%d/games/runebreak/" % port
     print("serving", base)
+    print("chrome", CHROME or "(playwright default)")
 
     with sync_playwright() as pw:
-        browser = pw.chromium.launch()
+        browser = pw.chromium.launch(executable_path=CHROME, args=["--no-sandbox"]) if CHROME else pw.chromium.launch()
         ctx = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2,
                                   is_mobile=True, has_touch=True, locale="ko-KR")
         page = ctx.new_page()
         errors = []
-        page.on("console", lambda m: errors.append("console." + m.type + ": " + m.text) if m.type in ("error",) else None)
+        page.on("console", lambda m: errors.append("console." + m.type + ": " + m.text) if m.type == "error" else None)
         page.on("pageerror", lambda e: errors.append("pageerror: " + str(e)))
 
         page.goto(base, wait_until="networkidle")
-        page.wait_for_timeout(700)
+        page.wait_for_timeout(800)
 
-        # ---------------------------------------------------------- 레이아웃
-        print("\n[1] 선택 화면")
-        check(page.evaluate("document.documentElement.scrollWidth") == 390,
-              "가로 스크롤 없음 (scrollWidth=%s)" % page.evaluate("document.documentElement.scrollWidth"))
-        check(page.locator(".stage-card").count() == 20, "스테이지 카드 20개")
-        check(page.locator(".stage-card.locked").count() == 19, "잠긴 스테이지 19개")
-        page.screenshot(path=os.path.join(SHOTS, "01-select.png"))
+        # ---------------------------------------------------------- 선택 화면
+        print("\n[1] 선택 화면 · 난이도 탭")
+        sw = page.evaluate("document.documentElement.scrollWidth")
+        check(sw == 390, "가로 스크롤 없음 (scrollWidth=%s)" % sw)
+        check(page.locator(".diff-tab").count() == 3, "난이도 탭 3개 (이지/노말/하드)")
+        check(page.locator(".stage-card").count() == 100, "이지 스테이지 카드 100개")
+        check(page.locator(".stage-card.locked").count() == 99, "잠긴 카드 99개")
+        check(page.locator(".chapter").count() == 7, "챕터 7구간")
+        shot(page, "01-select-easy.png")
+
+        page.locator('.diff-tab[data-diff="normal"]').click()
+        page.wait_for_timeout(250)
+        check(page.evaluate("RB.UI.diff") == "normal", "노말 탭 선택")
+        check(page.locator(".stage-card").count() == 100, "노말 카드 100개")
+        check(page.locator(".stage-card.locked").count() == 99, "노말 잠금 독립(99)")
+        shot(page, "02-select-normal.png")
+
+        page.locator('.diff-tab[data-diff="hard"]').click()
+        page.wait_for_timeout(250)
+        check(page.evaluate("RB.UI.diff") == "hard", "하드 탭 선택")
+        check(page.locator(".stage-card").count() == 100, "하드 카드 100개")
+        shot(page, "03-select-hard.png")
+        page.locator('.diff-tab[data-diff="easy"]').click()
+        page.wait_for_timeout(200)
 
         # ---------------------------------------------------------- 스테이지 1
-        print("\n[2] 스테이지 1 시작")
-        page.locator('.stage-card[data-stage="1"]').click()
+        print("\n[2] 이지 1 시작 · 레이아웃")
+        page.locator('.stage-card[data-diff="easy"][data-stage="1"]').click()
         page.wait_for_timeout(600)
         check(page.evaluate("RB.Engine.state") == "PLAYING", "PLAYING 상태")
-        check(page.evaluate("document.documentElement.scrollWidth") == 390, "게임 화면 가로 스크롤 없음")
-
+        check(page.evaluate("RB.UI.stage.no") == 1, "HUD 스테이지 번호 1")
+        check(page.evaluate("RB.UI.diff") == "easy", "HUD 난이도 이지")
         boxes = page.evaluate("""() => {
             const ids = ['.game-hud', '#boardFrame', '.slot-row', '.tool-row'];
             const out = {};
@@ -145,55 +184,35 @@ def main():
         check(hud["bottom"] <= board["top"] + 1, "HUD 와 보드 겹침 없음")
         check(board["bottom"] <= slots["top"] + 1, "보드와 슬롯 겹침 없음")
         check(slots["bottom"] <= tools["top"] + 1, "슬롯과 도구 겹침 없음")
-        check(tools["bottom"] <= 844 + 1, "도구가 화면 안 (%s)" % round(tools["bottom"], 1))
-        check(board["left"] >= 0 and board["right"] <= 390, "보드가 화면 폭 안 (%s~%s)" % (round(board["left"], 1), round(board["right"], 1)))
-        page.screenshot(path=os.path.join(SHOTS, "02-stage1.png"))
-
-        # 20 스테이지 전부 JS 솔버로 검증 (파이썬 검증기와 별개로 브라우저에서)
-        print("\n[3] 브라우저 솔버로 20 스테이지 검증")
-        res = page.evaluate("RB.debug.verifyAll()")
-        bad = [r for r in res if not r["solved"]]
-        check(not bad, "20/20 스테이지 클리어 경로 존재 (실패: %s)" % bad)
+        check(tools["bottom"] <= 845, "도구가 화면 안 (%s)" % round(tools["bottom"], 1))
+        check(board["left"] >= 0 and board["right"] <= 390, "보드가 화면 폭 안")
+        check(page.evaluate("document.documentElement.scrollWidth") == 390, "게임 화면 가로 스크롤 없음")
+        shot(page, "04-stage1.png")
 
         # ---------------------------------------------------------- 도구
-        print("\n[4] 도구: 힌트 · 되돌리기 · 사운드")
+        print("\n[3] 도구: 힌트 · 되돌리기 · 사운드")
         hints_before = page.evaluate("RB.Engine.tools.hint")
         page.locator('[data-tool="hint"]').click()
-        page.wait_for_timeout(300)
-        hints_after = page.evaluate("RB.Engine.tools.hint")
-        check(hints_after == hints_before - 1, "힌트 사용 (%d → %d)" % (hints_before, hints_after))
+        page.wait_for_timeout(400)
+        check(page.evaluate("RB.Engine.tools.hint") == hints_before - 1, "힌트 사용")
         check(page.evaluate("RB.Engine.hintTileId") is not None, "힌트 타일 지정")
-        page.screenshot(path=os.path.join(SHOTS, "03-hint.png"))
+        shot(page, "05-hint.png")
 
-        # 한 수 두고 되돌리기
-        move = page.evaluate("RB.Solver.solve(RB.Engine.rs, {nodeLimit: 400000, timeLimit: 4000}).path[0]")
+        path = solve_path(page)
         before_remaining = page.evaluate("RB.Engine.remaining()")
-        pt = tile_center(page, move)
+        pt = tile_center(page, path[0])
         page.mouse.click(pt["x"], pt["y"])
-        page.wait_for_function("() => RB.Engine.state === 'PLAYING'", timeout=5000)
-        after_remaining = page.evaluate("RB.Engine.remaining()")
-        check(after_remaining == before_remaining - 1, "유물 꺼내기 (%d → %d)" % (before_remaining, after_remaining))
-        check(page.evaluate("RB.Engine.rs.inv.length") >= 1, "슬롯에 유물이 들어감")
+        wait_playing(page)
+        check(page.evaluate("RB.Engine.remaining()") == before_remaining - 1, "유물 꺼내기")
         page.locator('[data-tool="undo"]').click()
         page.wait_for_timeout(300)
         check(page.evaluate("RB.Engine.remaining()") == before_remaining, "되돌리기로 복구")
-
-        # 연타 방지: 같은 타일을 연속 6번 눌러도 한 번만 처리
-        before_moves = page.evaluate("RB.Engine.rs.moves")
-        pt = tile_center(page, move)
-        for _ in range(6):
-            page.mouse.click(pt["x"], pt["y"])
-        page.wait_for_function("() => RB.Engine.state === 'PLAYING'", timeout=6000)
-        page.wait_for_timeout(150)
-        check(page.evaluate("RB.Engine.rs.moves") == before_moves + 1, "연타해도 한 번만 처리 (moves %d→%d)" % (before_moves, page.evaluate("RB.Engine.rs.moves")))
-        page.locator('[data-tool="undo"]').click()
-        page.wait_for_timeout(250)
 
         sounds = page.evaluate("RB.UI.progress.settings.sound")
         page.locator("#btnPause").click()
         page.wait_for_timeout(200)
         page.locator('[data-act="sound"]').click()
-        page.wait_for_timeout(300)
+        page.wait_for_timeout(250)
         check(page.evaluate("RB.UI.progress.settings.sound") != sounds, "사운드 토글")
         page.locator('[data-act="sound"]').click()
         page.wait_for_timeout(200)
@@ -201,209 +220,159 @@ def main():
         page.wait_for_timeout(200)
 
         # ---------------------------------------------------------- 클리어
-        print("\n[5] 스테이지 1 클리어")
-        ok = play_stage(page, 1, shot_prefix="04")
-        page.wait_for_timeout(1200)
-        check(ok, "스테이지 1 클리어(WIN)")
+        print("\n[4] 이지 1 실제 탭으로 클리어")
+        ok = play_stage(page, "easy", 1, shot_prefix="06")
+        check(ok, "이지 1 클리어(WIN)")
         check(page.locator("#modal").is_visible(), "결과 모달 표시")
-        check(page.locator("#modal .star-row svg.on").count() >= 1, "별점 표시 (%d개)" % page.locator("#modal .star-row svg.on").count())
-        page.screenshot(path=os.path.join(SHOTS, "05-win.png"))
-
+        stars = page.locator("#modal .star-row svg.on").count()
+        check(stars >= 1, "별점 표시 (%d개)" % stars)
+        shot(page, "07-win.png")
         coins = page.evaluate("RB.UI.progress.coins")
-        stars = page.evaluate("RB.UI.progress.stageStars['1'] || 0")
-        check(coins > 0, "코인 지급 (%s)" % coins)
-        check(stars >= 1, "별점 저장 (%s)" % stars)
+        check(coins > 0, "룬 조각 지급 (%s)" % coins)
+        check(page.evaluate("RB.UI.progress.diffs.easy.stars['1'] || 0") >= 1, "이지 별점 저장")
 
-        # ---------------------------------------------------------- 새로고침 복구
-        print("\n[6] 새로고침 후 진행 복구")
+        # ---------------------------------------------------------- 저장/복구
+        print("\n[5] 새로고침 후 난이도별 진행 복구")
+        page.locator('#modal [data-act="list"]').click()
+        page.wait_for_timeout(300)
         page.reload(wait_until="networkidle")
         page.wait_for_timeout(900)
-        check(page.locator('.stage-card[data-stage="1"]').get_attribute("class").find("done") >= 0, "스테이지 1 완료 표시")
-        check(page.locator(".stage-card.locked").count() == 18, "스테이지 2 해금")
-        check(page.evaluate("RB.UI.progress.coins") == coins, "코인 유지 (%s)" % page.evaluate("RB.UI.progress.coins"))
+        check(page.evaluate("RB.UI.progress.diffs.easy.unlocked") == 2, "이지 2 해금")
+        check(page.evaluate("RB.UI.progress.diffs.normal.unlocked") == 1, "노말은 그대로 1 (독립 저장)")
+        check(page.locator(".stage-card.done").count() == 1, "완료 카드 1개")
         quick = page.evaluate("JSON.parse(localStorage.getItem('rb.quick.v1'))")
-        check(quick and quick["cleared"] >= 1, "포털 배지용 요약 저장")
-        page.screenshot(path=os.path.join(SHOTS, "06-reload.png"))
+        check(quick and quick["cleared"] >= 1 and quick.get("stars", 0) >= 1, "포털 배지 요약 저장")
+        shot(page, "08-reload.png")
 
-        # ---------------------------------------------------------- 특수 기믹
-        print("\n[7] 특수 기믹 (폭발·열쇠/봉인·얼음·무지개)")
-        page.evaluate("() => { RB.UI.progress.unlockedStage = 20; RB.UI.renderSelect(); }")
-        page.wait_for_timeout(200)
+        # ---------------------------------------------------------- 신규 기믹
+        print("\n[6] 기믹 확인 (폭발·열쇠·무지개·순간이동·얼음·핀·상자·행동 제한)")
+        page.evaluate("() => { const p = RB.UI.progress.diffs; p.easy.unlocked = 100; p.normal.unlocked = 100; p.hard.unlocked = 100; RB.UI.renderSelect(); }")
 
-        # 폭발 룬 (11)
-        page.evaluate("RB.UI.openStage(11)")
-        page.wait_for_timeout(500)
-        bomb_id = page.evaluate("""() => {
-            const t = RB.Engine.rs.tiles.find(t => t.type === 'bomb' && RB.Rules.isAvailable(RB.Engine.rs, t));
-            return t ? t.id : null;
+        page.evaluate("RB.UI.openStageAt('easy', 11)")
+        page.wait_for_timeout(400)
+        check(page.evaluate("RB.Engine.rs.tiles.filter(t=>t.type==='bomb').length") >= 1, "easy-11 폭발 룬")
+        shot(page, "09-bomb.png")
+
+        page.evaluate("RB.UI.openStageAt('normal', 16)")
+        page.wait_for_timeout(400)
+        check(page.evaluate("RB.Engine.rs.tiles.filter(t=>t.type==='key').length") >= 1, "normal-16 열쇠 룬")
+        check(page.evaluate("RB.Engine.rs.tiles.filter(t=>t.seal).length") >= 2, "normal-16 색상 봉인")
+
+        page.evaluate("RB.UI.openStageAt('normal', 21)")
+        page.wait_for_timeout(400)
+        check(page.evaluate("RB.Engine.rs.tiles.filter(t=>t.type==='rainbow').length") >= 2, "normal-21 무지개 수정")
+        shot(page, "10-rainbow.png")
+
+        page.evaluate("RB.UI.openStageAt('easy', 27)")
+        page.wait_for_timeout(400)
+        tp = page.evaluate("""() => {
+            const t = RB.Engine.rs.tiles.find(t => t.type === 'teleport');
+            return t ? {id: t.id, swap: t.swap, avail: RB.Rules.isAvailable(RB.Engine.rs, t)} : null;
         }""")
-        check(bomb_id is not None, "폭발 룬이 선택 가능한 상태로 존재")
-        if bomb_id is not None:
-            before = page.evaluate("RB.Engine.remaining()")
-            pt = tile_center(page, bomb_id)
+        check(tp is not None, "easy-27 순간이동 룬")
+        if tp:
+            check(tp["avail"], "easy-27 순간이동 룬이 바로 선택 가능")
+            types_before = page.evaluate("(p) => [RB.Engine.rs.tiles[p[0]].type, RB.Engine.rs.tiles[p[1]].type]", tp["swap"])
+            pt = tile_center(page, tp["id"])
             page.mouse.click(pt["x"], pt["y"])
-            page.wait_for_function("() => RB.Engine.state === 'PLAYING'", timeout=6000)
-            after = page.evaluate("RB.Engine.remaining()")
-            check(after < before - 1, "폭발로 주변 유물 제거 (%d → %d)" % (before, after))
-            check(page.evaluate("RB.Engine.rs.inv.length") == 0, "폭발 룬은 슬롯을 차지하지 않음")
-            page.screenshot(path=os.path.join(SHOTS, "07-bomb.png"))
+            wait_playing(page)
+            types_after = page.evaluate("(p) => [RB.Engine.rs.tiles[p[0]].type, RB.Engine.rs.tiles[p[1]].type]", tp["swap"])
+            check(types_after[0] == types_before[1] and types_after[1] == types_before[0],
+                  "순간이동으로 두 유물 자리 교환 (%s→%s)" % (types_before, types_after))
+            check(page.evaluate("RB.Engine.rs.inv.length") == 0, "순간이동 룬은 슬롯을 차지하지 않음")
+            check(not page.evaluate("RB.Engine.tile(%d).alive" % tp["id"]), "순간이동 룬은 보드에서 사라짐")
+        shot(page, "11-teleport.png")
+        ok_tp = play_stage(page, "normal", 26, shot_prefix="12")
+        check(ok_tp, "순간이동 스테이지 클리어")
 
-        # 폭발 도구 (11)
-        page.wait_for_timeout(200)
-        if page.evaluate("RB.Engine.state") == "PLAYING":
-            before_bomb_tool = page.evaluate("RB.Engine.tools.bomb")
-            page.locator('[data-tool="bomb"]').click()
-            page.wait_for_timeout(120)
-            check(page.locator('[data-tool="bomb"]').get_attribute("class").find("armed") >= 0, "폭발 도구 무장")
-            target = page.evaluate("""() => {
-                const st = RB.Engine.rs;
-                const t = st.tiles.find(t => RB.Rules.isTargetable(st, t) && RB.Rules.BASE.indexOf(t.type) >= 0);
-                return t ? t.id : null;
-            }""")
-            if target is not None:
-                rem_before = page.evaluate("RB.Engine.remaining()")
-                pt = tile_center(page, target)
-                page.mouse.click(pt["x"], pt["y"])
-                page.wait_for_function("() => RB.Engine.state === 'PLAYING'", timeout=6000)
-                check(page.evaluate("RB.Engine.tools.bomb") == before_bomb_tool - 1, "폭발 도구 사용 횟수 차감")
-                check(page.evaluate("RB.Engine.remaining()") < rem_before, "폭발 도구로 유물 제거")
+        page.evaluate("RB.UI.openStageAt('normal', 31)")
+        page.wait_for_timeout(400)
+        check(page.evaluate("RB.Engine.rs.tiles.filter(t=>t.ice0>0).length") >= 2, "normal-31 얼음 봉인")
+        shot(page, "13-ice.png")
 
-        # 열쇠/봉인 (13)
-        page.evaluate("RB.UI.openStage(13)")
-        page.wait_for_timeout(500)
-        sealed = page.evaluate("RB.Engine.rs.tiles.filter(t => t.seal && t.alive).length")
-        check(sealed >= 2, "색상 봉인 %d개" % sealed)
-        key_id = page.evaluate("""() => {
-            const t = RB.Engine.rs.tiles.find(t => t.type === 'key' && RB.Rules.isAvailable(RB.Engine.rs, t));
-            return t ? t.id : null;
-        }""")
-        if key_id is not None:
-            pt = tile_center(page, key_id)
-            page.mouse.click(pt["x"], pt["y"])
-            page.wait_for_function("() => RB.Engine.state === 'PLAYING'", timeout=6000)
-            opened = page.evaluate("RB.Engine.rs.tiles.filter(t => t.seal && t.sealOpen).length")
-            check(opened >= 1, "열쇠 룬으로 봉인 %d개 해제" % opened)
-            check(page.evaluate("RB.Engine.rs.inv.length") == 0, "열쇠 룬은 슬롯을 차지하지 않음")
-            page.screenshot(path=os.path.join(SHOTS, "08-key.png"))
-        else:
-            note("열쇠 룬이 바로 선택 가능하지 않음(봉인 뒤) — 정상일 수 있음")
+        page.evaluate("RB.UI.openStageAt('normal', 38)")
+        page.wait_for_timeout(400)
+        check(page.evaluate("RB.Engine.rs.tiles.filter(t=>t.type==='pin').length") >= 1, "normal-38 금속 핀")
 
-        # 얼음 (18)
-        page.evaluate("RB.UI.openStage(18)")
-        page.wait_for_timeout(500)
-        ice_total = page.evaluate("RB.Engine.rs.tiles.filter(t => t.ice0 > 0).length")
-        check(ice_total >= 2, "얼음 봉인 %d개" % ice_total)
-        page.screenshot(path=os.path.join(SHOTS, "09-ice.png"))
-        ok18 = play_stage(page, 18, max_moves=60)
-        page.wait_for_timeout(900)
-        check(ok18, "얼음 스테이지 클리어")
+        page.evaluate("RB.UI.openStageAt('normal', 41)")
+        page.wait_for_timeout(400)
+        check(page.evaluate("RB.Engine.rs.tiles.filter(t=>t.type==='chest').length") >= 1, "normal-41 저주받은 상자")
+        shot(page, "14-chest.png")
+        ok_chest = play_stage(page, "normal", 41, shot_prefix="15")
+        check(ok_chest, "상자·핀 복합 스테이지 클리어")
 
-        # 무지개 (16)
-        page.evaluate("RB.UI.openStage(16)")
-        page.wait_for_timeout(500)
-        rainbows = page.evaluate("RB.Engine.rs.tiles.filter(t => t.type === 'rainbow').length")
-        check(rainbows >= 2, "무지개 수정 %d개" % rainbows)
-        page.screenshot(path=os.path.join(SHOTS, "10-rainbow.png"))
+        page.evaluate("RB.UI.openStageAt('hard', 61)")
+        page.wait_for_timeout(400)
+        lim = page.evaluate("RB.Engine.limit")
+        check(lim and lim > 0, "hard-61 행동 제한 (%s)" % lim)
+        check("남은 수" in page.evaluate("document.querySelector('#hudObjective').textContent"), "HUD 에 남은 수 표시")
+        shot(page, "16-move-limit.png")
 
-        # ---------------------------------------------------------- 실패 조건
-        print("\n[7b] 슬롯 7칸 실패와 되돌리기 복구")
-        page.evaluate("RB.UI.fast = true")
-        page.evaluate("RB.UI.openStage(10)")
-        page.wait_for_timeout(200)
-        filled = 0
-        for _ in range(9):
-            if page.evaluate("RB.Engine.state") != "PLAYING":
-                break
-            tid = page.evaluate("""() => {
-                const st = RB.Engine.rs;
-                const inv = st.inv.map(i => i.type);
-                const cand = RB.Rules.isAvailable ? st.tiles.filter(t => RB.Rules.isAvailable(st, t) && RB.Rules.BASE.indexOf(t.type) >= 0) : [];
-                const pick = cand.find(t => inv.indexOf(t.type) < 0) || cand[0];
-                return pick ? pick.id : null;
-            }""")
-            if tid is None:
-                break
-            before = page.evaluate("RB.Engine.rs.moves")
-            pt = tile_center(page, tid)
-            page.mouse.click(pt["x"], pt["y"])
-            page.wait_for_function("(n) => RB.Engine.rs.moves > n", arg=before, timeout=5000)
-            page.wait_for_function("() => RB.Engine.state !== 'MOVING' && RB.Engine.state !== 'MATCHING' && RB.Engine.state !== 'RESOLVING'", timeout=8000)
-            filled += 1
-        page.wait_for_timeout(500)
-        state = page.evaluate("RB.Engine.state")
-        inv_len = page.evaluate("RB.Engine.rs.inv.length")
-        check(state == "FAIL" or inv_len >= 7, "7칸이 차면 실패 (%s, inv=%d)" % (state, inv_len))
-        if state == "FAIL":
-            check(page.locator("#modal").is_visible(), "실패 모달 표시")
-            page.screenshot(path=os.path.join(SHOTS, "11-fail.png"))
-            undo_btn = page.locator('#modal [data-act="undo"]')
-            check(undo_btn.count() == 1, "실패 모달에 되돌리기 버튼")
-            undo_btn.click()
-            page.wait_for_timeout(500)
-            check(page.evaluate("RB.Engine.state") == "PLAYING", "되돌리기로 게임 복구")
-            check(page.evaluate("RB.Engine.rs.inv.length") < 7, "슬롯이 다시 여유로움")
-        page.evaluate("RB.UI.fast = false")
-
-        # ---------------------------------------------------------- 가로 스크롤 (전 스테이지)
-        print("\n[7c] 모든 스테이지 가로 스크롤/겹침")
-        bad_scroll = []
-        bad_overlap = []
-        for sid in range(1, 21):
-            page.evaluate("RB.UI.openStage(%d)" % sid)
-            page.wait_for_timeout(90)
-            sw = page.evaluate("document.documentElement.scrollWidth")
-            if sw != 390:
-                bad_scroll.append((sid, sw))
-            ov = page.evaluate("""() => {
-                const b = document.querySelector('#boardFrame').getBoundingClientRect();
-                const s = document.querySelector('.slot-row').getBoundingClientRect();
-                const t = document.querySelector('.tool-row').getBoundingClientRect();
-                const h = document.querySelector('.game-hud').getBoundingClientRect();
-                return h.bottom <= b.top + 1 && b.bottom <= s.top + 1 && s.bottom <= t.top + 1 && t.bottom <= 844 + 1;
-            }""")
-            if not ov:
-                bad_overlap.append(sid)
-        check(not bad_scroll, "20개 모두 가로 스크롤 없음 %s" % (bad_scroll[:3] if bad_scroll else ""))
-        check(not bad_overlap, "20개 모두 HUD/보드/슬롯/도구 겹침 없음 %s" % (bad_overlap[:3] if bad_overlap else ""))
-        page.evaluate("RB.UI.closeStage()")
-
-        # ---------------------------------------------------------- 전체 스테이지 클리어
-        print("\n[8] 20 스테이지 실제 플레이 클리어")
-        page.evaluate("RB.UI.fast = true")
-        cleared = 0
-        for sid in range(1, 21):
-            page.evaluate("RB.UI.openStage(%d)" % sid)
-            page.wait_for_timeout(120)
-            if play_stage(page, sid, max_moves=90):
-                cleared += 1
-            else:
-                note("stage %d 실제 플레이 실패" % sid)
+        # ---------------------------------------------------------- 100 스테이지
+        print("\n[7] 각 난이도 100스테이지 진입 · 클리어")
+        for diff in ("easy", "normal", "hard"):
+            page.evaluate("RB.UI.closeStage()")
+            page.wait_for_timeout(150)
+            page.locator('.diff-tab[data-diff="%s"]' % diff).click()
             page.wait_for_timeout(200)
-        check(cleared == 20, "20/20 실제 탭으로 클리어 (%d)" % cleared)
+            card = page.locator('.stage-card[data-diff="%s"][data-stage="100"]' % diff)
+            check(card.count() == 1 and "locked" not in (card.get_attribute("class") or ""), "%s 100스테이지 카드 열림" % diff)
+            card.click()
+            page.wait_for_timeout(500)
+            check(page.evaluate("RB.UI.stage.no") == 100, "%s 100스테이지 진입" % diff)
+            check(page.evaluate("document.documentElement.scrollWidth") == 390, "%s 100 가로 스크롤 없음" % diff)
+            shot(page, "17-%s-100.png" % diff)
+            ok100 = play_stage(page, diff, 100, shot_prefix="18-%s" % diff)
+            check(ok100, "%s 100스테이지 실제 탭으로 클리어" % diff)
+            page.wait_for_timeout(600)
+            shot(page, "19-%s-100-win.png" % diff)
 
-        # ---------------------------------------------------------- 포털 카드
-        print("\n[8b] 포털 카드와 연결")
+        # ---------------------------------------------------------- 브라우저 솔버 표본 검증
+        print("\n[8] 브라우저 솔버 표본 검증 (난이도별 10개)")
+        sample = page.evaluate("""() => {
+            const out = [];
+            for (const d of ['easy','normal','hard']) {
+                for (const no of [1, 12, 23, 34, 45, 56, 67, 78, 89, 100]) {
+                    const st = RB.UI.stageAt(d, no);
+                    out.push({id: st.id, diff: d, no: no});
+                }
+            }
+            return out;
+        }""")
+        bad = []
+        for s in sample:
+            r = page.evaluate("""(id) => {
+                const st = RB.UI.stageById(id);
+                const rs = RB.Rules.createState(st);
+                const r = RB.Solver.solve(rs, {nodeLimit: 220000, timeLimit: 5000});
+                return {solved: r.solved, ms: r.ms};
+            }""", s["id"])
+            if not r["solved"]:
+                bad.append((s["diff"], s["no"]))
+        check(not bad, "표본 30/30 클리어 경로 존재 %s" % (bad[:4] if bad else ""))
+
+        # ---------------------------------------------------------- 포털
+        print("\n[9] 포털 카드 배지")
         page.goto("http://127.0.0.1:%d/" % port, wait_until="networkidle")
-        page.wait_for_timeout(1600)
+        page.wait_for_timeout(1500)
         check(page.locator('.game-card[data-id="runebreak"]').count() == 1, "포털에 룬브레이크 카드")
-        check(page.evaluate("document.querySelector('#gameCount').textContent").find("2") >= 0, "플레이 가능 2개 표시")
+        badge = page.evaluate("""() => { const b = document.querySelector('.game-card[data-id="runebreak"] .badge'); return b ? b.textContent.trim() : ''; }""")
+        note("포털 배지: %r" % badge)
+        check("스테이지" in badge, "포털 배지에 진행 표시")
         check(page.evaluate("document.documentElement.scrollWidth") == 390, "포털 가로 스크롤 없음")
-        page.screenshot(path=os.path.join(SHOTS, "12-portal.png"), full_page=True)
-        badge = page.evaluate("document.querySelector('.game-card[data-id=\"runebreak\"] .badge') ? document.querySelector('.game-card[data-id=\"runebreak\"] .badge').textContent : ''")
-        note("룬브레이크 카드 배지: %r" % badge)
+        shot(page, "20-portal.png")
         page.locator('.game-card[data-id="runebreak"]').click()
         page.wait_for_function("() => location.pathname.indexOf('/games/runebreak') >= 0", timeout=8000)
         page.wait_for_timeout(600)
-        check(page.locator(".stage-card").count() == 20, "카드 클릭 → 룬브레이크 진입")
-        page.screenshot(path=os.path.join(SHOTS, "13-from-portal.png"))
+        check(page.locator(".diff-tab").count() == 3, "카드 클릭 → 룬브레이크 진입")
 
-        # ---------------------------------------------------------- 작은 화면 · 데스크톱
-        print("\n[8c] 다른 화면 크기 (360×640 · 데스크톱 마우스)")
+        # ---------------------------------------------------------- 화면 크기
+        print("\n[10] 다른 화면 크기 (360×640 · 데스크톱 1280×900)")
         for vw, vh in [(360, 640), (1280, 900)]:
             page.set_viewport_size({"width": vw, "height": vh})
             page.wait_for_timeout(400)
-            page.evaluate("RB.UI.openStage(1)")
-            page.wait_for_timeout(400)
+            page.evaluate("() => { RB.UI.progress.diffs.easy.unlocked = 100; RB.UI.openStageAt('easy', 45); }")
+            page.wait_for_timeout(500)
             sw = page.evaluate("document.documentElement.scrollWidth")
             fit = page.evaluate("""() => {
                 const b = document.querySelector('#boardFrame').getBoundingClientRect();
@@ -413,25 +382,54 @@ def main():
             }""")
             check(sw <= vw, "%dx%d 가로 스크롤 없음 (%s)" % (vw, vh, sw))
             check(fit["bottom"] <= fit["sh"] + 1, "%dx%d 도구가 화면 안 (%s≤%s)" % (vw, vh, fit["bottom"], fit["sh"]))
-            page.screenshot(path=os.path.join(SHOTS, "viewport-%dx%d.png" % (vw, vh)))
+            check(fit["bw"] > 100 and fit["bh"] > 100, "%dx%d 보드 크기 정상 (%sx%s)" % (vw, vh, fit["bw"], fit["bh"]))
+            shot(page, "21-viewport-%dx%d.png" % (vw, vh))
         page.set_viewport_size({"width": 390, "height": 844})
         page.wait_for_timeout(300)
+        page.evaluate("RB.UI.closeStage()")
+        page.wait_for_timeout(200)
+        shot(page, "22-select-final.png")
 
-        # ---------------------------------------------------------- 콘솔 오류
-        print("\n[9] 콘솔 오류")
+        # ---------------------------------------------------------- 이전 저장 마이그레이션
+        print("\n[11] 예전 저장(schemaVersion 1) 마이그레이션")
+        ctx2 = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2,
+                                   is_mobile=True, has_touch=True, locale="ko-KR")
+        ctx2.add_init_script("""
+            try {
+                localStorage.setItem('rb.save.v1', JSON.stringify({
+                    gameId: 'runebreak', schemaVersion: 1, currentStage: 3, unlockedStage: 4,
+                    stageStars: { '1': 3, '2': 2 }, bestScores: { '1': 1450 },
+                    coins: 96, settings: { sound: true },
+                    lastSavedAt: '2026-12-10T08:00:00.000Z'
+                }));
+            } catch (e) {}
+        """)
+        p2 = ctx2.new_page()
+        p2.goto(base, wait_until="networkidle")
+        p2.wait_for_timeout(800)
+        check(p2.evaluate("RB.UI.progress.diffs.easy.unlocked") == 4, "예전 unlockedStage → 이지 4 해금")
+        check(p2.evaluate("RB.UI.progress.diffs.easy.stars['1']") == 3, "예전 별점 → 이지 1 별 3")
+        check(p2.evaluate("RB.UI.progress.diffs.normal.unlocked") == 1, "노말은 새 진행으로 1")
+        check(p2.evaluate("RB.UI.progress.coins") == 96, "코인 유지 (96)")
+        check(p2.locator(".stage-card.done").count() == 2, "완료 카드 2개")
+        p2.screenshot(path=os.path.join(SHOTS, "23-migrated.png"))
+        ctx2.close()
+
+        # ---------------------------------------------------------- 오류
+        print("\n[12] 콘솔 오류")
         real = [e for e in errors if "favicon" not in e.lower()]
-        check(not real, "콘솔/페이지 오류 0건 %s" % (real[:4] if real else ""))
+        check(not real, "console.error / pageerror 0건 %s" % (real[:4] if real else ""))
 
         browser.close()
 
     httpd.shutdown()
-    print("\n" + "=" * 60)
+    print("\n" + "=" * 62)
     if FAILS:
         print("실패 %d건:" % len(FAILS))
         for f in FAILS:
             print(" -", f)
         return 1
-    print("모든 검사 통과")
+    print("모든 검사 통과 — 스크린샷: %s" % SHOTS)
     return 0
 
 

@@ -53,6 +53,7 @@
       this.lastMatchAt = 0;
       this.score = 0;
       this.toolUse = { undo: 0, hint: 0, bomb: 0 };
+      this.limit = stage.limit || 0;
       this.startedAt = Date.now();
       this.state = STATE.PLAYING;
     },
@@ -70,6 +71,12 @@
     },
 
     remaining: function () { return Rules.remaining(this.rs); },
+
+    /** 행동 제한이 있는 스테이지에서 남은 수 (없으면 null) */
+    movesLeft: function () {
+      if (!this.limit) return null;
+      return Math.max(0, this.limit - this.rs.moves);
+    },
 
     /* ------------------------------------------------------------ 되돌리기 */
     pushUndo: function () {
@@ -199,7 +206,15 @@
 
     /* ------------------------------------------------------------ 승패 */
     isWin: function () { return Rules.isWin(this.rs); },
-    isFail: function () { return Rules.isFail(this.rs); },
+    isFail: function () {
+      if (Rules.isFail(this.rs)) return true;
+      // 행동 제한: 마지막 수로 클리어하지 못했으면 실패
+      if (this.limit && this.rs.moves >= this.limit && !this.isWin()) return true;
+      return false;
+    },
+    limitReached: function () {
+      return !!(this.limit && this.rs.moves >= this.limit && !this.isWin());
+    },
 
     stars: function () {
       var s = 1;

@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#141021">
-<meta name="description" content="겹겹이 쌓인 고대 유물을 꺼내 같은 룬 3개를 맞추는 판타지 퍼즐. 폭발 룬·열쇠 봉인·얼음·무지개 수정을 풀어 20개 스테이지를 정복하세요. 로그인 없이 바로 플레이.">
+<meta name="description" content="겹겹이 쌓인 고대 유물을 꺼내 같은 룬 3개를 맞추는 판타지 퍼즐. 이지·노말·하드 각 100개, 총 300 스테이지. 폭발 룬·열쇠 봉인·얼음·무지개·순간이동·금속 핀을 풀어 유적의 심장을 여세요. 로그인 없이 바로 플레이.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>룬브레이크 — 겹친 룬을 깨우는 퍼즐</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23141021'/%3E%3Cpath d='M50 18 74 32v30L50 82 26 62V32z' fill='none' stroke='%23e8b451' stroke-width='5'/%3E%3Cpath d='M50 34 61 56H39z' fill='%23e8b451'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="styles.css?v=20261211">
+<link rel="stylesheet" href="styles.css?v=20261212">
 </head>
 <body>
 
@@ -53,18 +53,19 @@
         <i aria-hidden="true"></i>
         <div class="sum-item"><b id="sumStars">0</b><span>별</span></div>
         <i aria-hidden="true"></i>
-        <div class="sum-item"><b id="sumLeft">20</b><span>남은 스테이지</span></div>
+        <div class="sum-item"><b id="sumLeft">100</b><span>남은 스테이지</span></div>
       </div>
     </section>
 
     <section class="stage-list" aria-labelledby="stageListTitle">
       <h2 class="sr-only" id="stageListTitle">스테이지 선택</h2>
-      <div class="stage-grid" id="stageGrid"></div>
+      <div class="diff-tabs" id="diffTabs" role="tablist" aria-label="난이도 선택"></div>
+      <div id="stageChapters"></div>
     </section>
 
     <footer class="select-foot">
       <p>로그인 없이, 하던 곳은 이 브라우저에 자동 저장됩니다.</p>
-      <p class="foot-small">터치·마우스 모두 지원 · 20 스테이지</p>
+      <p class="foot-small">터치·마우스 모두 지원 · 이지 / 노말 / 하드 각 100 · 총 300 스테이지</p>
       <p class="foot-small">효과음·배경음 CC0 · rubberduck, isaiah658</p>
     </footer>
   </main>
@@ -76,6 +77,7 @@
         <svg viewBox="0 0 24 24 " aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
       </button>
       <div class="stage-tag" id="hudStageTag">
+        <span class="diff-chip" id="hudDiff">이지</span>
         <span class="stage-no" id="hudStageNo">1</span>
         <div class="stage-meta">
           <strong id="hudStageName">첫 번째 룬</strong>
@@ -129,13 +131,13 @@
   <div class="noscript">룬브레이크를 즐기려면 자바스크립트를 켜 주세요.</div>
 </noscript>
 
-<script src="js/relics.js?v=20261211" defer></script>
-<script src="js/audio.js?v=20261211" defer></script>
-<script src="js/store.js?v=20261211" defer></script>
-<script src="js/rules.js?v=20261211" defer></script>
-<script src="js/solver.js?v=20261211" defer></script>
-<script src="js/engine.js?v=20261211" defer></script>
-<script src="js/ui.js?v=20261211" defer></script>
-<script src="js/main.js?v=20261211" defer></script>
+<script src="js/relics.js?v=20261212" defer></script>
+<script src="js/audio.js?v=20261212" defer></script>
+<script src="js/store.js?v=20261212" defer></script>
+<script src="js/rules.js?v=20261212" defer></script>
+<script src="js/solver.js?v=20261212" defer></script>
+<script src="js/engine.js?v=20261212" defer></script>
+<script src="js/ui.js?v=20261212" defer></script>
+<script src="js/main.js?v=20261212" defer></script>
 </body>
 </html>

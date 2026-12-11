@@ -26,6 +26,10 @@ SHOTS = os.environ.get("RUNEBREAK_SHOTS", "/workspace/runebreak-shots")
 os.makedirs(SHOTS, exist_ok=True)
 
 FAILS = []
+CHROME = os.environ.get("RUNEBREAK_CHROME",
+                        "/workspace/.cache/puppeteer/chrome/linux-158.0.8127.88/chrome-linux64/chrome")
+if not os.path.exists(CHROME):
+    CHROME = None
 
 
 def check(cond, msg):
@@ -96,7 +100,8 @@ def main():
     base = "http://127.0.0.1:%d/games/runebreak/" % port
 
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(args=["--autoplay-policy=no-user-gesture-required"])
+        browser = (pw.chromium.launch(executable_path=CHROME, args=["--no-sandbox", "--autoplay-policy=no-user-gesture-required"])
+                   if CHROME else pw.chromium.launch(args=["--autoplay-policy=no-user-gesture-required"]))
         ctx = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2,
                                   is_mobile=True, has_touch=True, locale="ko-KR")
         page = ctx.new_page()

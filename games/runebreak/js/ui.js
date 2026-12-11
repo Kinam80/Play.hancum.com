@@ -11,6 +11,22 @@
 
   var STAR_PATH = 'M12 2.6l2.9 6.1 6.7.9-4.9 4.6 1.2 6.6L12 17.7 6.1 20.8l1.2-6.6L2.4 9.6l6.7-.9z';
   var SLOTS = 7;
+  var DL = 100;
+  var DIFF_ORDER = ['easy', 'normal', 'hard'];
+  var DIFF_META = {
+    easy: { label: '이지', short: 'EASY' },
+    normal: { label: '노말', short: 'NORMAL' },
+    hard: { label: '하드', short: 'HARD' }
+  };
+  var CHAPTERS = [
+    [1, 10, '입문 · 룬의 기초'],
+    [11, 20, '폭발 룬과 열쇠'],
+    [21, 30, '무지개와 순간이동'],
+    [31, 45, '얼음과 금속 핀'],
+    [46, 60, '복합 장애물'],
+    [61, 80, '높은 탑 · 슬롯 압박'],
+    [81, 100, '복합 봉인 · 최종 구간']
+  ];
 
   function $(sel) { return document.querySelector(sel); }
   function svgStar(on) {
@@ -21,6 +37,8 @@
 
   var UI = {
     stages: [],
+    groups: {},
+    diff: 'easy',
     progress: null,
     stage: null,
     dpr: 1,
@@ -41,21 +59,30 @@
     _settleTok: 0,
 
     /* ------------------------------------------------------------ 초기화 */
-    init: function (stages, relics) {
+    init: function (groups, relics) {
       Relics = global.RB.Relics;
-      this.stages = stages;
-      this.stages.sort(function (a, b) { return a.id - b.id; });
+      var self0 = this;
+      this.groups = {};
+      this.stages = [];
+      DIFF_ORDER.forEach(function (d) {
+        var arr = ((groups && groups[d]) || []).slice();
+        arr.sort(function (a, b) { return (a.no || 0) - (b.no || 0); });
+        arr.forEach(function (st) { st.difficulty = d; });
+        self0.groups[d] = arr;
+        self0.stages = self0.stages.concat(arr);
+      });
 
       this.el = {
         screenSelect: $('#screenSelect'),
         screenGame: $('#screenGame'),
-        stageGrid: $('#stageGrid'),
+        diffTabs: $('#diffTabs'),
+        stageChapters: $('#stageChapters'),
         summary: { cleared: $('#sumCleared'), stars: $('#sumStars'), left: $('#sumLeft') },
         coins: $('#coinValue'),
         soundSelect: $('#btnSoundSelect'),
         hud: {
-          no: $('#hudStageNo'), name: $('#hudStageName'), obj: $('#hudObjective'),
-          score: $('#hudScore'), pause: $('#btnPause'), back: $('#btnBack')
+          diff: $('#hudDiff'), no: $('#hudStageNo'), name: $('#hudStageName'),
+          obj: $('#hudObjective'), score: $('#hudScore'), pause: $('#btnPause'), back: $('#btnBack')
         },
         board: $('#board'),
         boardArea: $('#boardArea'),
@@ -79,6 +106,7 @@
       var self = this;
       return global.RB.Store.load().then(function (p) {
         self.progress = p;
+        self.diff = DIFF_ORDER.indexOf(p.difficulty) >= 0 ? p.difficulty : 'easy';
         Audio.setMuted(!p.settings.sound);
         document.body.classList.toggle('muted', !p.settings.sound);
         self.renderSelect();
@@ -153,6 +181,32 @@
 
       this.el.soundSelect.addEventListener('click', function () { self.toggleSound(); });
 
+      if (this.el.diffTabs) {
+        this.el.diffTabs.addEventListener('click', function (e) {
+          var b = e.target.closest('[data-diff]');
+          if (!b || b.getAttribute('data-diff') === self.diff) return;
+          Audio.init();
+          self.setDiff(b.getAttribute('data-diff'));
+        });
+      }
+      if (this.el.stageChapters) {
+        this.el.stageChapters.addEventListener('click', function (e) {
+          var btn = e.target.closest('[data-id]');
+          if (!btn) return;
+          var id = parseInt(btn.getAttribute('data-id'), 10);
+          var st = self.stageById(id);
+          if (!st) return;
+          var dp = self.diffProgress(st.difficulty);
+          if (st.no > dp.unlocked) {
+            self.toast('이전 스테이지를 먼저 클리어하세요.');
+            Audio.play('error');
+            return;
+          }
+          Audio.init();
+          self.openStageAt(st.difficulty, st.no);
+        });
+      }
+
       this.el.modal.addEventListener('click', function (e) {
         if (e.target === self.el.modal) return; // 실수로 닫히지 않게
       });
@@ -198,53 +252,105 @@
     },
 
     /* ------------------------------------------------------------ 스테이지 선택 */
+    diffProgress: function (diff) {
+      var d = diff || this.diff;
+      if (!this.progress.diffs[d]) this.progress.diffs[d] = { unlocked: 1, stars: {}, best: {}, current: 1 };
+      return this.progress.diffs[d];
+    },
+
+    diffCounts: function (diff) {
+      var dp = this.diffProgress(diff);
+      var cleared = 0, stars = 0;
+      for (var k in dp.stars) {
+        if (!Object.prototype.hasOwnProperty.call(dp.stars, k)) continue;
+        cleared++;
+        stars += dp.stars[k] || 0;
+      }
+      return { cleared: cleared, stars: stars };
+    },
+
     stageById: function (id) {
       for (var i = 0; i < this.stages.length; i++) if (this.stages[i].id === id) return this.stages[i];
       return null;
     },
 
+    stageAt: function (diff, no) {
+      var arr = this.groups[diff] || [];
+      return arr[no - 1] || null;
+    },
+
+    setDiff: function (diff, opts) {
+      if (DIFF_ORDER.indexOf(diff) < 0) return;
+      this.diff = diff;
+      this.progress.difficulty = diff;
+      this.renderSelect();
+      if (!opts || opts.save !== false) this.save();
+      Audio.play('tap');
+    },
+
     renderSelect: function () {
       var p = this.progress;
       if (!p || !this.el) return;
-      var cleared = 0, stars = 0;
-      for (var k in p.stageStars) if (Object.prototype.hasOwnProperty.call(p.stageStars, k)) {
-        cleared++; stars += p.stageStars[k] || 0;
-      }
-      if (this.el.summary.cleared) this.el.summary.cleared.textContent = cleared;
-      if (this.el.summary.stars) this.el.summary.stars.textContent = stars;
-      if (this.el.summary.left) this.el.summary.left.textContent = Math.max(0, this.stages.length - cleared);
+      var cnt = this.diffCounts();
+      if (this.el.summary.cleared) this.el.summary.cleared.textContent = cnt.cleared;
+      if (this.el.summary.stars) this.el.summary.stars.textContent = cnt.stars;
+      if (this.el.summary.left) this.el.summary.left.textContent = Math.max(0, DL - cnt.cleared);
       this.el.coins.textContent = fmt(p.coins || 0);
+      // 목록을 다시 그려도 보던 위치를 잃지 않게
+      var sc = this.el.screenSelect ? this.el.screenSelect.scrollTop : 0;
+      this.renderTabs();
+      this.renderChapters();
+      if (this.el.screenSelect && sc) this.el.screenSelect.scrollTop = sc;
+    },
 
-      var html = '';
+    renderTabs: function () {
       var self = this;
-      this.stages.forEach(function (st) {
-        var locked = st.id > p.unlockedStage;
-        var stStars = p.stageStars[st.id] || 0;
-        var next = st.id === p.unlockedStage && !p.stageStars[st.id];
-        var cls = 'stage-card' + (locked ? ' locked' : '') + (stStars ? ' done' : '') + (next ? ' next' : '');
-        html += '<button type="button" class="' + cls + '" data-stage="' + st.id + '"' +
-          (locked ? ' aria-disabled="true"' : '') + ' aria-label="스테이지 ' + st.id + ' ' + st.name + '">' +
-          (next ? '<span class="badge-new">NEW</span>' : '') +
-          (locked ? '<svg class="lock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>' : '') +
-          '<span class="num">' + st.id + '</span>' +
-          '<span class="stars">' + svgStar(stStars >= 1) + svgStar(stStars >= 2) + svgStar(stStars >= 3) + '</span>' +
-          '<span class="mini-name">' + st.name + '</span>' +
+      if (!this.el.diffTabs) return;
+      var html = '';
+      DIFF_ORDER.forEach(function (d) {
+        var meta = DIFF_META[d];
+        var c = self.diffCounts(d);
+        html += '<button type="button" class="diff-tab ' + d + (self.diff === d ? ' active' : '') + '"' +
+          ' data-diff="' + d + '" role="tab" aria-selected="' + (self.diff === d ? 'true' : 'false') + '">' +
+          '<b>' + meta.label + '</b><span>' + c.cleared + '/100 · ★' + c.stars + '</span>' +
           '</button>';
       });
-      this.el.stageGrid.innerHTML = html;
+      this.el.diffTabs.innerHTML = html;
+    },
 
-      this.el.stageGrid.querySelectorAll('[data-stage]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          var id = parseInt(btn.getAttribute('data-stage'), 10);
-          if (id > self.progress.unlockedStage) {
-            self.toast('이전 스테이지를 먼저 클리어하세요.');
-            Audio.play('error');
-            return;
-          }
-          Audio.init();
-          self.openStage(id);
-        });
+    renderChapters: function () {
+      var self = this;
+      if (!this.el.stageChapters) return;
+      var dp = this.diffProgress();
+      var arr = this.groups[this.diff] || [];
+      var html = '';
+      CHAPTERS.forEach(function (ch) {
+        var from = ch[0], to = ch[1], title = ch[2];
+        var cards = '';
+        for (var no = from; no <= to; no++) {
+          var st = arr[no - 1];
+          if (!st) break;
+          var locked = no > dp.unlocked;
+          var stStars = dp.stars[no] || 0;
+          var next = no === dp.unlocked && !dp.stars[no];
+          var cls = 'stage-card' + (locked ? ' locked' : '') + (stStars ? ' done' : '') + (next ? ' next' : '');
+          cards += '<button type="button" class="' + cls + '" data-id="' + st.id + '" data-stage="' + no + '"' +
+            ' data-diff="' + self.diff + '"' +
+            (locked ? ' aria-disabled="true"' : '') +
+            ' aria-label="' + DIFF_META[self.diff].label + ' 스테이지 ' + no + ' ' + st.name + '">' +
+            (next ? '<span class="badge-new">NEW</span>' : '') +
+            (locked ? '<svg class="lock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>' : '') +
+            '<span class="num">' + no + '</span>' +
+            '<span class="stars">' + svgStar(stStars >= 1) + svgStar(stStars >= 2) + svgStar(stStars >= 3) + '</span>' +
+            '<span class="mini-name">' + st.name + '</span>' +
+            '</button>';
+        }
+        html += '<section class="chapter">' +
+          '<h3 class="chapter-head"><span>' + from + ' – ' + to + '</span>' + title + '</h3>' +
+          '<div class="stage-grid">' + cards + '</div>' +
+          '</section>';
       });
+      this.el.stageChapters.innerHTML = html;
     },
 
     renderSelectStarsOnly: function () {
@@ -254,8 +360,16 @@
 
     /* ------------------------------------------------------------ 스테이지 시작 */
     openStage: function (id) {
-      var stage = this.stageById(id);
+      var st = this.stageById(id);
+      if (!st) return;
+      this.openStageAt(st.difficulty, st.no);
+    },
+
+    openStageAt: function (diff, no) {
+      var stage = this.stageAt(diff, no);
       if (!stage) return;
+      this.diff = diff;
+      this.progress.difficulty = diff;
       this.stage = stage;
       Engine.start(stage);
       this.busy = false;
@@ -271,10 +385,13 @@
       this.el.screenSelect.hidden = true;
       this.el.screenGame.hidden = false;
 
-      this.progress.currentStage = id;
+      var dp = this.diffProgress(diff);
+      dp.current = no;
       this.save();
 
-      this.el.hud.no.textContent = stage.id;
+      this.el.hud.diff.textContent = DIFF_META[diff].label;
+      this.el.hud.diff.className = 'diff-chip ' + diff;
+      this.el.hud.no.textContent = stage.no;
       this.el.hud.name.textContent = stage.name;
       this.renderTools();
       this.renderSlots();
@@ -331,7 +448,13 @@
         }
         return;
       }
-      var availW = Math.max(200, area.width - 14);
+      // 보드 영역의 안쪽 폭(패딩 제외)을 넘지 않게 — 프레임 밖으로 4px 넘치던 문제
+      var padX = 0;
+      try {
+        var cs = getComputedStyle(this.el.boardArea);
+        padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+      } catch (e) { padX = 20; }
+      var availW = Math.max(200, area.width - padX - 2);
       var availH = Math.max(240, area.height - 8);
       this.bnd = this.bounds();
       var unit = Math.min(availW / this.bnd.cols, availH / this.bnd.rows, 60);
@@ -447,12 +570,23 @@
         var r = self.tileRect(tile);
         var covered = Rules.isCovered(Engine.rs, tile);
         var avail = Rules.isAvailable(Engine.rs, tile);
+        var badge = null;
+        if (tile.type === 'chest') {
+          badge = Math.max(0, (tile.chestNeed || 3) - (Engine.rs.matchCount || 0));
+        } else if (tile.type === 'pin') {
+          var pn = 0;
+          (tile.pinNeed || []).forEach(function (pid) {
+            if (Engine.rs.tiles[pid] && Engine.rs.tiles[pid].alive) pn++;
+          });
+          badge = pn;
+        }
         var o = {
           layer: tile.l,
-          dim: covered || (!avail && !covered),
+          dim: covered || (!avail && !covered && tile.type !== 'chest' && tile.type !== 'pin'),
           seal: !!(tile.seal && !tile.sealOpen),
           sealColor: tile.seal,
           ice: tile.ice,
+          badge: badge,
           hint: hintActive && tile.id === hintId,
           t: now
         };
@@ -523,7 +657,10 @@
 
     updateHud: function () {
       this.el.hud.score.textContent = fmt(Engine.score);
-      this.el.hud.obj.textContent = '남은 유물 ' + Engine.remaining();
+      var left = Engine.movesLeft();
+      this.el.hud.obj.textContent = '남은 유물 ' + Engine.remaining() +
+        (left == null ? '' : ' · 남은 수 ' + left);
+      this.el.hud.obj.classList.toggle('danger', left != null && left <= 3);
     },
 
     /* ------------------------------------------------------------ 입력 */
@@ -643,6 +780,25 @@
         this.landPick(info);
         return;
       }
+      if (info.kind === 'teleport') {
+        this.fxRing(cx, cy, '#cdbcff', 1.6);
+        this.fxBurst(cx, cy, '#cdbcff', 18);
+        Audio.play('seal');
+        var brd2 = this.el.board.getBoundingClientRect();
+        (info.swapped || []).forEach(function (id) {
+          var t2 = Engine.tile(id);
+          if (!t2) return;
+          var rr = self.tileRect(t2);
+          var px = brd2.left + (rr.x + rr.s / 2) * (brd2.width / self.boardW);
+          var py = brd2.top + (rr.y + rr.s / 2) * (brd2.height / self.boardH);
+          self.fxRing(px, py, '#cdbcff', 1.2);
+          self.fxBurst(px, py, '#cdbcff', 10);
+        });
+        if ((info.swapped || []).length) this.toast('두 유물의 자리가 바뀌었어요!', 1700);
+        this.renderBoard();
+        this.landPick(info);
+        return;
+      }
 
       // 슬롯 자리를 미리 잡고 그 자리로 날린다.
       var uid = info.item.uid;
@@ -715,15 +871,17 @@
       if (!infos.length) { this.finishTurn({}); return; }
 
       Engine.lock(Engine.STATE.MATCHING);
-      var info = { kind: 'turn', matches: [], bombRemoved: [], sealBroken: [], iceMelted: [], item: null };
+      var info = { kind: 'turn', matches: [], bombRemoved: [], sealBroken: [], iceMelted: [], opened: [], item: null };
       infos.forEach(function (i) {
         info.sealBroken = info.sealBroken.concat(i.sealBroken || []);
         info.bombRemoved = info.bombRemoved.concat(i.bombRemoved || []);
+        info.opened = (info.opened || []).concat(i.opened || []);
       });
 
       var beforeInv = Engine.rs.inv.slice();
       var res = Engine.resolve(info);
       var matches = res.matches || [];
+      if (res.opened && res.opened.length) info.opened = (info.opened || []).concat(res.opened);
 
       if (info.sealBroken.length) {
         info.sealBroken.forEach(function (id) {
@@ -737,6 +895,18 @@
         this.toast('봉인 ' + info.sealBroken.length + '개가 풀렸어요!');
       }
       if (res.iceMelted && res.iceMelted.length) Audio.play('ice');
+      if (info.opened && info.opened.length) {
+        var brd3 = this.el.board.getBoundingClientRect();
+        info.opened.forEach(function (id) {
+          var t = Engine.tile(id);
+          if (!t) return;
+          var rr = self.tileRect(t);
+          self.fxBurst(brd3.left + (rr.x + rr.s / 2) * (brd3.width / self.boardW),
+            brd3.top + (rr.y + rr.s / 2) * (brd3.height / self.boardH), '#ffe6ac', 14);
+        });
+        Audio.play('seal');
+        this.toast('봉인된 것이 열렸어요!', 1600);
+      }
 
       var tok = ++this._settleTok;
       this.updateHud();   // 매치 점수를 연출과 동시에 HUD 에 반영
@@ -903,15 +1073,15 @@
     finishWin: function () {
       var stage = this.stage;
       var stars = Engine.stars();
-      var p = this.progress;
-      var first = !p.stageStars[stage.id];
-      var best = p.bestScores[stage.id] || 0;
-      if (Engine.score > best) p.bestScores[stage.id] = Engine.score;
-      if (!p.stageStars[stage.id] || p.stageStars[stage.id] < stars) p.stageStars[stage.id] = stars;
+      var dp = this.diffProgress();
+      var first = !dp.stars[stage.no];
+      var best = dp.best[stage.no] || 0;
+      if (Engine.score > best) dp.best[stage.no] = Engine.score;
+      if (!dp.stars[stage.no] || dp.stars[stage.no] < stars) dp.stars[stage.no] = stars;
       var reward = first ? stage.reward : 6;
-      p.coins = (p.coins || 0) + reward;
-      p.unlockedStage = Math.max(p.unlockedStage, Math.min(this.stages.length, stage.id + 1));
-      p.currentStage = Math.min(this.stages.length, stage.id + 1);
+      this.progress.coins = (this.progress.coins || 0) + reward;
+      dp.unlocked = Math.max(dp.unlocked, Math.min(DL, stage.no + 1));
+      dp.current = Math.min(DL, stage.no + 1);
       this.save();
       this.showWin(stars, reward, first);
     },
@@ -921,8 +1091,8 @@
       var scoreGoal = stage.star2;
       var scoreOk = Engine.score >= scoreGoal;
       var toolOk = Engine.toolUse.undo === 0 && Engine.toolUse.bomb === 0;
-      var nextId = stage.id + 1;
-      var hasNext = nextId <= this.stages.length;
+      var hasNext = stage.no < DL;
+      var nextDiff = DIFF_ORDER[DIFF_ORDER.indexOf(this.diff) + 1];
 
       var rows =
         '<div class="result-line ' + 'achieved"><span>클리어</span><b>달성</b></div>' +
@@ -930,14 +1100,18 @@
         '<div class="result-line ' + (toolOk ? 'achieved' : 'missed') + '"><span>도구 없이 클리어</span><b>' + (toolOk ? '달성' : '미달') + '</b></div>' +
         '<div class="result-line"><span>룬 조각</span><b>+' + reward + (first ? ' (첫 클리어)' : '') + '</b></div>';
 
+      var primary;
+      if (hasNext) primary = '<button class="btn btn-primary" data-act="next">다음 스테이지 →</button>';
+      else if (nextDiff) primary = '<button class="btn btn-primary" data-act="nextdiff">' + DIFF_META[nextDiff].label + ' 시작 →</button>';
+      else primary = '<button class="btn btn-primary" data-act="list">스테이지 목록</button>';
+
       var html =
         '<h2>스테이지 클리어</h2>' +
-        '<p class="sub">' + stage.id + '. ' + stage.name + '</p>' +
+        '<p class="sub">' + DIFF_META[this.diff].label + ' · ' + stage.no + '. ' + stage.name + '</p>' +
         '<div class="star-row">' + svgStar(stars >= 1) + svgStar(stars >= 2) + svgStar(stars >= 3) + '</div>' +
         '<div class="result-score"><b>' + fmt(Engine.score) + '</b><span>점</span></div>' +
         '<div class="result-lines">' + rows + '</div>' +
-        '<div class="modal-actions">' +
-        (hasNext ? '<button class="btn btn-primary" data-act="next">다음 스테이지 →</button>' : '<button class="btn btn-primary" data-act="list">스테이지 목록</button>') +
+        '<div class="modal-actions">' + primary +
         '<div class="btn-row">' +
         '<button class="btn btn-ghost" data-act="retry">다시 하기</button>' +
         '<button class="btn btn-ghost" data-act="list">목록</button>' +
@@ -950,12 +1124,15 @@
 
     showFail: function () {
       var canUndo = Engine.tools.undo > 0 && Engine.undoStack.length > 0;
+      var byLimit = Engine.limitReached();
       var html =
-        '<h2>슬롯이 가득 찼어요</h2>' +
-        '<p class="sub">7칸이 모두 찼습니다. 되돌리기로 한 수 되돌리거나 다시 도전하세요.</p>' +
+        '<h2>' + (byLimit ? '행동을 모두 썼어요' : '슬롯이 가득 찼어요') + '</h2>' +
+        '<p class="sub">' + (byLimit
+          ? '정해진 행동 수 안에 유물을 다 치우지 못했습니다. 되돌리기로 한 수 되돌리거나 다시 도전하세요.'
+          : '7칸이 모두 찼습니다. 되돌리기로 한 수 되돌리거나 다시 도전하세요.') + '</p>' +
         '<div class="result-lines">' +
         '<div class="result-line"><span>점수</span><b>' + fmt(Engine.score) + '</b></div>' +
-        '<div class="result-line"><span>남은 유물</span><b>' + Engine.remaining() + '개</b></div>' +
+        '<div class="result-line"><span>남은 유루</span><b>' + Engine.remaining() + '개</b></div>' +
         '</div>' +
         '<div class="modal-actions">' +
         (canUndo ? '<button class="btn btn-primary" data-act="undo">되돌리기 (' + Engine.tools.undo + ')</button>' : '') +
@@ -974,7 +1151,7 @@
       var sound = this.progress.settings.sound;
       var html =
         '<h2>잠시 쉬어가기</h2>' +
-        '<p class="sub">' + this.stage.id + '. ' + this.stage.name + '</p>' +
+        '<p class="sub">' + DIFF_META[this.diff].label + ' · ' + this.stage.no + '. ' + this.stage.name + '</p>' +
         '<div class="result-lines">' +
         '<div class="result-line"><span>점수</span><b>' + fmt(Engine.score) + '</b></div>' +
         '<div class="result-line"><span>남은 유물</span><b>' + Engine.remaining() + '개</b></div>' +
@@ -993,13 +1170,18 @@
     onModalAction: function (act) {
       var self = this;
       if (act === 'next') {
-        var id = this.stage.id + 1;
+        var no = this.stage.no + 1;
         this.el.modal.hidden = true;
-        if (id <= this.stages.length) this.openStage(id);
+        if (no <= DL) this.openStageAt(this.diff, no);
+        else this.closeStage();
+      } else if (act === 'nextdiff') {
+        var next = DIFF_ORDER[DIFF_ORDER.indexOf(this.diff) + 1];
+        this.el.modal.hidden = true;
+        if (next) this.openStageAt(next, 1);
         else this.closeStage();
       } else if (act === 'retry') {
         this.el.modal.hidden = true;
-        this.openStage(this.stage.id);
+        this.openStageAt(this.diff, this.stage.no);
       } else if (act === 'list') {
         this.closeStage();
       } else if (act === 'resume') {
