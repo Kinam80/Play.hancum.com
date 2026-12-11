@@ -199,17 +199,17 @@
    모든 어택을 10ms 이상으로 늘려 '딱딱' 소리와 귀에 꽂히는 소음을 없앤다.
    ===================================================================== */
 var MIX = {
-  1: { band:650, q:0.60, lp:2400, trem:13, depth:0.22, bed:0.160, attack:0.12, low:0.020,
-       sw:{f:620, f2:900, q:0.70, lp:2400, gain:0.050, attack:0.022, decay:0.110},
+  1: { band:650, q:0.60, lp:2400, trem:13, depth:0.22, bed:0.175, attack:0.12, low:0.012,
+       sw:{f:620, f2:900, q:0.70, lp:2400, gain:0.052, attack:0.022, decay:0.110},
        acc:{f:430, q:0.80, gain:0.075, attack:0.022, decay:0.200} },
-  2: { band:470, q:0.70, lp:1800, trem:9,  depth:0.18, bed:0.180, attack:0.16, low:0.022,
-       sw:{f:420, f2:700, q:0.80, lp:1700, gain:0.045, attack:0.040, decay:0.260},
+  2: { band:470, q:0.70, lp:1800, trem:9,  depth:0.18, bed:0.195, attack:0.16, low:0.013,
+       sw:{f:420, f2:700, q:0.80, lp:1700, gain:0.047, attack:0.040, decay:0.260},
        acc:{f:330, q:0.90, gain:0.070, attack:0.040, decay:0.340} },
-  3: { band:340, q:0.80, lp:1500, trem:8,  depth:0.20, bed:0.155, attack:0.14, low:0.026,
-       sw:{f:360, f2:620, q:0.80, lp:1500, gain:0.040, attack:0.030, decay:0.200},
+  3: { band:340, q:0.80, lp:1500, trem:8,  depth:0.20, bed:0.170, attack:0.14, low:0.015,
+       sw:{f:360, f2:620, q:0.80, lp:1500, gain:0.042, attack:0.030, decay:0.200},
        acc:{f:280, q:0.90, gain:0.075, attack:0.035, decay:0.280} },
-  4: { band:900, q:0.60, lp:3200, trem:16, depth:0.24, bed:0.100, attack:0.09, low:0.014,
-       sw:{f:840, f2:1040, q:0.70, lp:3000, gain:0.045, attack:0.010, decay:0.055},
+  4: { band:900, q:0.60, lp:3200, trem:16, depth:0.24, bed:0.110, attack:0.09, low:0.009,
+       sw:{f:840, f2:1040, q:0.70, lp:3000, gain:0.046, attack:0.010, decay:0.055},
        acc:{f:560, q:0.90, gain:0.050, attack:0.012, decay:0.100} }
 };
 
@@ -337,9 +337,9 @@ StitchSound.prototype.bed = function(style, t, dur){
 
 StitchSound.prototype.landing = function(style, t){
   var m = MIX[style];
-  this.tone(t, { freq: style === 3 ? 196 : style === 2 ? 158 : 176,
-                 type: 'sine', gain: 0.10, attack: 0.016, decay: 0.22,
-                 harm: style === 3 ? [[2, 0.025]] : null });
+  this.tone(t, { freq: style === 3 ? 236 : style === 2 ? 218 : 224,
+                 type: 'sine', gain: 0.075, attack: 0.016, decay: 0.22,
+                 harm: style === 3 ? [[2, 0.02]] : null });
   this.swish(t, { f: m.acc.f, q: m.acc.q, lp: m.lp, gain: m.acc.gain * 0.8,
                   attack: 0.03, decay: m.acc.decay });
 };
@@ -350,16 +350,16 @@ StitchSound.prototype.stitch = function(style, t, k){
   this.swish(t, { f: f, f2: m.sw.f2, q: m.sw.q, lp: m.sw.lp,
                   gain: m.sw.gain, attack: m.sw.attack, decay: m.sw.decay });
   if (style === 2) {
-    if (k % 2 === 0) this.tone(t + 0.005, { freq: 150 + (k % 3) * 6, gain: 0.05,
+    if (k % 2 === 0) this.tone(t + 0.005, { freq: 214 + (k % 3) * 7, gain: 0.045,
                                             attack: 0.02, decay: 0.26 });
   } else if (style === 3) {
-    if (k % 2 === 0) this.tone(t, { freq: 208 + (k % 4) * 13, gain: 0.055,
+    if (k % 2 === 0) this.tone(t, { freq: 228 + (k % 4) * 13, gain: 0.05,
                                    attack: 0.014, decay: 0.24, harm: [[2, 0.018]] });
   } else if (style === 4) {
-    if (k % 4 === 0) this.tone(t, { freq: 250 + (k % 3) * 10, gain: 0.042,
+    if (k % 4 === 0) this.tone(t, { freq: 254 + (k % 3) * 10, gain: 0.040,
                                    attack: 0.012, decay: 0.11 });
   } else {
-    if (k % 6 === 0) this.tone(t, { freq: 178, gain: 0.038, attack: 0.018, decay: 0.2 });
+    if (k % 6 === 0) this.tone(t, { freq: 212, gain: 0.034, attack: 0.018, decay: 0.2 });
   }
 };
 
