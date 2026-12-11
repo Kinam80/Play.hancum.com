@@ -1427,6 +1427,17 @@
     toastTimer = setTimeout(function () { el.toast.classList.remove('show'); }, ms || 1900);
   }
 
+  /* 목록 화면 안내 — 잠긴 도안을 눌렀을 때 (게임 화면 토스트는 숨겨져 있다) */
+  var noteTimer = null;
+  function galleryNote(msg, ms) {
+    var n = $('#galleryToast');
+    if (!n) return;
+    n.textContent = msg;
+    n.classList.add('show');
+    if (noteTimer) clearTimeout(noteTimer);
+    noteTimer = setTimeout(function () { n.classList.remove('show'); }, ms || 2000);
+  }
+
   /* ------------------------------------------------------------ 목록 화면 */
   function fmtInt(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
 
@@ -1434,6 +1445,20 @@
   var galleryTab = 'library';          // 'library' | 'daily'
 
   function isDaily(p) { return p.tab === 'daily'; }
+  /* 일일 도안은 그날이 되면 저절로 열린다.
+     · 12월: 1일 ~ 오늘까지 열림 (오늘 이후는 '12월 N일 예정')
+     · 그 밖의 달: 12월이 지난 뒤에도 도안이 영영 잠기지 않게 모두 열어 둔다 */
+  function isDayUnlocked(p) {
+    if (!isDaily(p)) return true;
+    var now = new Date();
+    if (now.getMonth() === 11) return p.day <= now.getDate();
+    return true;
+  }
+  function dailyLabel(p) {
+    var now = new Date();
+    if (now.getMonth() === 11 && p.day > now.getDate()) return '12월 ' + p.day + '일 예정';
+    return '12월 ' + p.day + '일';
+  }
   function patternsOfTab() {
     return PATTERNS.filter(function (p) { return isDaily(p) === (galleryTab === 'daily'); });
   }
@@ -1494,6 +1519,7 @@
     var daily = PATTERNS.filter(isDaily);
     var fresh = 0;
     daily.forEach(function (p) {
+      if (!isDayUnlocked(p)) return;          // 아직 안 열린 날은 배지에 세지 않는다
       var e = entryFor(p);
       var any = false;
       if (e) { for (var i = 0; i < e.bits.length; i++) if (e.bits[i]) { any = true; break; } }
@@ -1534,15 +1560,18 @@
     var totalDone = 0, totalStitch = 0, remaining = 0, best = null;
     var dailyTab = galleryTab === 'daily';
     var today = dailyTab ? todaysPattern() : null;
+    var list = PATTERNS.slice();
+    if (dailyTab) list.sort(function (a, b) { return a.day - b.day; });   // 달력처럼 1일 → 31일 순서로
 
-    PATTERNS.forEach(function (p) {
+    list.forEach(function (p) {
       if (isDaily(p) !== dailyTab) return;      // 이 탭의 도안만 센다
-      var e = entryFor(p);
+      var unlocked = isDayUnlocked(p);
+      var e = unlocked ? entryFor(p) : null;
       var done = 0;
       if (e) { for (var i = 0; i < e.bits.length; i++) if (e.bits[i]) done++; }
       var pct = Math.round(done / p.total * 100);
       if (done > 0 && pct < 1) pct = 1;
-      totalStitch += done;
+      if (unlocked) totalStitch += done;
       if (pct >= 100) totalDone++;
       else {
         remaining++;
@@ -1553,15 +1582,22 @@
 
       var badge;
       if (pct >= 100) badge = '<span class="card-badge done">완성</span>';
-      else if (dailyTab && today && p.id === today.id) badge = '<span class="card-badge today">오늘의 도안</span>';
-      else if (dailyTab) badge = '<span class="card-badge date">12월 ' + p.day + '일</span>';
+      else if (dailyTab && !unlocked) badge = '<span class="card-badge soon">' + dailyLabel(p) + '</span>';
+      else if (dailyTab && today && p.id === today.id) badge = '<span class="card-badge today">오늘 · ' + dailyLabel(p) + '</span>';
+      else if (dailyTab) badge = '<span class="card-badge date">' + dailyLabel(p) + '</span>';
       else if (pct > 0) badge = '<span class="card-badge soft">' + pct + '%</span>';
       else badge = '<span class="card-badge">NEW</span>';
 
       var card = document.createElement('button');
-      card.className = 'card' + (dailyTab && today && p.id === today.id ? ' is-today' : '');
+      card.className = 'card' +
+        (dailyTab && today && p.id === today.id ? ' is-today' : '') +
+        (unlocked ? '' : ' is-locked');
       card.type = 'button';
       card.setAttribute('data-id', p.id);
+      if (!unlocked) {
+        card.setAttribute('data-locked', '1');
+        card.setAttribute('aria-label', p.name + ' — ' + dailyLabel(p) + '에 열려요');
+      }
       card.innerHTML =
         '<div class="card-thumb"><canvas></canvas>' + badge +
         '<span class="card-theme">' + (p.theme || '') + '</span>' +
@@ -1570,9 +1606,12 @@
         '<div class="card-meta"><span>' + p.w + '×' + p.h + '</span><i class="dot"></i>' +
         '<span>' + p.colors.length + '색</span><i class="dot"></i><span>' + p.difficulty + '</span></div>' +
         '<div class="card-bar"><i class="' + (pct >= 100 ? 'done' : '') + '" style="width:' + pct + '%"></i></div>';
-      card.addEventListener('click', function () { openPattern(p); });
+      card.addEventListener('click', function () {
+        if (!unlocked) { galleryNote('🔒 12월 ' + p.day + '일에 열리는 도안이에요'); return; }
+        openPattern(p);
+      });
       el.grid.appendChild(card);
-      drawThumb(card.querySelector('canvas'), p, e, dailyTab);
+      drawThumb(card.querySelector('canvas'), p, e, false);
     });
 
     el.statDone.textContent = totalDone;
@@ -1703,6 +1742,10 @@
 
   /* ------------------------------------------------------------ 도안 열기 */
   function openPattern(p) {
+    if (!isDayUnlocked(p)) {                 // 아직 날짜가 안 된 일일 도안은 열리지 않는다
+      galleryNote('🔒 12월 ' + p.day + '일에 열리는 도안이에요');
+      return;
+    }
     cancelFillWave();
     clearThreads();
     var entry = entryFor(p);
@@ -2809,6 +2852,7 @@
     el.game.classList.add('hidden');
     el.gallery.classList.remove('hidden');
     if (el.tabBar) el.tabBar.classList.remove('hidden');
+    renderDailyHead();          // 완성/진행이 바뀌어도 탭 배지 숫자가 맞게
     renderGallery();
     G = null;
   }
@@ -2816,7 +2860,7 @@
   function nextPattern() {
     if (!G) return;
     // 같은 탭 안에서만 다음 도안으로 넘어간다 (둘러보던 흐름 유지)
-    var pool = PATTERNS.filter(function (p) { return isDaily(p) === isDaily(G.p); });
+    var pool = PATTERNS.filter(function (p) { return isDaily(p) === isDaily(G.p) && isDayUnlocked(p); });
     var cur = pool.findIndex(function (p) { return p.id === G.p.id; });
     for (var k = 1; k <= pool.length; k++) {
       var p = pool[(cur + k) % pool.length];
@@ -2864,6 +2908,17 @@
     renderDailyHead();
     renderGallery();
     flushProgress(true);      // 첫 화면부터 사본(IndexedDB)을 원본과 맞춰 둔다
+    // 자정을 넘겨 날짜가 바뀌면 일일 도안 잠금을 다시 계산한다 (화면으로 돌아올 때)
+    var lastDayKey = new Date().toDateString();
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) return;
+      var k = new Date().toDateString();
+      if (k === lastDayKey) return;
+      lastDayKey = k;
+      if (G) return;                      // 게임 중이면 목록으로 나올 때 갱신된다
+      renderDailyHead();
+      renderGallery();
+    });
     // 첫 화면에서 오디오 준비·저장 권한 재요청(첫 제스처)
     document.addEventListener('pointerdown', function once() {
       document.removeEventListener('pointerdown', once);

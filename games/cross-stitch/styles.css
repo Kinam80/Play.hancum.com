@@ -181,6 +181,19 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
 .gallery-foot{max-width:960px;margin:22px auto 0;text-align:center}
 .gallery-foot p{margin:0;font-size:11.5px;line-height:1.7;color:var(--navy-soft);font-weight:600}
 
+/* 목록 화면 안내 토스트 (잠긴 도안 등) */
+.g-toast{
+  position:fixed;left:50%;bottom:calc(96px + var(--safe-b));z-index:60;
+  transform:translate(-50%,12px);opacity:0;pointer-events:none;
+  max-width:calc(100% - 40px);
+  padding:10px 18px;border-radius:99px;
+  background:rgba(38,49,78,.92);color:#fff;
+  font-size:13px;font-weight:800;letter-spacing:-.2px;text-align:center;
+  box-shadow:0 10px 24px rgba(38,49,78,.28);
+  transition:opacity .18s ease,transform .18s ease;
+}
+.g-toast.show{opacity:1;transform:translate(-50%,0)}
+
 /* ------------------------------- 하단 탭 ------------------------------- */
 .tabbar{
   position:fixed;left:0;right:0;bottom:0;z-index:30;
@@ -277,8 +290,17 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
 
 .card-badge.date{background:linear-gradient(180deg,#7fc08d,#4f9e63);box-shadow:0 3px 8px rgba(63,156,88,.3)}
 .card-badge.today{background:linear-gradient(180deg,#e2605a,#c2453f);box-shadow:0 3px 8px rgba(178,59,54,.35)}
+.card-badge.soon{background:rgba(74,88,116,.74);box-shadow:0 2px 6px rgba(46,58,80,.24);letter-spacing:.1px}
 .card.is-today{box-shadow:0 10px 24px rgba(178,59,54,.20),inset 0 0 0 2px rgba(226,96,90,.55)}
 .card.is-today .card-thumb{box-shadow:inset 0 0 0 1px rgba(178,59,54,.16)}
+/* 아직 날짜가 안 된 일일 도안 — 달력에 보이되 흐리게, 누르면 안내만 */
+.card.is-locked{cursor:default;box-shadow:0 4px 12px rgba(64,104,160,.08)}
+.card.is-locked:hover{box-shadow:0 4px 12px rgba(64,104,160,.08)}
+.card.is-locked:active{transform:none}
+.card.is-locked .card-thumb canvas{filter:grayscale(1);opacity:.34}
+.card.is-locked .card-title{color:#9aa5bd}
+.card.is-locked .card-meta{color:#b2bbcf}
+.card.is-locked .card-bar{opacity:.55}
 .card-date{
   font-size:10.5px;font-weight:800;color:#8b96b4;
   margin:6px 2px 0;letter-spacing:-.1px;
