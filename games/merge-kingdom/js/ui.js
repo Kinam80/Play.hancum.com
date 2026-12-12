@@ -114,6 +114,7 @@
     cv.height = Math.round(h * UI.dpr);
     UI.vw = w;
     UI.vh = h;
+    UI.needsDraw = true;
 
     var map = $('#mapCanvas');
     if (map && map.parentNode) {
@@ -368,8 +369,25 @@
 
   UI.loop = function () {
     var raf = global.requestAnimationFrame;
-    function step() {
-      if (UI.tab === 'kingdom') drawBoard(0);
+    var last = 0;
+    function step(ts) {
+      if (UI.tab === 'kingdom') {
+        // 움직임이 있을 때만 그린다 (60fps 유지 + 발열·배터리 절약)
+        var busy = UI.drag || UI.sel >= 0 || UI.particles.length || UI.floaters.length || UI.needsDraw;
+        var fresh = false;
+        if (!busy) {
+          var nowD = Date.now();
+          for (var i = 0; i < D.CELLS; i++) {
+            var it = E.state.board[i];
+            if (it && nowD - (it.born || 0) < 420) { fresh = true; break; }
+          }
+        }
+        if (busy || fresh || !last || ts - last > 1000) {
+          drawBoard(0);
+          UI.needsDraw = false;
+          last = ts;
+        }
+      }
       raf(step);
     }
     raf(step);
@@ -618,6 +636,7 @@
     // 엔진 이벤트
     E.on('change', function (p) {
       UI.dirty = true;
+      UI.needsDraw = true;
       renderHUD();
       if (p && p.reason === 'region') { renderMap(); renderDock(); }
       if (UI.tab === 'map') renderMapBuildings();
@@ -627,6 +646,7 @@
       saveSoon();
     });
     E.on('merge', function (p) {
+      UI.needsDraw = true;
       p.made.forEach(function (m) {
         burst(m.cell, p.chain, p.tier);
         floatText(m.cell, D.ITEMS[m.id].name, '#fff3cf');
@@ -800,7 +820,7 @@
     $$('.tabbar button').forEach(function (b) {
       b.classList.toggle('active', b.getAttribute('data-tab') === name);
     });
-    if (name === 'kingdom') { layout(); renderDock(); }
+    if (name === 'kingdom') { layout(); renderDock(); UI.needsDraw = true; }
     if (name === 'map') { layout(); renderMap(); renderMapBuildings(); }
     if (name === 'dex') renderDex();
     if (name === 'quest') renderQuests();
