@@ -80,6 +80,75 @@ def play_moves(page, moves, limit=None):
     return len(moves)
 
 
+def play_moves_rapid(page, moves):
+    """사람이 빠르게 연타하듯 붓는다 (애니메이션이 끝나면 곧바로 다음 수)"""
+    for (i, j, k) in moves:
+        tap_bottle(page, i)
+        page.wait_for_timeout(45)
+        tap_bottle(page, j)
+        page.wait_for_function("() => !WSGame.state.anim", timeout=6000)
+        page.wait_for_timeout(15)
+
+
+def solve_stage(page, n):
+    """n 번 스테이지를 새로 열고 풀이 경로를 구한다"""
+    page.evaluate("WSGame.startStage(%d)" % n)
+    page.wait_for_function("() => WSGame.state.stage.n === %d" % n, timeout=4000)
+    page.wait_for_timeout(350)
+    path, _ = solve(stage_layout(page))
+    return path
+
+
+# 붓는 동안 대상 병 액체 높이를 캔버스 픽셀에서 잰다 (칸 단위)
+LEVEL_SAMPLER = r"""
+(toIdx) => {
+  const S = WSGame.state;
+  const g = S.geom[toIdx];
+  const inner = WSArt.innerRect(g);
+  const cv = document.querySelector('#board');
+  const c2 = cv.getContext('2d');
+  const dpr = cv.width / cv.clientWidth;
+  const unitH = inner.h / 4;
+  const x0 = Math.round((inner.x + inner.w * 0.12) * dpr);
+  const x1 = Math.round((inner.x + inner.w * 0.88) * dpr);
+  const w = Math.max(4, x1 - x0);
+  const y0 = Math.round(inner.y * dpr);
+  const h = Math.round(inner.h * dpr);
+  window.__s = [];
+  let stop = false;
+  function sat(r, gg, b) {
+    const mx = Math.max(r, gg, b), mn = Math.min(r, gg, b);
+    return (mx - mn) > 40 && mx > 80;
+  }
+  function level() {
+    let img;
+    try { img = c2.getImageData(x0, y0, w, h).data; } catch (e) { return null; }
+    let run = 0;
+    for (let y = 0; y < h; y++) {
+      let hit = 0;
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        if (sat(img[i], img[i + 1], img[i + 2])) hit++;
+      }
+      if (hit / w >= 0.8) {
+        run++;
+        if (run >= 8) return (h - (y - 7)) / (unitH * dpr);
+      } else run = 0;
+    }
+    return 0;
+  }
+  function tick() {
+    if (stop) return;
+    const v = level();
+    if (v != null) window.__s.push({ t: performance.now(), v: v });
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+  window.__stopSampler = () => { stop = true; return window.__s; };
+}
+"""
+
+
 def main():
     httpd, port = (None, None)
     if not LIVE:
@@ -132,6 +201,52 @@ def main():
         check(page.evaluate("() => !document.querySelector('#stageHint').hidden"),
               "첫 스테이지 안내 문구가 보임")
 
+        print("\n== 붓는 동안 물 높이 (넘침 없음) ==")
+
+        def measure_pour(mv, tag, prefix=()):
+            page.evaluate("WSGame.startStage(%d)" % mv["stage"])
+            page.wait_for_timeout(350)
+            for (pi, pj) in prefix:
+                tap_bottle(page, pi)
+                page.wait_for_timeout(45)
+                tap_bottle(page, pj)
+                page.wait_for_function("() => !WSGame.state.anim", timeout=6000)
+                page.wait_for_timeout(30)
+            real = page.evaluate("() => [WSGame.state.bottles[%d].length, WSEngine.canPour(WSGame.state.bottles, %d, %d)]" % (mv["j"], mv["i"], mv["j"]))
+            pre, cnt = real[0], real[1]
+            check(cnt >= 1, "%s: 붓을 수 있는 상태 (붓기 전 %d칸, %d칸 붓기)" % (tag, pre, cnt))
+            if cnt < 1:
+                return
+            post = pre + cnt
+            page.evaluate(LEVEL_SAMPLER, mv["j"])
+            tap_bottle(page, mv["i"])
+            page.wait_for_timeout(50)
+            tap_bottle(page, mv["j"])
+            page.wait_for_function("() => !WSGame.state.anim", timeout=8000)
+            page.wait_for_timeout(120)
+            samples = page.evaluate("() => window.__stopSampler()")
+            vals = [s["v"] for s in samples]
+            hi = max(vals) if vals else 0
+            where = "%s: %d→%d번 병 %d칸 (붓기 전 %d칸→붓은 뒤 %d칸)" % (
+                tag, mv["i"] + 1, mv["j"] + 1, cnt, pre, post)
+            check(len(vals) >= 20, where + " · 프레임 %d개 측정" % len(vals))
+            check(hi <= post + 0.25, where + " · 물이 붓은 뒤 높이를 넘지 않음 (최고 %.2f칸)" % hi)
+            drops = [(k, round(vals[k - 1], 2), round(vals[k], 2))
+                     for k in range(1, len(vals)) if vals[k] < vals[k - 1] - 0.18]
+            check(not drops, where + " · 높이가 줄지 않고 차오름 %s" % (drops[:3],))
+            check(abs(vals[-1] - post) <= 0.25, where + " · 끝나고 정확히 %d칸 (%.2f칸)" % (post, vals[-1]))
+            head = vals[:12] or [0]
+            check(abs(min(head) - pre) <= 0.3,
+                  where + " · 시작이 붓기 전 높이 %d칸 (%.2f칸)" % (pre, min(head)))
+            shot(page, "01b-pour-%s" % tag)
+
+        # (1) 빈 병에 여러 칸 붓기 (2) 이미 같은 색이 있는 병 위에 붓기
+        measure_pour({"stage": 1, "i": 0, "j": 1}, "empty")
+        measure_pour({"stage": 1, "i": 3, "j": 0}, "onto", prefix=[(0, 1)])
+
+        page.evaluate("WSGame.startStage(1, false)")
+        page.wait_for_timeout(300)
+
         print("\n== 스테이지 1 풀이 ==")
         bottles = stage_layout(page)
         path, _ = solve(bottles)
@@ -144,6 +259,14 @@ def main():
               "클리어 화면이 떴다")
         check(page.evaluate("() => document.querySelectorAll('#clearStars i.on').length") >= 1,
               "별점이 표시됨")
+        clear_labels = page.evaluate("""() => ['#btnClearList', '#btnClearAgain', '#btnNext'].map(function (s) {
+            var b = document.querySelector(s);
+            return b ? b.textContent.trim() : null;
+        })""")
+        check(clear_labels == ["목록", "다시하기", "다음 스테이지"],
+              "클리어 카드에 목록 · 다시하기 · 다음 스테이지 (%s)" % clear_labels)
+        check(page.evaluate("() => { var b = document.querySelector('#clearStage'); return b ? b.textContent : null; }") == "1",
+              "클리어 카드에 스테이지 번호")
         shot(page, "02-clear")
 
         print("\n== 다음 스테이지 · 도구 ==")
@@ -269,10 +392,10 @@ def main():
             check(page.evaluate("() => !document.querySelector('#clearScrim').hidden"),
                   "스테이지 60 클리어 화면")
             shot(page, "07-stage60-clear")
-            page.click("#clearScrim .clear-card .btn.ghost")
+            page.click("#btnClearAgain")
             page.wait_for_timeout(400)
             check(page.evaluate("() => document.querySelector('#clearScrim').hidden"),
-                  "다시 하기로 클리어 화면 닫힘")
+                  "다시하기로 클리어 화면 닫힘")
 
         print("\n== 마지막 스테이지 (300) ==")
         page.evaluate("WSGame.startStage(300)")
@@ -290,6 +413,74 @@ def main():
         inside = all(g["x"] >= boundary[0] - 1 and g["x"] + g["w"] <= boundary[2] + 1 and
                      g["y"] >= boundary[1] - 1 and g["y"] + g["h"] <= boundary[3] + 1 for g in geo)
         check(inside, "병 14개가 판 안에 들어옴")
+
+        print("\n== 연속 클리어 · 클리어 카드 (스테이지 7·8) ==")
+
+        def clear_and_wait(path):
+            """마지막 수가 끝난 뒤 클리어 카드가 1.5초 안에 뜨는지"""
+            play_moves_rapid(page, path[:-1])
+            page.wait_for_timeout(80)
+            i, j, k = path[-1]
+            tap_bottle(page, i)
+            page.wait_for_timeout(45)
+            tap_bottle(page, j)
+            page.wait_for_function("() => !WSGame.state.anim", timeout=6000)
+            t = time.time()
+            try:
+                page.wait_for_function(
+                    "() => !document.querySelector('#clearScrim').hidden", timeout=1500)
+                return True, time.time() - t
+            except Exception:
+                return False, time.time() - t
+
+        path7 = solve_stage(page, 7)
+        check(path7 is not None, "스테이지 7 풀이 경로 (%s수)" % (len(path7) if path7 else "-"))
+        if path7:
+            ok7, dt7 = clear_and_wait(path7)
+            check(ok7, "스테이지 7: 마지막 코르크 뒤 1.5초 안에 카드가 자동으로 뜸 (%.2fs)" % dt7)
+            if ok7:
+                page.wait_for_timeout(600)
+                labels7 = page.evaluate("""() => ['#btnClearList', '#btnClearAgain', '#btnNext'].map(function (s) {
+                    var b = document.querySelector(s);
+                    return b ? b.textContent.trim() : null;
+                })""")
+                check(labels7 == ["목록", "다시하기", "다음 스테이지"],
+                      "스테이지 7 카드 버튼 3개 (%s)" % labels7)
+                check(page.evaluate("() => { var b = document.querySelector('#clearStage'); return b ? b.textContent : null; }") == "7",
+                      "카드에 스테이지 7 표시")
+                shot(page, "09-clear-stage7")
+
+            page.click("#btnNext")
+            page.wait_for_timeout(450)
+            check(page.evaluate("WSGame.state.stage.n") == 8, "다음 스테이지(8)로 이동")
+            check(page.evaluate("() => document.querySelector('#clearScrim').hidden"),
+                  "카드가 닫힘 (다음 스테이지)")
+
+            # 같은 페이지에서 두 번째 클리어 — 예전에는 이때 카드가 뜨지 않았다
+            path8 = solve_stage(page, 8)
+            check(path8 is not None, "스테이지 8 풀이 경로 (%s수)" % (len(path8) if path8 else "-"))
+            if path8:
+                ok8, dt8 = clear_and_wait(path8)
+                check(ok8, "같은 세션 두 번째 클리어에도 카드가 뜸 (%.2fs)" % dt8)
+
+                page.click("#btnClearAgain")
+                page.wait_for_timeout(450)
+                check(page.evaluate("() => document.querySelector('#clearScrim').hidden"),
+                      "다시하기로 카드 닫힘")
+                check(page.evaluate("WSGame.state.moves") == 0, "다시하기로 이동 0")
+                check(stage_layout(page) == page.evaluate("() => WSEngine.stageData(8).bottles"),
+                      "다시하기로 판이 처음 상태")
+
+                ok8b, dt8b = clear_and_wait(path8)
+                check(ok8b, "세 번째 클리어에도 카드가 뜸 (%.2fs)" % dt8b)
+                page.click("#btnClearList")
+                page.wait_for_timeout(450)
+                check(page.evaluate("() => document.querySelector('#clearScrim').hidden"),
+                      "목록 버튼으로 카드 닫힘")
+                check(page.evaluate("() => !document.querySelector('#stagePanel').hidden"),
+                      "목록 버튼으로 스테이지 목록이 열림")
+                page.click("#btnClosePanel")
+                page.wait_for_timeout(300)
 
         print("\n== 콘솔/네트워크 ==")
         check(not errors, "콘솔 오류 없음 %s" % (errors[:4] if errors else ""))

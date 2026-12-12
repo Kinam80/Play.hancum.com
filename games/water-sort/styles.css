@@ -473,11 +473,11 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round
 .clear-record { font-size: 12.5px; font-weight: 700; color: var(--ink-2); }
 .clear-best { min-height: 16px; margin-top: 3px; font-size: 11px; font-weight: 600; color: var(--ink-3); }
 
-.clear-actions { display: grid; grid-template-columns: 1fr 1.25fr; gap: 8px; margin-top: 16px; }
+.clear-actions { display: grid; grid-template-columns: .82fr .92fr 1.26fr; gap: 7px; margin-top: 16px; }
 .btn {
   height: 48px;
   border-radius: 14px;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 800;
   letter-spacing: -.01em;
   transition: transform .12s, filter .15s;
@@ -485,14 +485,6 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round
 .btn:active { transform: scale(.97); }
 .btn.primary { background: var(--ink); color: #fff9ee; box-shadow: 0 6px 16px rgba(47, 51, 64, .24); }
 .btn.ghost { background: rgba(47, 51, 64, .07); color: var(--ink); }
-.clear-list {
-  margin-top: 12px;
-  font-size: 11.5px;
-  font-weight: 700;
-  color: var(--ink-3);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
 
 /* ============================== 토스트 ============================== */
 
