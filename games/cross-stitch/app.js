@@ -942,11 +942,12 @@
     var ac = ensureAudio();
     if (!ac || !audio.bus) return;
     dur = Math.max(0.2, dur || 0.2);
-    sfxBed(at, dur + 0.45);
+    // 긴 물결은 끝에 숨을 조금 길게, 짧은 물결은 여운을 짧게 — 1칸 탭이 0.7초짜리 소리로 남지 않게
+    sfxBed(at, dur + clamp(dur * 0.06, 0.13, 0.45));
     sfxLanding(at);
     // 칸이 채워지는 결을 따라 잔잔한 쓸림을 얹는다 — 물결이 느려져도 소리가 뜯여지지 않고
     // 하나로 이어진다 (촘촘한 연타 금지). 긴 물결은 횟수를 늘리지 않고 간격만 늘린다.
-    var gap = clamp(dur / 34, 0.062, 0.15);   // 긴 물결에서도 잔잔하게 — 횟수는 34번 안팎, 간격만 늘어난다
+    var gap = clamp(dur / 34, 0.062, 0.17);   // 긴 물결에서도 잔잔하게 — 횟수는 34~40번, 간격만 늘어난다
     var count = Math.max(2, Math.round(dur / gap));
     for (var i = 0; i < count; i++) {
       var tick = at + (i / count) * dur * 0.98 + (Math.random() - 0.5) * 0.012;
@@ -1004,7 +1005,7 @@
      한 땀에 닿으면 천으로 스며들듯 사그라진다. */
   var THREAD_ABSORB = 190; // 물결이 끝난 뒤 실꼬리가 마지막 한 땀 속으로 따라 들어가는 시간
   var THREAD_IDLE = 140;   // 손을 멈추고 이만큼 지나면 실꼬리가 한 땀 속으로 들어간다
-  var THREAD_IDLE_OWNED = 900; // 물결이 도는 동안 쓰는 실은 이만큼 손이 없으면 주인을 놓아 준다 (물결이 5초까지 길어져도 안전하게, 실제로는 p.ownerUntil 이 먼저다)
+  var THREAD_IDLE_OWNED = 900; // 물결이 도는 동안 쓰는 실은 이만큼 손이 없으면 주인을 놓아 준다 (물결이 7초까지 길어져도 안전하게, 실제로는 p.ownerUntil 이 먼저다)
   var THREAD_FLY_MIN = 55; // 실타래→첫 칸 비행 시간 (가까울 때)
   var THREAD_FLY_MAX = 110;// (멀 때)
   var THREAD_FLY_RATE = 0.17; // 1px 당 ms
@@ -1012,10 +1013,10 @@
   function flyMsFor(dist) { return clamp(dist * THREAD_FLY_RATE, THREAD_FLY_MIN, THREAD_FLY_MAX); }
 
   /* 물결이 번지는 전체 시간 — 칸이 많을수록 오래, 실이 화면을 스르르르 훑고 지나가게.
-     (2026-12-12 불보라님 기준) 한 칸짜리를 길게 끄는 게 아니라, 칸이 많을수록 한 칸 한 칸이
+     (2026-12-12 불보라님 최종 기준) 한 칸짜리를 길게 끄는 게 아니라, 칸이 많을수록 한 칸 한 칸이
      채워지는 걸 보여 주려고 칸 수에 비례해 늘린다.
-     1~2칸 1.0~1.5초 · 3~25칸 2.0~3.3초 · 26~70칸 3.4~4.2초 · 80칸~ 4.3~5.0초. */
-  var SWEEP_KNOTS = [[1, 1000], [2, 1500], [3, 2000], [25, 3300], [70, 4200], [170, 5000]];
+     1칸 0.5초 · 2칸 0.95초 · 3~45칸 2.0→3.0초 · 100칸 5.8초 · 140칸 6.4초 · 170칸~ 6.8~7.0초(상한 7.0). */
+  var SWEEP_KNOTS = [[1, 500], [2, 950], [3, 2000], [45, 3000], [100, 5800], [170, 6800], [260, 6900]];
   function fillSweepMs(n) {
     n = clamp(Math.round(n || 1), 1, 4000);
     var lg = Math.log(n) / Math.LN2;        // 칸 수는 로그 간격으로 이어야 작은 쪽이 촘촘하게 늘어난다
@@ -1421,7 +1422,7 @@
         // 물결이 도는 동안(주인이 있는 동안)에는 손이 멈춰도 실을 유지한다.
         // 물결이 끝나면 잠시 뒤 실타래 쪽 실끝이 마지막 한 땀 속으로 빨려들며 사라진다 (되감지 않는다).
         if (p.owner) {
-          // 물결이 도는 동안에는 주인을 놓지 않는다 — 5초짜리 긴 물결이 중간에 실을 잃으면 안 된다.
+          // 물결이 도는 동안에는 주인을 놓지 않는다 — 7초짜리 긴 물결이 중간에 실을 잃으면 안 된다.
           // 물결이 죽어도(탭 취소·전환) ownerUntil + THREAD_IDLE_OWNED 뒤에는 안전하게 놓는다.
           var ownLimit = Math.max(p.lastTargetAt + THREAD_IDLE_OWNED, p.ownerUntil || 0);
           if (t > ownLimit) p.owner = 0;
@@ -2444,11 +2445,13 @@
     // 탭한 순간부터 마지막 칸까지가 fillSweepMs(n) 이 되게 — 실이 날아가는 시간만큼 물결을 당긴다
     var spanMs = Math.max(240, totalMs - flyMs);
     if (steps > 1) STEP_MS = clamp(spanMs / (steps - 1), 40, 1200);
-    // 한 칸짜리는 걸음이 없어 순식간에 끝난다 — 실을 바로 걷지 않고 잠깐 한 땀 위에 두었다 보낸다 (1칸 탭도 약 1초)
-    var holdMs = steps > 1 ? 0 : Math.round(clamp(totalMs * 0.55, 0, 700));
+    // 한 칸짜리는 걸음이 없어 순식간에 끝난다 — 실을 바로 걷지 않고 한 땀 위에 잠깐 두었다 보낸다.
+    // 탭해 실이 완전히 사라질 때까지 = 실이 날아가기(60~80ms) + 이 홀드 + 유휴 140ms + 흡수 190ms
+    //   → 1칸이 약 0.5초가 되게 홀드를 잡는다 (예전 0.55×·700 상한은 1칸을 1초로 늘어졌다)
+    var holdMs = steps > 1 ? 0 : Math.round(clamp(totalMs - 390, 80, 220));
     fx.lastWave = { n: nCells, steps: steps, stepMs: Math.round(STEP_MS), ms: Math.round((steps - 1) * STEP_MS), total: totalMs, fly: Math.round(flyMs) };
-    // 이 물결이 끝날 때까지는 실의 주인을 놓지 않는다 (5초짜리 물결도 중간에 실이 사라지면 안 된다)
-    var ownerUntil = now() + flyMs + (steps - 1) * STEP_MS + 900;
+    // 이 물결이 끝날 때까지는 실의 주인을 놓지 않는다 (7초짜리 물결도 중간에 실이 사라지면 안 된다)
+    var ownerUntil = now() + flyMs + (steps - 1) * STEP_MS + holdMs + 1000;
     for (var ou = 0; ou < strands.length; ou++) if (strands[ou]) strands[ou].ownerUntil = ownerUntil;
 
     // 감기는 소리 — 물결이 번지는 전체 길이에 맞춰 함께 예약한다 (실이 첫 칸에 닿은 뒤부터)
