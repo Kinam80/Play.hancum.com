@@ -229,8 +229,8 @@ def main():
         page.wait_for_timeout(400)
         check(page.locator('#sheet .toggle').count() == 2, "설정 시트에 소리 토글 2개")
         shot(page, "09-settings.png")
-        page.locator('#scrim').click()
-        page.wait_for_timeout(300)
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(350)
         page.locator('.tabbar button[data-tab="kingdom"]').click()
         page.wait_for_timeout(300)
 
