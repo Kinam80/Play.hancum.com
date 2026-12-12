@@ -1,4 +1,4 @@
-/* 숫자 십자수 — 도안 데이터 (자동 생성 file: games/cross-stitch/art/make_library.py)
+/* 숫자 십자수 — 도안 데이터 (자동 생성 file: games/cross-stitch/art/library/finalize.py)
    라이브러리 도안은 목록용 정보만 여기에 있고, 격자·팔레트는 data/{id}.json 에서
    도안을 열 때 불러온다. 12월 일일 도안은 예전처럼 격자까지 함께 담는다.
    grid: 패턴 가로*세로, 한 글자 = 한 칸. '0' = 도안 바깥 빈 칸, '1'..'9','a'..'z' = colors index+1 */
