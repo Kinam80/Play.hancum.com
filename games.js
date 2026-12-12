@@ -85,6 +85,20 @@ const GAMES = [
   },
 
   {
+    id: 'watermelon',
+    status: 'live',
+    emoji: '🍉',
+    title: '수박 합치기',
+    subtitle: 'WATERMELON MERGE',
+    desc: '체리부터 수박까지 열한 단계 과일을 같은 것끼리 합쳐 키우세요. 끌어서 놓기만 하면 되고, 수박 두 개가 만나면 큰 보너스가 터집니다. 로그인 없이 바로 플레이하고 판은 자동 저장됩니다.',
+    categories: ['퍼즐', '힐링'],
+    meta: ['과일 11단계', '한 손 조작', '자동 저장'],
+    href: './games/watermelon/',
+    cta: '바로 플레이',
+    preview: { kind: 'watermelon' }
+  },
+
+  {
     id: 'soon-healing',
     status: 'soon',
     emoji: '🍃',

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<style>
+  body{margin:0;background:#f7efe0;font-family:system-ui,sans-serif}
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:10px;width:760px}
+  .cell{background:#fffaf0;border-radius:12px;padding:6px;text-align:center}
+  canvas{width:100%;height:150px;display:block}
+  p{margin:2px 0 0;font-size:11px;font-weight:800;color:#5b4227}
+  .big{width:760px;padding:10px;display:flex;justify-content:space-between;align-items:flex-end}
+  .big canvas{width:230px;height:230px}
+</style></head><body>
+<div class="grid" id="g"></div>
+<div class="big" id="b"></div>
+<script src="../js/fruits.js"></script>
+<script>
+  var g=document.getElementById('g');
+  for(var t=1;t<=11;t++){
+    var c=document.createElement('div');c.className='cell';
+    var cv=document.createElement('canvas');cv.width=300;cv.height=300;
+    var p=document.createElement('p');p.textContent=t+' '+WM.FRUITS[t].name;
+    c.appendChild(cv);c.appendChild(p);g.appendChild(c);
+    var x=cv.getContext('2d');x.fillStyle='#fffaf0';x.fillRect(0,0,300,300);
+    WM.drawSprite(x,t,150,150,110,0);
+  }
+  var bb=document.getElementById('b');
+  [1,2,3,5,8,11].forEach(function(t){
+    var cv=document.createElement('canvas');cv.width=340;cv.height=340;
+    var x=cv.getContext('2d');x.fillStyle='#fff8ea';x.fillRect(0,0,340,340);
+    WM.drawSprite(x,t,170,170,125,0);
+    bb.appendChild(cv);
+  });
+</script>
+</body></html>
