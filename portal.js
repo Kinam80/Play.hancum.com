@@ -1325,14 +1325,14 @@
       ctx.save();
       roundRect(ctx, ix, iy, iw, ih, W * 0.035);
       ctx.clip();
-      melon(W * 0.28, H * 0.70, W * 0.125);
-      peach(W * 0.47, H * 0.745, W * 0.105);
-      watermelon(W * 0.665, H * 0.745, W * 0.175);
-      tangerine(W * 0.215, H * 0.83, W * 0.077);
-      apple(W * 0.37, H * 0.855, W * 0.095);
-      grape(W * 0.795, H * 0.845, W * 0.072);
-      strawberry(W * 0.13, H * 0.885, W * 0.062);
-      cherry(W * 0.53, H * 0.895, W * 0.05);
+      melon(W * 0.28, H * 0.685, W * 0.125);
+      peach(W * 0.47, H * 0.73, W * 0.105);
+      watermelon(W * 0.665, H * 0.73, W * 0.175);
+      tangerine(W * 0.215, H * 0.805, W * 0.077);
+      apple(W * 0.37, H * 0.825, W * 0.095);
+      grape(W * 0.795, H * 0.818, W * 0.072);
+      strawberry(W * 0.13, H * 0.852, W * 0.062);
+      cherry(W * 0.53, H * 0.862, W * 0.05);
       ctx.restore();
 
       // 떨어지는 체리
