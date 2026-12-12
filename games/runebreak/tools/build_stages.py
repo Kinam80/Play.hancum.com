@@ -4,26 +4,26 @@
 RUNEBREAK 스테이지 빌더 — Easy / Normal / Hard 각 100 (총 300)
 ==============================================================
 
-`data/stages.json` 을 만든다. 기획서 1.8 로드맵 구간을 세 난이도에 모두 적용하고,
-난이도마다 타일 수·레이어·유물 종류·장애물 밀도·별점 컷을 다르게 잡는다.
+`data/stages.json` 을 만든다. 세 난이도는 **1스테이지부터** 확실히 다른 판을 준다.
 
-  * 1–5    기본 선택·슬롯·3매칭
-  * 6–10   레이어와 가려진 유물
-  * 11–15  폭발 룬
-  * 16–20  열쇠 룬 · 색상 봉인
-  * 21–30  무지개 수정 · 순간이동 룬(26~)
-  * 31–45  얼음 봉인 · 금속 핀(38~) · 저주받은 상자(41~)
-  * 46–60  두 가지 이상 장애물 조합
-  * 61–80  레이어 증가 · 슬롯 압박 · 행동 제한(난이도 높은 쪽)
-  * 81–100 복합 봉인 · 고난도 전략
+  * 이지  15~32타일 · 2~3층 · 기본 4~6종 + 가벼운 특수 → 편안한 입문
+  * 노말  28~50타일 · 4층   · 기본 4~6종 + 장애물 초반부터 → 1판부터 진짜 퍼즐
+  * 하드  38~59타일 · 4층   · 기본 6종 + 모든 기믹 → 1판부터 본격 두뇌 싸움
+
+각 난이도는 자기 구간표(EASY/NORMAL/HARD_BANDS)를 따라 1→100으로 올라간다.
+
+  * 기본  → 레이어·겹침 → 폭발·열쇠·봉인 → 무지개·순간이동 → 얼음·핀·상자 → 복합 → 슬롯 압박(행동 제한)
 
 모든 스테이지는 만들자마자 `verify_stages.py` 의 솔버로 "클리어 가능 경로"를
-증명하고, 증명되지 않은 판은 버리고 다시 만든다.
+증명하고, 증명되지 않은 판은 버리고 다시 만든다. 노말·하드는 추가로
+**탐욕 플레이(눈앞의 최선만 고르기)로는 클리어되지 않는 판**만 통과시키고,
+슬롯 피크를 구간별 범위 안에 묶어 '조이되 불공평하지 않은' 판을 고른다.
 
-    python3 tools/build_stages.py                 # 300개 생성 + 검증
-    python3 tools/build_stages.py --diff hard     # 하드만
-    python3 tools/build_stages.py --only hard-37  # 한 판만
-    python3 tools/build_stages.py --dry           # 저장하지 않고 통계만
+    python3 tools/build_stages.py                    # 300개 생성 + 검증
+    python3 tools/build_stages.py --diff hard        # 하드만
+    python3 tools/build_stages.py --only hard-37     # 한 판만
+    python3 tools/build_stages.py --diff hard --from-no 51 --to-no 100   # 구간만 (나머지는 유지)
+    python3 tools/build_stages.py --dry              # 저장하지 않고 통계만
 """
 
 import argparse
@@ -50,34 +50,59 @@ LAYER_POS = [
 
 # ---------------------------------------------------------------- 난이도 설정
 DIFF_CFG = {
-    "easy": dict(label="이지", tile_base=12, tile_slope=0.26, types_start=3,
-                 types_step=9, undo=4, hint=4, star_bonus=40, reward=11, reward_step=1,
-                 min_peak=(2, 4, 4), obstacle_scale=0.62),
-    "normal": dict(label="노말", tile_base=15, tile_slope=0.34, types_start=4,
-                   types_step=7, undo=3, hint=3, star_bonus=120, reward=22, reward_step=2,
-                   min_peak=(3, 5, 5), obstacle_scale=1.0),
-    "hard": dict(label="하드", tile_base=18, tile_slope=0.40, types_start=4,
-                 types_step=5, undo=2, hint=2, star_bonus=200, reward=33, reward_step=3,
-                 min_peak=(4, 5, 6), obstacle_scale=1.35),
+    "easy": dict(label="이지", tile_base=15, tile_slope=0.19,
+                 undo=5, hint=5, star_bonus=40, reward=11, reward_step=1,
+                 greedy_from=None),
+    "normal": dict(label="노말", tile_base=30, tile_slope=0.20,
+                   undo=3, hint=3, star_bonus=120, reward=22, reward_step=2,
+                   greedy_from=1),
+    "hard": dict(label="하드", tile_base=38, tile_slope=0.21,
+                 undo=2, hint=2, star_bonus=200, reward=33, reward_step=3,
+                 greedy_from=1),
 }
 
-# (시작, 끝, 보통 난이도 기준 기믹 수)
-BANDS = [
-    (1, 10, dict()),
-    (11, 15, dict(bombs=1)),
-    (16, 20, dict(bombs=1, keys=1, seals=2)),
-    (21, 25, dict(bombs=1, keys=1, seals=2, rainbows=2)),
-    (26, 30, dict(bombs=1, keys=1, seals=2, rainbows=2, teleports=1)),
-    (31, 37, dict(bombs=1, keys=1, seals=3, rainbows=2, teleports=1, ice=3)),
-    (38, 40, dict(bombs=1, keys=1, seals=3, rainbows=2, teleports=1, ice=3, pins=1)),
-    (41, 45, dict(bombs=1, keys=2, seals=3, rainbows=2, teleports=1, ice=3, pins=1, chests=1)),
-    (46, 55, dict(bombs=2, keys=2, seals=4, rainbows=3, teleports=1, ice=4, pins=2, chests=1)),
-    (56, 60, dict(bombs=2, keys=2, seals=4, rainbows=3, teleports=2, ice=4, pins=2, chests=2)),
-    (61, 70, dict(bombs=2, keys=2, seals=4, rainbows=3, teleports=2, ice=5, pins=2, chests=2)),
-    (71, 80, dict(bombs=2, keys=3, seals=5, rainbows=3, teleports=2, ice=6, pins=3, chests=2)),
-    (81, 90, dict(bombs=3, keys=3, seals=6, rainbows=3, teleports=2, ice=6, pins=3, chests=3)),
-    (91, 100, dict(bombs=3, keys=3, seals=6, rainbows=4, teleports=3, ice=7, pins=3, chests=3)),
+# 구간(band) 표 — 난이도마다 따로 둔다.
+#   base  : 그 구간에 쓰는 기본 유물 종류 수 (1~6)
+#   나머지 : 기믹 개수 (seals·ice 는 속성, pins·chests 는 장애물)
+#   peak  : 그 구간 스테이지가 반드시 넘어야 하는 슬롯 피크 하한(7칸 중)
+#   tip   : 스테이지 시작 안내 문구 키
+#
+# 이지 — 15~34타일 · 2~3층 · 기본 4~6종. 장애물 없이 시작해 후반에만 가볍게.
+EASY_BANDS = [
+    (1, 10, dict(base=4, rainbows=1, peak=(2, 3), tip="base")),
+    (11, 25, dict(base=4, bombs=1, rainbows=1, peak=(3, 4), tip="bomb")),
+    (26, 45, dict(base=5, bombs=1, keys=1, seals=2, rainbows=2, peak=(3, 4), tip="key")),
+    (46, 65, dict(base=5, bombs=1, keys=1, seals=3, ice=2, rainbows=2, peak=(4, 5), tip="ice")),
+    (66, 85, dict(base=6, bombs=2, keys=1, seals=3, ice=3, rainbows=2, pins=1, peak=(4, 5), tip="pin")),
+    (86, 100, dict(base=6, bombs=2, keys=2, seals=4, ice=3, rainbows=3, pins=1, peak=(4, 5), tip="mix")),
 ]
+
+# 노말 — 30~50타일 · 4층 · 1판부터 진짜 퍼즐(장애물·봉인이 초반부터).
+NORMAL_BANDS = [
+    (1, 20, dict(base=4, bombs=1, keys=1, seals=2, ice=2, rainbows=1, pins=1, chests=1,
+                 peak=(4, 5), tip="mix")),
+    (21, 45, dict(base=5, bombs=2, keys=2, seals=3, ice=3, rainbows=1, pins=2, chests=1,
+                  peak=(4, 6), tip="mix")),
+    (46, 70, dict(base=5, bombs=2, keys=2, seals=4, ice=4, rainbows=2, pins=2, chests=2,
+                  teleports=1, peak=(5, 6), tip="tight")),
+    (71, 100, dict(base=6, bombs=2, keys=3, seals=5, ice=5, rainbows=2, pins=3, chests=2,
+                   teleports=1, peak=(5, 6), tip="final")),
+]
+
+# 하드 — 38~59타일 · 4층 · 1판부터 모든 기믹과 깊은 겹침.
+HARD_BANDS = [
+    (1, 20, dict(base=6, bombs=1, keys=1, seals=3, ice=3, rainbows=1, pins=1, chests=1,
+                 teleports=1, peak=(5, 6), tip="hard")),
+    (21, 45, dict(base=6, bombs=2, keys=2, seals=4, ice=4, rainbows=2, pins=2, chests=2,
+                  teleports=1, peak=(5, 6), tip="hard")),
+    (46, 70, dict(base=6, bombs=2, keys=2, seals=5, ice=5, rainbows=2, pins=3, chests=2,
+                  teleports=2, peak=(5, 6), tip="tight")),
+    (71, 100, dict(base=6, bombs=3, keys=3, seals=6, ice=6, rainbows=3, pins=3, chests=3,
+                   teleports=2, peak=(6, 7), tip="final")),
+]
+
+DIFF_BANDS = {"easy": EASY_BANDS, "normal": NORMAL_BANDS, "hard": HARD_BANDS}
+FEAT_KEYS = ("bombs", "keys", "seals", "rainbows", "teleports", "ice", "pins", "chests")
 
 NAMES = [
     "첫 번째 룬", "다섯 빛 조각", "여섯 룬의 방", "겹친 유적", "두 겹의 비밀",
@@ -113,28 +138,28 @@ TIPS = {
     "pin": "금속 핀은 연결된 유물을 모두 치우면 함께 풀려요. 핀이 덮은 아래가 열립니다.",
     "chest": "저주받은 상자는 정해진 횟수만큼 3매치를 하면 열려요. 열려야 아래가 드러납니다.",
     "mix": "장애물이 겹치면 순서가 전부예요. 열쇠·폭발·매치를 아껴 쓰세요.",
+    "hard": "봉인·얼음·핀·상자·순간이동이 처음부터 모두 나와요. 덮인 유물을 먼저 드러내고, 슬롯 일곱 칸을 늘 세면서 고르세요.",
     "tight": "슬롯 압박이 심한 구간이에요. 3개를 모을 수 있는 유물부터 정확히 고르세요.",
     "limit": "이번 유적은 행동 수가 정해져 있어요. 남은 수를 보며 최선의 한 수만 두세요.",
     "final": "모든 봉인이 모였습니다. 하나씩 풀어 유적의 심장을 여세요.",
 }
 
-# 구간 이름 (스테이지 목록의 챕터 머리글)
+# 구간 이름 (스테이지 목록의 챕터 머리글) — 세 난이도 공통, js/ui.js 와 같게 유지
 CHAPTERS = [
     (1, 10, "입문 · 룬의 기초"),
-    (11, 20, "폭발 룬과 열쇠"),
-    (21, 30, "무지개와 순간이동"),
-    (31, 45, "얼음과 금속 핀"),
+    (11, 25, "봉인과 열쇠"),
+    (26, 45, "얼음과 겹겹의 유적"),
     (46, 60, "복합 장애물"),
     (61, 80, "높은 탑 · 슬롯 압박"),
     (81, 100, "복합 봉인 · 최종 구간"),
 ]
 
 
-def band_of(no):
-    for a, b, f in BANDS:
+def band_of(diff, no):
+    for a, b, f in DIFF_BANDS[diff]:
         if a <= no <= b:
             return dict(f)
-    return {}
+    return dict(base=3)
 
 
 def chapter_of(no):
@@ -145,55 +170,35 @@ def chapter_of(no):
 
 
 def feature_counts(diff, no):
-    f = band_of(no)
-    sc = DIFF_CFG[diff]["obstacle_scale"]
-    out = dict(bombs=0, keys=0, seals=0, rainbows=0, teleports=0, ice=0, pins=0, chests=0)
-    for k, v in f.items():
-        if k in ("seals", "ice", "pins", "chests"):
-            v = int(round(v * sc)) if sc != 1.0 else v
-            if v <= 0 and f.get(k):
-                v = 1
-        if k == "teleports":
-            v = min(v, 1) if diff == "easy" else v
-            if diff == "hard" and v:
-                v = min(2, v)
-        if k == "rainbows" and diff == "easy":
-            v = min(v, 3)
-        if k == "bombs" and diff != "hard":
-            v = min(v, 2)
-        out[k] = v
+    """그 스테이지에 쓸 기본 유물 종류 수와 기믹 개수."""
+    f = band_of(diff, no)
+    out = {k: int(f.get(k, 0)) for k in FEAT_KEYS}
+    out["base"] = max(3, min(6, int(f.get("base", 3))))
     return out
 
 
 def layer_plan(diff, no):
-    """[L0, L1, L2, L3] 비율."""
+    """[L0, L1, L2, L3] 비율 — 층 수 자체가 난이도 계단이 된다."""
     if diff == "easy":
-        if no <= 5:
-            return [1, 0, 0, 0]
-        if no <= 25:
-            return [0.74, 0.26, 0, 0]
-        if no <= 55:
-            return [0.58, 0.30, 0.12, 0]
-        return [0.52, 0.28, 0.20, 0]
-    if diff == "normal":
-        if no <= 4:
-            return [1, 0, 0, 0]
-        if no <= 20:
+        if no <= 15:      # 2층
             return [0.64, 0.36, 0, 0]
-        if no <= 45:
-            return [0.52, 0.30, 0.18, 0]
-        if no <= 80:
-            return [0.44, 0.28, 0.18, 0.10]
+        if no <= 45:      # 3층
+            return [0.54, 0.30, 0.16, 0]
+        if no <= 75:
+            return [0.48, 0.30, 0.22, 0]
+        return [0.44, 0.28, 0.28, 0]
+    if diff == "normal":
+        if no <= 20:      # 4층
+            return [0.46, 0.28, 0.18, 0.08]
+        if no <= 60:
+            return [0.42, 0.28, 0.20, 0.10]
+        return [0.38, 0.26, 0.22, 0.14]
+    # hard — 1판부터 4층
+    if no <= 25:
         return [0.40, 0.26, 0.20, 0.14]
-    if no <= 3:
-        return [1, 0, 0, 0]
-    if no <= 12:
-        return [0.62, 0.38, 0, 0]
-    if no <= 35:
-        return [0.46, 0.30, 0.24, 0]
-    if no <= 70:
-        return [0.40, 0.26, 0.20, 0.14]
-    return [0.36, 0.26, 0.22, 0.16]
+    if no <= 65:
+        return [0.36, 0.26, 0.22, 0.16]
+    return [0.34, 0.24, 0.22, 0.20]
 
 
 def tile_total(diff, no):
@@ -364,7 +369,7 @@ def make_stage(diff, no, seed):
         key_idx = set(pick_from_range(base_order, 0.16, 0.52, feats["keys"], special_idx, rng))
         special_idx |= key_idx
     if feats["teleports"]:
-        teleport_idx = set(pick_from_range(base_order, 0.30, 0.62, feats["teleports"], special_idx, rng))
+        teleport_idx = set(pick_from_range(base_order, 0.10, 0.40, feats["teleports"], special_idx, rng))
         special_idx |= teleport_idx
 
     # 2) 장애물 자리: 아래를 적게 덮고, 순서상 뒤쪽
@@ -397,7 +402,7 @@ def make_stage(diff, no, seed):
 
     # 4) 기본 유물 타입 배정 (순서대로 3개씩 같은 타입)
     base_seq = [i for i in order if i not in special_idx]
-    present = min(6, DIFF_CFG[diff]["types_start"] + no // DIFF_CFG[diff]["types_step"])
+    present = feats["base"]
     pool = list(BASE_TYPES[: max(3, present)])
 
     m_triples = len(base_seq) // 3
@@ -473,29 +478,37 @@ def make_stage(diff, no, seed):
     for k, i in enumerate(sorted(seal_idx)):
         tiles[i]["seal"] = key_colors[k % len(key_colors)]
 
-    # 10) 순간이동 룬 — 앞쪽/뒤쪽의 봉인 없는 기본 유물 두 개를 맞바꾼다
-    plain_base = [j for j in base_positions if "seal" not in tiles[j] and "ice" not in tiles[j]]
+    # 10) 순간이동 룬 — 룬보다 **뒤에** 나오는 기본 유물 두 개를 맞바꾼다.
+    #     둘 다 아직 살아 있어야 실제로 자리가 바뀌므로 앞쪽 유물을 고르면 안 된다.
+    #     (앞쪽 유물은 룬을 집을 때쯤 이미 치워져 룬이 그냥 사라진다.)
+    plain_base = [j for j in base_positions
+                  if "seal" not in tiles[j] and "ice" not in tiles[j]
+                  and tiles[j]["t"] in BASE_TYPES]
     for i in sorted(teleport_idx):
-        early = [j for j in plain_base if order_pos.get(j, 0) < len(order) * 0.32]
-        late = [j for j in plain_base if order_pos.get(j, 0) > len(order) * 0.52]
-        if not early:
-            early = plain_base
-        if not late:
-            late = plain_base
+        oi = order_pos.get(i, 0)
+        near = [j for j in plain_base if oi < order_pos.get(j, 0) <= oi + 8]
+        far = [j for j in plain_base if order_pos.get(j, 0) > max(oi + 10, len(order) * 0.55)]
+        if not near:
+            near = [j for j in plain_base if order_pos.get(j, 0) > oi]
+        if not far:
+            far = [j for j in plain_base if order_pos.get(j, 0) > oi]
         pair = None
-        for a in rng.sample(early, len(early)):
-            for b in rng.sample(late, len(late)):
-                if a != b:
-                    pair = (a, b)
-                    break
-            if pair:
+        for a in rng.sample(near, len(near)):
+            cand = [b for b in far if b != a and tiles[b]["t"] != tiles[a]["t"]]
+            if cand:
+                pair = (a, cand[rng.randrange(len(cand))])
                 break
         if pair:
             tiles[i]["swap"] = [pair[0], pair[1]]
         else:
-            # 맞바꿀 두 유물이 없으면 이 룬은 기본 유물로 바꾼다 (검증에서 다시 판정)
-            tiles[i] = {"c": tiles[i]["c"], "r": tiles[i]["r"], "l": tiles[i]["l"],
-                        "t": base_types_present[0] if base_types_present else "flame"}
+            # 그래도 쌍을 못 찾으면(거의 없음) 봉인·얼음 없는 기본 유물 아무 둘
+            rest = [j for j in plain_base if j != i]
+            if len(rest) >= 2:
+                a, b = rng.sample(rest, 2)
+                tiles[i]["swap"] = [a, b]
+            else:
+                tiles[i] = {"c": tiles[i]["c"], "r": tiles[i]["r"], "l": tiles[i]["l"],
+                            "t": base_types_present[0] if base_types_present else "flame"}
 
     # 11) 금속 핀 — 연결 유물은 앞쪽(곧 사라질) 기본 유물
     early_base = [i for i in base_seq if order_pos.get(i, 0) < len(order) * 0.32
@@ -523,23 +536,10 @@ def stage_spec(diff, no, tiles, res):
     star2 = matches * 100 + cfg["star_bonus"]
     limit = None
     if (diff == "hard" and no >= 61) or (diff == "normal" and no >= 81):
-        limit = max(res["moves"] + 6, int(res["moves"] * 1.2))
-    tip = TIPS["base"]
-    for key, rng_ in (("chest", (41, 45)), ("pin", (38, 40)), ("ice", (31, 37)),
-                      ("teleport", (26, 30)), ("rainbow", (21, 25)), ("key", (16, 20)),
-                      ("bomb", (11, 15))):
-        if rng_[0] <= no <= rng_[1]:
-            tip = TIPS[key]
-            break
-    else:
-        if no >= 81:
-            tip = TIPS["final"]
-        elif no >= 61:
-            tip = TIPS["limit"] if limit else TIPS["tight"]
-        elif no >= 46:
-            tip = TIPS["mix"]
-        elif no >= 6:
-            tip = TIPS["layer"]
+        limit = max(res["moves"] + 4, int(res["moves"] * 1.15))
+    tip = TIPS[band_of(diff, no).get("tip", "base")]
+    if limit:
+        tip = TIPS["limit"]
     return {
         "id": 0,
         "difficulty": diff,
@@ -556,16 +556,27 @@ def stage_spec(diff, no, tiles, res):
 
 
 def min_peak_for(diff, no):
-    a, b, c = DIFF_CFG[diff]["min_peak"]
-    if no <= 3:
-        return a
-    if no <= 10:
-        return b
-    return c
+    """그 구간 스테이지가 지켜야 하는 슬롯 피크 범위 (하한, 상한).
+
+    하한은 '슬롯이 실제로 조여 오는가', 상한은 '마지막 칸까지 몰리는 불공평한 판은 아닌가'
+    를 뜻한다. 탐욕 플레이 통과 여부와 함께 난이도 계단을 만든다.
+    """
+    lo, hi = band_of(diff, no).get("peak", (3, 6))
+    return int(lo), int(hi)
 
 
-def try_stage(diff, no, attempts=90, verbose=False):
+def try_stage(diff, no, attempts=150, verbose=False):
+    """조건을 만족하는 판이 나올 때까지 시드만 바꿔 다시 만든다.
+
+    조건: ① 솔버가 클리어 경로를 찾을 것 ② 슬롯 피크 ≥ 구간 하한
+          ③ 노말·하드는 '탐욕 플레이'로 클리어되지 않을 것 (한 수 앞을 보게)
+    마지막 20번은 조건을 풀어(relaxed) 반드시 한 판은 내놓는다.
+    """
     t0 = time.time()
+    cfg = DIFF_CFG[diff]
+    lo_peak, hi_peak = min_peak_for(diff, no)
+    need_gf = bool(cfg["greedy_from"] and no >= cfg["greedy_from"])
+    relax_from = attempts - 20
     for k in range(attempts):
         seed = (no * 7919 + k * 104729 + (DIFFICULTIES.index(diff) + 1) * 3571)
         tiles = make_stage(diff, no, seed)
@@ -576,29 +587,43 @@ def try_stage(diff, no, attempts=90, verbose=False):
             p = Puzzle(stage)
         except Exception:
             continue
-        r = p.solve(node_limit=90000, time_limit=2.0)
+        r = p.solve(node_limit=200000, time_limit=3.0)
         if not r["solved"]:
             continue
-        if r["peak"] < min_peak_for(diff, no) and k < attempts - 10:
+        relaxed = k >= relax_from
+        if not relaxed and not (lo_peak <= r["peak"] <= hi_peak):
             continue
+        greedy = p.greedy_clear()
+        if not relaxed and need_gf and greedy:
+            continue
+        if p.has_teleport:
+            tp_total, tp_ok = p.teleport_quality(r["path"])
+            if not relaxed and tp_ok < tp_total:
+                continue
+        meta = dict(tries=k + 1, secs=time.time() - t0, relaxed=relaxed,
+                    peak=r["peak"], nodes=r["nodes"], greedy=greedy)
         if verbose:
-            print("    %s-%d seed#%d peak=%d moves=%d nodes=%d" % (diff, no, k, r["peak"], r["moves"], r["nodes"]))
-        return stage_spec(diff, no, tiles, r), k + 1, time.time() - t0
-    return None, attempts, time.time() - t0
+            print("    %s-%d seed#%d peak=%d moves=%d nodes=%d greedy=%s" % (
+                diff, no, k, r["peak"], r["moves"], r["nodes"], greedy))
+        return stage_spec(diff, no, tiles, r), meta
+    return None, dict(tries=attempts, secs=time.time() - t0, relaxed=False,
+                      peak=0, nodes=0, greedy=None)
 
 
 def worker(job):
     diff, no, verbose = job
-    spec, tries, secs = try_stage(diff, no, verbose=verbose)
+    spec, meta = try_stage(diff, no, verbose=verbose)
     if spec is None:
-        return diff, no, None, tries, secs
-    return diff, no, spec, tries, secs
+        return diff, no, None, meta
+    return diff, no, spec, meta
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--diff", choices=list(DIFFICULTIES) + ["all"], default="all")
     ap.add_argument("--only", default=None, help="예: hard-37")
+    ap.add_argument("--from-no", type=int, default=1, help="이 번호부터 다시 만들기 (구간 재생성)")
+    ap.add_argument("--to-no", type=int, default=100, help="이 번호까지 다시 만들기")
     ap.add_argument("--dry", action="store_true")
     ap.add_argument("--verbose", action="store_true")
     ap.add_argument("--jobs", type=int, default=4)
@@ -611,6 +636,8 @@ def main(argv=None):
         for no in range(1, 101):
             if args.only and args.only != "%s-%d" % (d, no):
                 continue
+            if not (args.from_no <= no <= args.to_no):
+                continue
             jobs.append((d, no, args.verbose))
 
     if not jobs:
@@ -621,23 +648,28 @@ def main(argv=None):
     results = {}
     if args.jobs > 1 and len(jobs) > 1:
         with mp.Pool(args.jobs) as pool:
-            for diff, no, spec, tries, secs in pool.imap_unordered(worker, jobs):
-                results[(diff, no)] = (spec, tries, secs)
+            for diff, no, spec, meta in pool.imap_unordered(worker, jobs):
+                results[(diff, no)] = (spec, meta)
                 mark = "OK " if spec else "FAIL"
                 if spec:
-                    print("%s %-6s %3d  tiles=%2d tries=%2d %5.2fs  moves=%2d" % (
-                        mark, diff, no, len(spec["tiles"]), tries, secs, spec["par"]))
+                    print("%s %-6s %3d  tiles=%2d kinds=%2d peak=%d tries=%2d%s %5.2fs  moves=%2d" % (
+                        mark, diff, no, len(spec["tiles"]), len({t["t"] for t in spec["tiles"]}),
+                        meta["peak"], meta["tries"], " ~" if meta["relaxed"] else " ",
+                        meta["secs"], spec["par"]))
                 else:
-                    print("%s %-6s %3d  (%d tries, %.1fs)" % (mark, diff, no, tries, secs))
+                    print("%s %-6s %3d  (%d tries, %.1fs)" % (mark, diff, no, meta["tries"], meta["secs"]))
                 sys.stdout.flush()
     else:
         for job in jobs:
-            diff, no, spec, tries, secs = worker(job)
-            results[(diff, no)] = (spec, tries, secs)
+            diff, no, spec, meta = worker(job)
+            results[(diff, no)] = (spec, meta)
             print("%s %-6s %3d" % ("OK " if spec else "FAIL", diff, no))
 
     failed = [k for k, v in results.items() if v[0] is None]
+    relaxed = sorted(k for k, v in results.items() if v[0] is not None and v[1]["relaxed"])
     print("\n%d/%d generated in %.1fs" % (len(jobs) - len(failed), len(jobs), time.time() - t0))
+    if relaxed:
+        print("relaxed (조건 미달로 통과): %s" % (relaxed,))
     if failed:
         print("FAILED:", failed, file=sys.stderr)
         return 1
@@ -647,25 +679,27 @@ def main(argv=None):
     data = {"schemaVersion": 2, "gameId": "runebreak",
             "board": {"cols": 5, "rows": 6, "unit": 2, "layers": 4},
             "difficulties": {}}
+    # 한 구간만 다시 만들어도 나머지는 기존 파일에서 그대로 가져온다
+    old = None
+    if os.path.exists(args.out) and (args.diff != "all" or args.from_no != 1 or args.to_no != 100
+                                     or args.only):
+        with open(args.out, "r", encoding="utf-8") as fp:
+            old = json.load(fp)
     gid = 1
     for d in DIFFICULTIES:
         arr = []
         for no in range(1, 101):
-            spec = results[(d, no)][0]
+            spec = results.get((d, no), (None,))[0]
+            if spec is None:
+                keep = (old or {}).get("difficulties", {}).get(d) or []
+                if len(keep) < no:
+                    print("missing %s-%d and no saved stage to keep" % (d, no), file=sys.stderr)
+                    return 1
+                spec = keep[no - 1]
             spec["id"] = gid
             gid += 1
             arr.append(spec)
         data["difficulties"][d] = arr
-
-    if args.only:
-        # 기존 파일에서 한 판만 교체
-        with open(args.out, "r", encoding="utf-8") as fp:
-            old = json.load(fp)
-        d, no = args.only.split("-")
-        no = int(no)
-        idx = no - 1
-        old["difficulties"][d][idx] = data["difficulties"][d][idx]
-        data = old
 
     os.makedirs(os.path.dirname(args.out), exist_ok=True)
     with open(args.out, "w", encoding="utf-8") as fp:

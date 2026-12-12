@@ -148,7 +148,7 @@ def main():
         check(page.locator(".diff-tab").count() == 3, "난이도 탭 3개 (이지/노말/하드)")
         check(page.locator(".stage-card").count() == 100, "이지 스테이지 카드 100개")
         check(page.locator(".stage-card.locked").count() == 99, "잠긴 카드 99개")
-        check(page.locator(".chapter").count() == 7, "챕터 7구간")
+        check(page.locator(".chapter").count() == 6, "챕터 6구간")
         shot(page, "01-select-easy.png")
 
         page.locator('.diff-tab[data-diff="normal"]').click()
@@ -260,18 +260,39 @@ def main():
 
         page.evaluate("RB.UI.openStageAt('normal', 21)")
         page.wait_for_timeout(400)
-        check(page.evaluate("RB.Engine.rs.tiles.filter(t=>t.type==='rainbow').length") >= 2, "normal-21 무지개 수정")
+        check(page.evaluate("RB.Engine.rs.tiles.filter(t=>t.type==='rainbow').length") >= 1, "normal-21 무지개 수정")
         shot(page, "10-rainbow.png")
 
-        page.evaluate("RB.UI.openStageAt('easy', 27)")
+        page.evaluate("RB.UI.openStageAt('normal', 46)")
         page.wait_for_timeout(400)
         tp = page.evaluate("""() => {
             const t = RB.Engine.rs.tiles.find(t => t.type === 'teleport');
             return t ? {id: t.id, swap: t.swap, avail: RB.Rules.isAvailable(RB.Engine.rs, t)} : null;
         }""")
-        check(tp is not None, "easy-27 순간이동 룬")
+        check(tp is not None, "normal-46 순간이동 룬")
         if tp:
-            check(tp["avail"], "easy-27 순간이동 룬이 바로 선택 가능")
+            # 덮여 있으면 드러날 때까지 푼다 (순간이동 룬은 중반에 배치된다)
+            guard = 0
+            while tp and not tp["avail"] and guard < 40:
+                guard += 1
+                step = page.evaluate("""() => {
+                    const st = RB.Engine.rs;
+                    const r = RB.Solver.solve(st, {nodeLimit: 120000, timeLimit: 2500});
+                    if (!r.solved || !r.path.length) return null;
+                    const t = st.tiles[r.path[0]];
+                    return { id: t.id, x: t.c, y: t.r };
+                }""")
+                if not step:
+                    break
+                pt = tile_center(page, step["id"])
+                page.mouse.click(pt["x"], pt["y"])
+                wait_playing(page)
+                tp = page.evaluate("""() => {
+                    const t = RB.Engine.rs.tiles.find(t => t.type === 'teleport');
+                    return t ? {id: t.id, swap: t.swap, avail: RB.Rules.isAvailable(RB.Engine.rs, t)} : null;
+                }""")
+            check(tp is None or tp["avail"], "normal-46 순간이동 룬 선택 가능")
+            inv_before = page.evaluate("RB.Engine.rs.inv.length")
             types_before = page.evaluate("(p) => [RB.Engine.rs.tiles[p[0]].type, RB.Engine.rs.tiles[p[1]].type]", tp["swap"])
             pt = tile_center(page, tp["id"])
             page.mouse.click(pt["x"], pt["y"])
@@ -279,10 +300,10 @@ def main():
             types_after = page.evaluate("(p) => [RB.Engine.rs.tiles[p[0]].type, RB.Engine.rs.tiles[p[1]].type]", tp["swap"])
             check(types_after[0] == types_before[1] and types_after[1] == types_before[0],
                   "순간이동으로 두 유물 자리 교환 (%s→%s)" % (types_before, types_after))
-            check(page.evaluate("RB.Engine.rs.inv.length") == 0, "순간이동 룬은 슬롯을 차지하지 않음")
+            check(page.evaluate("RB.Engine.rs.inv.length") == inv_before, "순간이동 룬은 슬롯을 차지하지 않음")
             check(not page.evaluate("RB.Engine.tile(%d).alive" % tp["id"]), "순간이동 룬은 보드에서 사라짐")
         shot(page, "11-teleport.png")
-        ok_tp = play_stage(page, "normal", 26, shot_prefix="12")
+        ok_tp = play_stage(page, "normal", 47, shot_prefix="12")
         check(ok_tp, "순간이동 스테이지 클리어")
 
         page.evaluate("RB.UI.openStageAt('normal', 31)")
