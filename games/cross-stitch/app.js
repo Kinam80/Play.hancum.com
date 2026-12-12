@@ -1605,7 +1605,7 @@
     return m >= 38 ? 'l' : (m >= 28 ? 'm' : 's');
   }
   var SIZE_LABEL = { s: '작음', m: '보통', l: '큼' };
-  var DATA_V = '20261212q';            // 도안 파일이 바뀌면 이 값을 올린다 (캐시 무효화)
+  var DATA_V = '20261212r';            // 도안 파일이 바뀌면 이 값을 올린다 (캐시 무효화)
   function ensurePattern(p) {
     if (p.grid) return Promise.resolve(p);
     if (p._loading) return p._loading;
