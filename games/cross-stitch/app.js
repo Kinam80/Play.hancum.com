@@ -2457,6 +2457,8 @@
     }
 
     var ended = false;
+    // 한 칸짜리는 걸음이 없어 순식간에 끝난다 — 실을 바로 걷지 않고 잠깐 한 땀 위에 두었다 보낸다 (1칸 탭도 약 1초)
+    var holdMs = steps > 1 ? 0 : Math.round(clamp(totalMs * 0.55, 0, 700));
     function endWave() {
       if (ended) return;
       ended = true;
@@ -2464,7 +2466,7 @@
       var tEnd = now();
       for (var s1 = 0; s1 < strands.length; s1++) {
         var q1 = strands[s1];
-        if (q1 && q1.owner === waveId) { q1.owner = 0; q1.lastTargetAt = tEnd; }
+        if (q1 && q1.owner === waveId) { q1.owner = 0; q1.lastTargetAt = tEnd + holdMs; }
       }
     }
 
