@@ -2444,6 +2444,8 @@
     // 탭한 순간부터 마지막 칸까지가 fillSweepMs(n) 이 되게 — 실이 날아가는 시간만큼 물결을 당긴다
     var spanMs = Math.max(240, totalMs - flyMs);
     if (steps > 1) STEP_MS = clamp(spanMs / (steps - 1), 40, 1200);
+    // 한 칸짜리는 걸음이 없어 순식간에 끝난다 — 실을 바로 걷지 않고 잠깐 한 땀 위에 두었다 보낸다 (1칸 탭도 약 1초)
+    var holdMs = steps > 1 ? 0 : Math.round(clamp(totalMs * 0.55, 0, 700));
     fx.lastWave = { n: nCells, steps: steps, stepMs: Math.round(STEP_MS), ms: Math.round((steps - 1) * STEP_MS), total: totalMs, fly: Math.round(flyMs) };
     // 이 물결이 끝날 때까지는 실의 주인을 놓지 않는다 (5초짜리 물결도 중간에 실이 사라지면 안 된다)
     var ownerUntil = now() + flyMs + (steps - 1) * STEP_MS + 900;
@@ -2453,12 +2455,10 @@
     var ac = S.settings.sound ? ensureAudio() : null;
     if (ac) {
       var at = ac.currentTime + 0.03 + flyMs / 1000;
-      playWave(at, Math.max(0.2, ((steps - 1) * STEP_MS) / 1000));
+      playWave(at, Math.max(0.2, ((steps - 1) * STEP_MS + holdMs) / 1000));
     }
 
     var ended = false;
-    // 한 칸짜리는 걸음이 없어 순식간에 끝난다 — 실을 바로 걷지 않고 잠깐 한 땀 위에 두었다 보낸다 (1칸 탭도 약 1초)
-    var holdMs = steps > 1 ? 0 : Math.round(clamp(totalMs * 0.55, 0, 700));
     function endWave() {
       if (ended) return;
       ended = true;
