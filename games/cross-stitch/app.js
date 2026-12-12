@@ -999,7 +999,7 @@
   }
 
   /* ------------------------------------------------------------ 효과 */
-  var fx = { ctx: null, dpr: 1, running: false, pulls: [], confetti: [], pulses: [], lastWave: null };
+  var fx = { ctx: null, dpr: 1, running: false, pulls: [], confetti: [], pulses: [], sparkles: [], lastWave: null };
 
   function startFx() {
     if (fx.running) return;
@@ -1010,51 +1010,102 @@
   // 화면을 옮길 때 남아 있던 실 가닥은 지운다
   function clearThreads() {
     fx.pulls.length = 0;
+    fx.sparkles.length = 0;
+  }
+
+  /* 한 칸이 다 놓인 자리에 남는 반짝임 — '짜라랑'.
+     실끝이 그 칸을 떠나 다음 칸으로 넘어가는 동안, 놓인 X 위에 또렷한 흰 X 와 부드러운 흰 빛이
+     번졌다가 0.3초에 걸쳐 잦아든다. 실이 지나간 자리에 3~6칸짜리 반짝이는 꼬리가 남는다. */
+  var SPARKLE_MS = 300;
+  function sparkleCell(idx) {
+    if (!G || idx < 0) return;
+    if (fx.sparkles.length > 160) fx.sparkles.shift();
+    var pos = cellScreenPos(idx);
+    fx.sparkles.push({ x: pos.x, y: pos.y, s: CELL * view.zoom, t0: now() });
+    startFx();
+  }
+
+  function drawSparkle(ctx, sp, t) {
+    var p = clamp((t - sp.t0) / SPARKLE_MS, 0, 1);
+    if (p >= 1) return;
+    var a = Math.pow(1 - p, 1.35);                 // 서서히 잦아든다 (처음이 가장 밝다)
+    var s = sp.s * (0.82 + 0.42 * easeOut(p));     // 살짝 번지며 사라진다
+    var cx = sp.x, cy = sp.y, h = s * 0.34;
+
+    // ① 칸을 덮는 부드러운 흰 빛
+    var rg = ctx.createRadialGradient(cx, cy, 0, cx, cy, s * 0.82);
+    rg.addColorStop(0, 'rgba(255,255,255,' + (0.52 * a) + ')');
+    rg.addColorStop(0.42, 'rgba(255,253,246,' + (0.20 * a) + ')');
+    rg.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.beginPath();
+    ctx.arc(cx, cy, s * 0.82, 0, Math.PI * 2);
+    ctx.fillStyle = rg;
+    ctx.fill();
+
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    // ② 놓인 한 땀과 같은 기울기의 또렷한 흰 X
+    ctx.strokeStyle = 'rgba(255,255,255,' + (0.96 * a) + ')';
+    ctx.lineWidth = Math.max(1.3, s * 0.12);
+    ctx.beginPath();
+    ctx.moveTo(cx - h, cy - h); ctx.lineTo(cx + h, cy + h);
+    ctx.moveTo(cx + h, cy - h); ctx.lineTo(cx - h, cy + h);
+    ctx.stroke();
+    // ③ X 가운데의 작은 빛무리 + 짧은 십자 광선 (앞쪽에서만 또렷하다)
+    var glint = clamp(1 - p * 2.6, 0, 1);
+    if (glint > 0) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, s * 0.10 * (0.7 + glint * 0.6), 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,255,255,' + (0.9 * glint) + ')';
+      ctx.fill();
+      var ray = s * 0.46 * (0.6 + 0.4 * easeOut(p));
+      ctx.strokeStyle = 'rgba(255,255,255,' + (0.55 * glint) + ')';
+      ctx.lineWidth = Math.max(1, s * 0.05);
+      ctx.beginPath();
+      ctx.moveTo(cx - ray, cy); ctx.lineTo(cx + ray, cy);
+      ctx.moveTo(cx, cy - ray); ctx.lineTo(cx, cy + ray);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   /* 아래 실타래에서 실이 스르륵 딸려 올라오는 효과.
      쏘아 보내는 궤적이나 반짝임 대신, 여유 있게 늘어진 실 가닥이 천천히 뽑혀 나와
      한 땀에 닿으면 천으로 스며들듯 사그라진다. */
-  var THREAD_ABSORB = 190; // 물결이 끝난 뒤 실꼬리가 마지막 한 땀 속으로 따라 들어가는 시간
+  var THREAD_ABSORB = 84;  // 물결이 끝난 뒤 실꼬리가 마지막 한 땀 속으로 따라 들어가는 시간 (죽은 꼬리 없이 0.1초 안)
   var THREAD_IDLE = 140;   // 손을 멈추고 이만큼 지나면 실꼬리가 한 땀 속으로 들어간다
-  var THREAD_IDLE_OWNED = 900; // 물결이 도는 동안 쓰는 실은 이만큼 손이 없으면 주인을 놓아 준다 (물결이 7초까지 길어져도 안전하게, 실제로는 p.ownerUntil 이 먼저다)
+  var THREAD_IDLE_OWNED = 900; // 물결이 도는 동안 쓰는 실은 이만큼 손이 없으면 주인을 놓아 준다 (물결이 4초까지 길어져도 안전하게, 실제로는 p.ownerUntil 이 먼저다)
   /* 한두 칸짜리 탭은 '톡' 하고 끝난다 — 실이 거의 머물지 않고 바로 한 땀 속으로 스며든다.
-     (비행 36 + 머물기 10 + 흡수 36 = 0.08초. 프레임 한두 장(16~34ms)이 붙는 몫을 빼고 잡아 실측 1칸 ~0.12초.) */
+     (비행 34 + 머물기 10 + 흡수 40 = 0.084초. 프레임 한두 장(16~34ms)이 붙는 몫을 빼고 잡아 실측 1칸 ~0.12초.) */
   var THREAD_HOLD_SMALL = 10;   // 한두 칸: 마지막 칸에 닿은 뒤 머무는 시간
-  var THREAD_ABSORB_SMALL = 36; // 한두 칸: 실꼬리가 사라지는 시간
-  var THREAD_FLY_SMALL = 36;    // 한두 칸: 실타래→첫 칸 비행 시간 상한 (멀어도 36ms)
-  /* 3~45칸은 물결이 빨라진 만큼 꼬리도 짧게 — 140+190ms 를 그대로 두면 0.5초짜리 물결에
-     칸이 다 놓인 뒤 0.33초가 아무 일 없이 남는다(죽은 꼬리). 84+128ms 로 줄인다. */
-  var THREAD_HOLD_MID = 84;     // 3~45칸: 마지막 칸에 닿은 뒤 머무는 시간
-  var THREAD_ABSORB_MID = 128;  // 3~45칸: 실꼬리가 사라지는 시간
-  var THREAD_FLY_MIN = 48; // 실타래→첫 칸 비행 시간 (가까울 때)
-  var THREAD_FLY_MAX = 96; // (멀 때) — 큰 덩어리도 첫 칸까지는 금방 닿는다
-  var THREAD_FLY_RATE = 0.17; // 1px 당 ms
-  var MAX_STRANDS_PER_COLOR = 5; // 한 실타래에서 동시에 나오는 가닥 수 상한 (넘으면 거의 다 끝난 물결의 가닥을 넘겨받는다)
+  var THREAD_ABSORB_SMALL = 40; // 한두 칸: 실꼬리가 사라지는 시간
+  var THREAD_FLY_SMALL = 34;    // 한두 칸: 실타래→첫 칸 비행 시간 상한 (멀어도 34ms)
+  /* 1칸 = 34 + 10 + 40 = 84ms 에 프레임 몫을 더해 실측 ~0.12초. */
+  /* 물결(3칸~)의 꼬리 — 마지막 칸에 닿은 뒤 머물기 12ms + 흡수 72ms = 0.084초만 두고 곧바로 사라진다.
+     (2026-12-12 4차: 참고 영상에는 칸이 다 놓인 뒤 아무 일 없이 남는 시간이 없다) */
+  var THREAD_HOLD_WAVE = 12;    // 3칸~: 마지막 칸에 닿은 뒤 머무는 시간
+  var THREAD_ABSORB_WAVE = 72;  // 3칸~: 실꼬리가 사라지는 시간
+  var THREAD_FLY_MIN = 66; // 실타래→첫 칸 비행 시간 (가까울 때)
+  var THREAD_FLY_MAX = 90; // (멀 때) — 큰 덩어리도 첫 칸까지는 금방 닿는다
+  var THREAD_FLY_RATE = 0.16; // 1px 당 ms
+  var MAX_STRANDS_PER_COLOR = 5; // 한 실타래에서 동시에 나오는 가닥 수 상한 (지금은 한 물결 = 한 가닥)
   function flyMsFor(dist) { return clamp(dist * THREAD_FLY_RATE, THREAD_FLY_MIN, THREAD_FLY_MAX); }
 
-  /* 물결이 번지는 전체 시간 — 칸이 많을수록 오래, 실이 화면을 스르르르 훑고 지나가게.
-     (2026-12-12 불보라님 3차 기준 "전부 다 조금씩 빨리") 한두 칸은 손끝에서 톡 놓이듯 0.1~0.14초,
-     작은·중간 덩어리는 0.45~0.8초, 큰 덩어리 60~260칸은 1.3~3.8초로 앞당긴다.
-     [칸수, ms] — 1칸 80 · 2칸 105 · 3칸 420 · 10칸 500 · 15칸 600 · 35칸 680 · 45칸 780 ·
-     60칸 1300 · 100칸 2600 · 170칸 3500 · 260칸+ 3800(상한 4.0초).
-     값은 '탭한 순간 → 실이 마지막 칸 속으로 다 사라질 때까지'이며, 실측(390×844)은 1칸 0.12 ·
-     2칸 0.13 · 3칸 0.47 · 15칸 0.64 · 35칸 0.73 · 40칸 0.77 · 57칸 1.25 · 101칸 2.65 · 168칸 3.6초. */
-  var SWEEP_KNOTS = [[1, 80], [2, 105], [3, 420], [10, 500], [15, 600], [35, 680], [45, 780], [60, 1300], [100, 2600], [170, 3500], [260, 3800]];
-  var SWEEP_CAP_MS = 4000;                  // 아주 큰 덩어리도 4초를 넘기지 않는다
+  /* 물결이 번지는 속도 — 참고 영상 실측(2026-12-12 4차): 실 한 가닥이 한 칸에 50ms,
+     첫 칸까지 66~90ms(한두 칸은 34ms), 마지막 칸 뒤 0.084초면 끝.
+     즉 1칸 0.12초 · 4칸 0.30초 · 15칸 0.87초 · 30칸 1.62초 · 65칸 3.37초.
+     80칸을 넘으면 걸음만 부드럽게 줄여 전체가 3.8초(SWEEP_CAP_MS)를 넘지 않게 한다 (168칸 22ms/칸).
+     값은 '탭한 순간 → 실이 마지막 칸 속으로 다 사라질 때까지'다. */
+  var THREAD_STEP_MS = 50;    // 칸과 칸 사이 (1초에 20칸)
+  var THREAD_STEP_MIN = 16;   // 한 프레임보다 짧은 걸음은 의미가 없다
+  var SWEEP_CAP_MS = 3800;    // 아주 큰 덩어리도 3.8초를 넘기지 않는다
   function fillSweepMs(n) {
     n = clamp(Math.round(n || 1), 1, 4000);
-    var lg = Math.log(n) / Math.LN2;        // 칸 수는 로그 간격으로 이어야 작은 쪽이 촘촘하게 늘어난다
-    var i, a, b, k, v;
-    for (i = 0; i < SWEEP_KNOTS.length; i++) if (n <= SWEEP_KNOTS[i][0]) break;
-    if (i <= 0) v = SWEEP_KNOTS[0][1];
-    else if (i >= SWEEP_KNOTS.length) v = SWEEP_KNOTS[SWEEP_KNOTS.length - 1][1];
-    else {
-      a = SWEEP_KNOTS[i - 1]; b = SWEEP_KNOTS[i];
-      k = (lg - Math.log(a[0]) / Math.LN2) / (Math.log(b[0]) / Math.LN2 - Math.log(a[0]) / Math.LN2);
-      v = a[1] + (b[1] - a[1]) * k;
-    }
-    return Math.round(Math.min(SWEEP_CAP_MS, v));
+    var small = n <= 2;
+    var fly = small ? THREAD_FLY_SMALL : THREAD_FLY_MIN;   // 첫 칸까지의 비행(가까운 값)으로 잡는다
+    var tail = small ? THREAD_HOLD_SMALL + THREAD_ABSORB_SMALL : THREAD_HOLD_WAVE + THREAD_ABSORB_WAVE;
+    return Math.round(Math.min(SWEEP_CAP_MS, fly + (n - 1) * THREAD_STEP_MS + tail));
   }
 
   function newThread(ax, ay, target, hex, t) {
@@ -1236,17 +1287,6 @@
     startFx();
   }
 
-  /* 여러 가닥일 때 — 이 가닥만 맡은 칸으로 옮긴다.
-     화면 밖으로 나간 칸이라도 실은 그 칸까지 갈 수 있다 (실끝이 닿지 않은 칸이 채워지는 것보다 낫다).
-     늘어진 실이 UI 위로 지나가는 건 도안을 확대해 화면 밖을 칠할 때뿐이다. */
-  function moveStrand(p, idx, t, waveId, segMs) {
-    if (!p || p.phase === 'absorb') return false;
-    if (p.owner && waveId && p.owner !== waveId) return false;   // 다른 물결이 가져간 가닥
-    var target = cellScreenPos(idx);
-    moveThreadTip(p, target.x, target.y, t, false, segMs);
-    return true;
-  }
-
   function pulseAt(x, y, hex) {
     fx.pulses.push({ x: x, y: y, t0: now(), dur: 3600, color: hex });
     startFx();
@@ -1414,6 +1454,14 @@
     var alive = 0;
     var dt = clamp(t - (fx.lastT || t), 8, 48);
     fx.lastT = t;
+
+    // 방금 놓인 칸 위의 반짝임 — 실 가닥 아래에 깔리게 먼저 그린다 (실끝은 늘 또렷하게)
+    for (var sp2 = fx.sparkles.length - 1; sp2 >= 0; sp2--) {
+      var spr = fx.sparkles[sp2];
+      if (t - spr.t0 >= SPARKLE_MS) { fx.sparkles.splice(sp2, 1); continue; }
+      alive++;
+      drawSparkle(ctx, spr, t);
+    }
 
     // 실타래에서 딸려 올라오는 실 가닥
     for (var i = fx.pulls.length - 1; i >= 0; i--) {
@@ -2418,45 +2466,38 @@
     return { cells: order, depth: depth, maxDepth: maxDepth };
   }
 
-  /* 덩어리의 칸들을 누른 칸에서 시작해 가장 가까운 칸으로 이어지는 '한 줄의 길'로 만든다.
-     길은 대부분 1~2칸씩 이어지므로 실끝이 끊기지 않고 스르르 지나간다. */
-  function walkCluster(cells, start, w) {
-    var n = cells.length, used = new Uint8Array(n), out = [], i, j;
-    var ci = 0;
-    for (i = 0; i < n; i++) if (cells[i] === start) { ci = i; break; }
-    used[ci] = 1;
-    var cur = cells[ci];
-    out.push(cur);
-    for (var step = 1; step < n; step++) {
-      var bx = cur % w, by = (cur / w) | 0, best = -1, bd = Infinity;
-      for (j = 0; j < n; j++) {
-        if (used[j]) continue;
-        var q = cells[j], dx = (q % w) - bx, dy = ((q / w) | 0) - by;
-        var d = dx * dx + dy * dy * 1.08;      // 가로로 조금 더 나아가게 — 실이 결을 따라간다
-        if (d < bd) { bd = d; best = j; }
+  /* 덩어리의 칸들을 '위 줄부터 한 줄씩' 차례로 세운다 — 참고 영상의 차례 그대로.
+     · 줄은 위에서 아래로, 줄 안에서는 좌→우 / 우→좌로 방향을 바꾸며 지나간다 (뱀처럼).
+     · 줄이 끊겼거나(L자·ㄷ자) 줄마다 칸이 하나뿐이어도, 앞 줄을 마친 자리에서 가까운 쪽부터
+       시작해 실끝이 화면을 가로질러 튀지 않는다.
+     · 누른 칸이 덩어리 한가운데여도 첫 칸은 맨 윗줄이다 (영상도 맨 윗줄에서 시작한다).
+     칸 i 는 실끝이 i 에 닿은 그 순간에만 놓이므로, 순서가 곧 '1 → 2 → 3 → …' 이다. */
+  function boustroOrder(cells, w) {
+    var rows = Object.create(null), ys = [], i, y;
+    for (i = 0; i < cells.length; i++) {
+      y = (cells[i] / w) | 0;
+      if (!rows[y]) { rows[y] = []; ys.push(y); }
+      rows[y].push(cells[i] % w);
+    }
+    ys.sort(function (a, b) { return a - b; });
+    var out = [], k, xs, dirX = 0;
+    for (k = 0; k < ys.length; k++) {
+      xs = rows[ys[k]].sort(function (a, b) { return a - b; });
+      if (dirX > 0) {
+        // 앞 줄을 마친 칸보다 가까운 끝에서 시작한다 (첫 줄은 영상처럼 왼쪽부터)
+        if (Math.abs(xs[xs.length - 1] - dirX) < Math.abs(xs[0] - dirX)) xs.reverse();
       }
-      if (best < 0) break;
-      used[best] = 1;
-      cur = cells[best];
-      out.push(cur);
+      for (i = 0; i < xs.length; i++) out.push(ys[k] * w + xs[i]);
+      dirX = xs[xs.length - 1];
     }
     return out;
   }
 
-  /* 길을 가닥 수만큼 끊어 각 가닥의 몫으로 나눈다 (칸 수는 고르게, 순서는 이어진 채로) */
-  function splitWalk(walk, k) {
-    var out = [], n = walk.length;
-    k = Math.max(1, Math.min(k, n));
-    for (var i = 0; i < k; i++) {
-      out.push(walk.slice(Math.floor(n * i / k), Math.floor(n * (i + 1) / k)));
-    }
-    return out;
-  }
-
-  /* 누른 칸에서 이어진 같은 번호 칸을, 실 가닥의 실끝이 지나간 자리에서만 한 칸씩 놓는다.
-     · 덩어리를 가닥 수만큼 끊어 가닥마다 '걸어갈 길'(큐)을 준다
-     · 가닥은 자기 큐의 첫 칸으로 날아가고, 그 뒤로 한 칸씩 미끄러진다
+  /* 누른 칸에서 이어진 같은 번호 칸을, 실 한 가닥의 실끝이 지나간 자리에서만 한 칸씩 놓는다.
+     · 차례는 위 줄부터 한 줄씩, 줄마다 좌→우 / 우→좌로 바뀌는 뱀 모양(boustroOrder)이다
+     · 실은 한 가닥뿐 — 첫 칸으로 날아가 마지막 칸까지 한 줄로 이어서 지나간다
      · 칸은 실끝이 그 칸에 닿은 그 프레임에만 놓인다 — 실이 없는 칸은 절대 채워지지 않는다
+     · 칸이 놓이는 순간 그 칸에 흰 X 반짝임이 번지고 0.3초에 걸쳐 잦아든다 ('짜라랑')
      · 마지막 칸에 닿은 가닥은 그 칸 속으로 스러진다 (뒤로 당기지 않는다) */
   function fillWave(startIdx) {
     if (!G || G.completed) return 0;
@@ -2467,26 +2508,23 @@
     if (!found.cells.length) return 0;
 
     var w = G.w;
-    var walk = walkCluster(found.cells, startIdx, w);
+    var walk = boustroOrder(found.cells, w);
     var nCells = walk.length;
     var totalMs = fillSweepMs(nCells);
     var tapT = now();
-    /* 한두 칸은 톡 — 실이 거의 머물지 않고(16ms) 바로 스며드는(46ms) 빠른 몫을 따로 준다.
-       3~45칸은 중간 몫(96ms + 140ms), 큰 덩어리만 여유있게(140ms + 190ms) 사라진다. */
+    /* 꼬리 — 한두 칸은 톡(12 + 45ms), 3칸부터는 짧게(16 + 84ms). 칸이 다 놓인 뒤 비는 시간을 두지 않는다. */
     var small = nCells <= 2;
-    var mid = !small && nCells <= 45;
-    var holdMs = small ? THREAD_HOLD_SMALL : (mid ? THREAD_HOLD_MID : THREAD_IDLE);
-    var absorbMs = small ? THREAD_ABSORB_SMALL : (mid ? THREAD_ABSORB_MID : THREAD_ABSORB);
+    var holdMs = small ? THREAD_HOLD_SMALL : THREAD_HOLD_WAVE;
+    var absorbMs = small ? THREAD_ABSORB_SMALL : THREAD_ABSORB_WAVE;
     var token = fillWaveToken;
     var waveId = ++waveSeq;
     if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) { } }
 
-    /* 가닥 수 — 1~14칸 1가닥 · 15~49칸 2가닥 · 50칸~ 3가닥 */
-    var want = nCells >= 50 ? 3 : (nCells >= 15 ? 2 : 1);
-    var queues = splitWalk(walk, want);
-    var targets = [], tq;
-    for (tq = 0; tq < queues.length; tq++) targets.push(cellScreenPos(queues[tq][0]));
-    var strands = pullThreads(color, queues.length, targets, waveId);
+    /* 가닥은 언제나 한 가닥 — 여러 가닥이 각자 다른 가지를 걸으면
+       손가락 밑 1번 칸에 실이 있는데 4번 칸이 먼저 칠해진다 (불보라님 신고). */
+    var queues = [walk];
+    var targets = [cellScreenPos(queues[0][0])];
+    var strands = pullThreads(color, 1, targets, waveId);
     if (!strands.length) {
       // 한 색에 가닥이 너무 많이 나와 있으면 하나는 그 상한을 넘겨서라도 뽑는다
       // (실이 없는 칸이 채워지는 일은 없어야 한다)
@@ -2498,14 +2536,6 @@
       flySpool(color);
       startFx();
       strands = [th0];
-    }
-    if (strands.length < queues.length) {
-      // 가닥이 모자라면 그 수만큼 길을 다시 나누고, 첫 칸으로 다시 겨눈다
-      queues = splitWalk(walk, strands.length);
-      for (tq = 0; tq < strands.length; tq++) {
-        if (!queues[tq] || !queues[tq].length) continue;
-        moveStrand(strands[tq], queues[tq][0], now(), waveId, 0);
-      }
     }
 
     // 가닥이 자기 첫 칸에 닿는 시각 — 새로 뽑은 가닥은 날아가는 시간, 이어 쓰는 가닥은 미끄러지는 시간
@@ -2540,10 +2570,10 @@
     if (!sts.length) return 0;
 
     /* 시간 배분 — 탭한 순간부터 '실이 마지막 칸 속으로 다 사라질 때까지'가 fillSweepMs(칸수).
-       남는 시간을 가닥의 가장 긴 걸음 수로 나눠 한 걸음 간격을 잡는다. */
+       한 칸에 50ms(초당 20칸)가 기준이고, 큰 덩어리는 이 값을 줄여 전체를 3.9초 안에 담는다. */
     var AIR = holdMs + absorbMs;               // 마지막 칸에 닿은 뒤 실이 사라지기까지
     var steps = Math.max(0, maxLen - 1);
-    var stepMs = steps > 0 ? clamp((totalMs - flyMs - AIR) / steps, 16, 700) : 0;   // 하한 16ms = 한 프레임
+    var stepMs = steps > 0 ? clamp((totalMs - flyMs - AIR) / steps, THREAD_STEP_MIN, THREAD_STEP_MS) : 0;   // 하한 16ms = 한 프레임
     var lastLandAt = tapT + flyMs;
     for (i = 0; i < sts.length; i++) {
       var la = sts[i].t0 + (sts[i].q.length - 1) * stepMs;
@@ -2559,7 +2589,7 @@
     }
 
     // 감기는 소리 — 물결이 번지는 길이에 맞춰 함께 예약한다 (실이 첫 칸에 닿은 뒤부터)
-    // 1~2칸은 0.10초짜리 짧은 소리, 중간 덩어리는 0.5~0.7초, 큰 덩어리는 1.3~3.8초.
+    // 1~2칸은 0.10초짜리 짧은 소리, 큰 덩어리도 3.9초 안.
     var durSec = clamp((totalMs - flyMs) / 1000, 0.10, 4.0);
     var ac = S.settings.sound ? ensureAudio() : null;
     if (ac) {
@@ -2592,13 +2622,17 @@
       endWave();
     }
 
-    /* 실끝이 그 칸에 닿은 순간 — 이때만 칸이 놓인다 */
+    /* 실끝이 그 칸에 닿은 순간 — 이때만 칸이 놓인다.
+       놓인 그 칸에는 곷바로 흰 X 반짝임이 번진다 (실이 다음 칸으로 넘어가며 '짜라랑'). */
     function landWaveCell(L) {
       if (ended || token !== fillWaveToken || !L || !L.st) return;
       var st = L.st;
       if (st.done) return;
       if (st.p && st.p.land === L) st.p.land = null;
-      if (commitCell(L.idx, color)) st.n++;
+      if (commitCell(L.idx, color)) {
+        st.n++;
+        sparkleCell(L.idx);
+      }
       st.qi++;
       st.p.remain = st.q.length - st.qi;
       var t = now();
@@ -2644,11 +2678,12 @@
     }
 
     fx.lastWave = {
-      n: nCells, strands: sts.length, len: maxLen,
+      n: nCells, strands: sts.length, len: maxLen, order: 'boustro',
       stepMs: Math.round(stepMs), fly: Math.round(flyMs),
       last: Math.round(lastLandAt - tapT), total: totalMs,
       absorb: Math.round(absorbStartAt - tapT),
-      hold: holdMs, sink: absorbMs, sound: Math.round(durSec * 1000)
+      hold: holdMs, sink: absorbMs, sound: Math.round(durSec * 1000),
+      first: walk.length ? walk[0] : -1
     };
 
     for (i = 0; i < sts.length; i++) goNext(sts[i]);
@@ -3158,6 +3193,7 @@
             };
           }),
           lastWave: fx.lastWave || null,
+          sparkles: fx.sparkles.length,
           lastPulse: fx.pulses.length ? fx.pulses[0] : null
         };
       },
