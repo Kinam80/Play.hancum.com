@@ -189,6 +189,37 @@ def main():
         check(page.evaluate("document.documentElement.scrollWidth") == 390, "게임 화면 가로 스크롤 없음")
         shot(page, "04-stage1.png")
 
+        # ---------------------------------------------------------- 1판부터 난이도가 갈리는가
+        print("\n[2b] 1스테이지 난이도 계단 (이지 < 노말 < 하드)")
+        tier = {}
+        for d in ("easy", "normal", "hard"):
+            page.evaluate("RB.UI.openStageAt('%s', 1)" % d)
+            page.wait_for_timeout(600)
+            tier[d] = page.evaluate("""() => {
+                const st = RB.UI.stage, ts = st.tiles;
+                const kinds = {}; ts.forEach(t => kinds[t.t] = 1);
+                const b = document.querySelector('#boardFrame').getBoundingClientRect();
+                return { tiles: ts.length, kinds: Object.keys(kinds).length,
+                         layers: new Set(ts.map(t => t.l || 0)).size,
+                         seal: ts.filter(t => t.seal).length + ts.filter(t => (t.ice || 0) > 0).length,
+                         gimmick: Object.keys(kinds).length,
+                         sw: document.documentElement.scrollWidth,
+                         inWidth: b.left >= 0 && b.right <= 390 };
+            }""")
+            page.screenshot(path=os.path.join(SHOTS, "04b-%s-1.png" % d))
+        print("        ", tier)
+        check(tier["easy"]["tiles"] < tier["normal"]["tiles"] < tier["hard"]["tiles"],
+              "타일 수 이지 %d < 노말 %d < 하드 %d" % (tier["easy"]["tiles"], tier["normal"]["tiles"], tier["hard"]["tiles"]))
+        check(tier["easy"]["kinds"] < tier["normal"]["kinds"] < tier["hard"]["kinds"],
+              "룬 종류 이지 %d < 노말 %d < 하드 %d" % (tier["easy"]["kinds"], tier["normal"]["kinds"], tier["hard"]["kinds"]))
+        check(tier["easy"]["layers"] < tier["normal"]["layers"] and tier["normal"]["layers"] >= 3,
+              "층 수 이지 %d · 노말 %d" % (tier["easy"]["layers"], tier["normal"]["layers"]))
+        check(tier["easy"]["seal"] == 0 and tier["normal"]["seal"] >= 3 and tier["hard"]["seal"] >= 5,
+              "1판 봉인+얼음 이지 %d · 노말 %d · 하드 %d" % (tier["easy"]["seal"], tier["normal"]["seal"], tier["hard"]["seal"]))
+        check(all(t["sw"] == 390 and t["inWidth"] for t in tier.values()), "세 난이도 1판 가로 넘침 없음")
+        page.evaluate("RB.UI.openStageAt('easy', 1)")
+        page.wait_for_timeout(500)
+
         # ---------------------------------------------------------- 도구
         print("\n[3] 도구: 힌트 · 되돌리기 · 사운드")
         hints_before = page.evaluate("RB.Engine.tools.hint")
