@@ -2658,36 +2658,167 @@
     return { cells: order, depth: depth, maxDepth: maxDepth };
   }
 
-  /* 덩어리의 칸들을 '위 줄부터 한 줄씩' 차례로 세운다 — 참고 영상의 차례 그대로.
-     · 줄은 위에서 아래로, 줄 안에서는 좌→우 / 우→좌로 방향을 바꾸며 지나간다 (뱀처럼).
-     · 줄이 끊겼거나(L자·ㄷ자) 줄마다 칸이 하나뿐이어도, 앞 줄을 마친 자리에서 가까운 쪽부터
-       시작해 실끝이 화면을 가로질러 튀지 않는다.
-     · 누른 칸이 덩어리 한가운데여도 첫 칸은 맨 윗줄이다 (영상도 맨 윗줄에서 시작한다).
-     칸 i 는 실끝이 i 에 닿은 그 순간에만 놓이므로, 순서가 곧 '1 → 2 → 3 → …' 이다. */
-  function boustroOrder(cells, w) {
-    var rows = Object.create(null), ys = [], i, y;
-    for (i = 0; i < cells.length; i++) {
-      y = (cells[i] / w) | 0;
-      if (!rows[y]) { rows[y] = []; ys.push(y); }
-      rows[y].push(cells[i] % w);
-    }
-    ys.sort(function (a, b) { return a - b; });
-    var out = [], k, xs, dirX = 0;
-    for (k = 0; k < ys.length; k++) {
-      xs = rows[ys[k]].sort(function (a, b) { return a - b; });
-      if (dirX > 0) {
-        // 앞 줄을 마친 칸보다 가까운 끝에서 시작한다 (첫 줄은 영상처럼 왼쪽부터)
-        if (Math.abs(xs[xs.length - 1] - dirX) < Math.abs(xs[0] - dirX)) xs.reverse();
+  /* 덩어리 채우기 계획 — 누른 칸(startIdx)에서 시작하는 걸음과, 덩어리 크기에 맞춘 1~3가닥의 구역.
+
+     · 걸음(nearWalk): 지금 선 칸에서 가장 가까운(바로 옆 먼저) 아직 안 간 칸으로 옮겨 간다.
+       줄을 가로질러 튀지 않고 손가락 밑에서부터 물결이 번지듯 퍼진다.
+     · 구역: 누른 칸에서 8방향 BFS 를 돌려 '첫 걸음'이 같은 칸끼리 가지로 묶는다.
+       가지가 가닥 수보다 많으면 작은 가지를 가장 가까운 가지에 붙이고, 가지가 큰 순서로
+       가닥 몫을 나눠(물 채우기) 그 몫만큼 깊이 순서로 자른다. 그래도 한 구역이 덩어리의
+       절반을 넘으면(한 줄기가 대부분) 깊이 띠(누른 칸에서 퍼지는 고리)로 나눈다.
+     · 첫 가닥은 누른 칸에서, 나머지 가닥은 자기 구역에서 누른 칸에 가장 가까운 칸에서 시작해
+       모두 누른 칸에서 부챗살처럼 퍼진다.
+     · 칸 i 는 실끝이 i 에 닿은 그 순간에만 놓이므로, 순서가 곧 '1 → 2 → 3 → …' 이다. */
+  function nearWalk(seed, pool, w) {
+    var out = [seed], used = Object.create(null), n = pool.length, left = 0, i;
+    used[seed] = 1;
+    for (i = 0; i < n; i++) if (!used[pool[i]]) left++;
+    var cur = seed;
+    while (left > 0) {
+      var cx = cur % w, cy = (cur / w) | 0, best = -1, bestD = Infinity, idx, dx, dy, d;
+      for (i = 0; i < n; i++) {
+        idx = pool[i];
+        if (used[idx]) continue;
+        dx = Math.abs((idx % w) - cx); dy = Math.abs(((idx / w) | 0) - cy);
+        d = (dx > dy ? dx : dy) * 8 + dx + dy;      // 바로 옆(모서리 1)부터, 그다음 가까운 순
+        if (d < bestD) { bestD = d; best = idx; }
       }
-      for (i = 0; i < xs.length; i++) out.push(ys[k] * w + xs[i]);
-      dirX = xs[xs.length - 1];
+      if (best < 0) break;
+      used[best] = 1; out.push(best); cur = best; left--;
     }
     return out;
   }
 
-  /* 누른 칸에서 이어진 같은 번호 칸을, 실 한 가닥의 실끝이 지나간 자리에서만 한 칸씩 놓는다.
-     · 차례는 위 줄부터 한 줄씩, 줄마다 좌→우 / 우→좌로 바뀌는 뱀 모양(boustroOrder)이다
-     · 실은 한 가닥뿐 — 첫 칸으로 날아가 마지막 칸까지 한 줄로 이어서 지나간다
+  /* 덩어리 크기별 가닥 수: 1~29칸 1가닥 · 30~79칸 2가닥 · 80칸~ 3가닥 */
+  function strandsForCount(n) { return n >= 80 ? 3 : (n >= 30 ? 2 : 1); }
+
+  function planClusterWaves(cells, w, startIdx) {
+    var n = cells.length, i;
+    if (n <= 1) return [[startIdx]];
+    var k = strandsForCount(n), h = G.h;
+
+    // ① 누른 칸에서 BFS — 깊이와 '첫 걸음(가지)'을 기록한다
+    var member = Object.create(null);
+    for (i = 0; i < n; i++) member[cells[i]] = 1;
+    var depth = Object.create(null), branch = Object.create(null), seen = Object.create(null);
+    var order = [startIdx], groups = Object.create(null), gkeys = [], qh;
+    seen[startIdx] = 1; depth[startIdx] = 0;
+    for (qh = 0; qh < order.length; qh++) {
+      var idx = order[qh], x = idx % w, y = (idx / w) | 0;
+      for (var dy = -1; dy <= 1; dy++) {
+        var ny = y + dy;
+        if (ny < 0 || ny >= h) continue;
+        for (var dx = -1; dx <= 1; dx++) {
+          if (!dx && !dy) continue;
+          var nx = x + dx;
+          if (nx < 0 || nx >= w) continue;
+          var ni = ny * w + nx;
+          if (seen[ni] || !member[ni]) continue;
+          seen[ni] = 1;
+          depth[ni] = depth[idx] + 1;
+          var b = depth[idx] === 0 ? ni : branch[idx];
+          branch[ni] = b;
+          if (!groups[b]) { groups[b] = []; gkeys.push(b); }
+          groups[b].push(ni);
+          order.push(ni);
+        }
+      }
+    }
+
+    var list = [];
+    for (i = 0; i < gkeys.length; i++) list.push({ b: gkeys[i], cells: groups[gkeys[i]] });
+
+    var target = Math.max(1, n / k);
+
+    // ② 가지를 가닥 수에 맞춰 나뉜다 — 너무 작은 가지는 가까운 가지에 붙이고,
+    //    큰 가지는 깊이 순서(누른 칸에서 가까운 순)로 잘라 가닥마다 비슷한 양을 맡긴다
+    while (list.length > k) {
+      list.sort(function (a, b2) { return a.cells.length - b2.cells.length; });
+      var small = list.shift();
+      var sx = small.cells[0] % w, sy = (small.cells[0] / w) | 0, tgtI = 0, tgtD = Infinity;
+      for (i = 0; i < list.length; i++) {
+        var ex = list[i].cells[0] % w, ey = (list[i].cells[0] / w) | 0;
+        var d2 = Math.abs(ex - sx) + Math.abs(ey - sy);
+        if (d2 < tgtD) { tgtD = d2; tgtI = i; }
+      }
+      list[tgtI].cells = list[tgtI].cells.concat(small.cells);
+    }
+
+    var wedge = splitWedges(list, k);
+    var wedgeMax = 0;
+    for (i = 0; i < wedge.length; i++) if (wedge[i].length > wedgeMax) wedgeMax = wedge[i].length;
+
+    /* 가지(부챗살)가 고르지 않으면(한 줄기가 덩어리의 대부분) 깊이 띠로 나뉜다 —
+       누른 칸에서 바깥으로 퍼지는 고리 모양이라 어느 가닥도 길게 내려오지 않는다. */
+    var mode = 'sector', work;
+    if (wedgeMax > target * 1.45) {
+      mode = 'band';
+      work = [];
+      var prev = 0;
+      for (i = 0; i < k; i++) {
+        var end = Math.round(n * (i + 1) / k);
+        if (end <= prev) continue;
+        work.push(order.slice(prev, end));
+        prev = end;
+      }
+    } else {
+      work = wedge;
+      work.sort(function (a, b2) { return b2.length - a.length; });
+    }
+
+    // 첫 가닥은 항상 누른 칸이 든 구역(누른 칸에 가장 가까운 칸을 가진 구역)이 맡는다
+    var nearG = 0, nearD = Infinity, md, gi2, gj;
+    for (gi2 = 0; gi2 < work.length; gi2++) {
+      md = Infinity;
+      for (gj = 0; gj < work[gi2].length; gj++) if (depth[work[gi2][gj]] < md) md = depth[work[gi2][gj]];
+      if (md < nearD) { nearD = md; nearG = gi2; }
+    }
+    if (nearG > 0) { var swap = work[0]; work[0] = work[nearG]; work[nearG] = swap; }
+
+    // ③ 첫 가닥은 누른 칸에서 시작, 나머지는 자기 구역에서 누른 칸에 가장 가까운 칸에서 시작
+    var queues = [];
+    for (i = 0; i < work.length; i++) {
+      var gc = work[i], entry = gc[0], j;
+      for (j = 1; j < gc.length; j++) if (depth[gc[j]] < depth[entry]) entry = gc[j];
+      var pool = gc.slice();
+      if (i === 0) pool.push(startIdx);
+      queues.push(nearWalk(i === 0 ? startIdx : entry, pool, w));
+    }
+    queues.mode = mode;
+    return queues;
+  }
+
+  /* 가지마다 가닥을 몇 개 줄지 물 채우기로 정하고(합 = k), 그 몫만큼 깊이 순서로 자른다.
+     누른 칸이 있는 가지는 첫 가닥이 맡는다. */
+  function splitWedges(list, k) {
+    var shares = [], sum = 0, i, j;
+    for (i = 0; i < list.length; i++) { shares.push(1); sum++; }
+    while (sum < k) {
+      var bi = 0, bv = -1;
+      for (i = 0; i < list.length; i++) {
+        var v = list[i].cells.length / shares[i];
+        if (v > bv) { bv = v; bi = i; }
+      }
+      shares[bi]++; sum++;
+    }
+    var out = [];
+    for (i = 0; i < list.length; i++) {
+      var cells = list[i].cells, cnt = shares[i], len = cells.length, prev = 0;
+      if (cnt <= 1) { out.push(cells); continue; }
+      cnt = Math.min(cnt, len);
+      for (j = 0; j < cnt; j++) {
+        var end = Math.round(len * (j + 1) / cnt);
+        if (end <= prev) continue;
+        out.push(cells.slice(prev, end));
+        prev = end;
+      }
+    }
+    return out;
+  }
+
+  /* 누른 칸에서 이어진 같은 번호 칸을, 실끝이 지나간 자리에서만 한 칸씩 놓는다.
+     · 첫 칸은 언제나 손가락으로 누른 그 칸(startIdx)이다 — 위 줄로 건너뛰지 않는다
+     · 1~29칸은 1가닥, 30~79칸은 2가닥, 80칸~은 3가닥이 누른 칸에서 부챗살처럼 퍼진다
      · 칸은 실끝이 그 칸에 닿은 그 프레임에만 놓인다 — 실이 없는 칸은 절대 채워지지 않는다
      · 칸이 놓이는 순간 그 칸에 흰 X 반짝임이 번지고 0.3초에 걸쳐 잦아든다 ('짜라랑')
      · 마지막 칸에 닿은 가닥은 그 칸 속으로 스러진다 (뒤로 당기지 않는다) */
@@ -2700,9 +2831,8 @@
     if (!found.cells.length) return 0;
 
     var w = G.w;
-    var walk = boustroOrder(found.cells, w);
-    var nCells = walk.length;
-    var totalMs = fillSweepMs(nCells);
+    var queues = planClusterWaves(found.cells, w, startIdx);
+    var nCells = found.cells.length;
     var tapT = now();
     /* 꼬리 — 한두 칸은 톡(12 + 45ms), 3칸부터는 짧게(16 + 84ms). 칸이 다 놓인 뒤 비는 시간을 두지 않는다. */
     var small = nCells <= 2;
@@ -2712,11 +2842,11 @@
     var waveId = ++waveSeq;
     if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) { } }
 
-    /* 가닥은 언제나 한 가닥 — 여러 가닥이 각자 다른 가지를 걸으면
-       손가락 밑 1번 칸에 실이 있는데 4번 칸이 먼저 칠해진다 (불보라님 신고). */
-    var queues = [walk];
-    var targets = [cellScreenPos(queues[0][0])];
-    var strands = pullThreads(color, 1, targets, waveId);
+    /* 가닥은 덩어리 크기만큼(1~3) — 모두 누른 칸(과 그 옆 칸)으로 날아가 그 칸에서 구역별로 퍼진다.
+       어느 가닥이든 자기 큐의 첫 칸은 누른 칸이거나 누른 칸 바로 옆이므로, 실이 없는 칸은 채워지지 않는다. */
+    var targets = [], qi0;
+    for (qi0 = 0; qi0 < queues.length; qi0++) targets.push(cellScreenPos(queues[qi0][0]));
+    var strands = pullThreads(color, queues.length, targets, waveId);
     if (!strands.length) {
       // 한 색에 가닥이 너무 많이 나와 있으면 하나는 그 상한을 넘겨서라도 뽑는다
       // (실이 없는 칸이 채워지는 일은 없어야 한다)
@@ -2728,6 +2858,12 @@
       flySpool(color);
       startFx();
       strands = [th0];
+    }
+    // 가닥을 다 못 뽑았으면(같은 색 가닥 상한) 남은 구역을 마지막 가닥이 이어서 걷는다
+    if (strands.length < queues.length) {
+      var keepN = Math.max(1, strands.length), merged = queues.slice(0, keepN);
+      for (qi0 = keepN; qi0 < queues.length; qi0++) merged[keepN - 1] = merged[keepN - 1].concat(queues[qi0]);
+      queues = merged;
     }
 
     // 가닥이 자기 첫 칸에 닿는 시각 — 새로 뽑은 가닥은 날아가는 시간, 이어 쓰는 가닥은 미끄러지는 시간
@@ -2752,14 +2888,28 @@
     for (i = 0; i < strands.length; i++) {
       var p0 = strands[i], q0 = queues[i];
       if (!p0 || !q0 || !q0.length) continue;
-      var st = { p: p0, q: q0, qi: 0, t0: arriveAt(p0), done: false, n: 0 };
+      var st = { p: p0, q: q0, qi: 0, i: i, wf: 0, t0: arriveAt(p0), done: false, n: 0 };
       p0.busy = true;
       p0.land = null;
       sts.push(st);
-      if (st.t0 - tapT > flyMs) flyMs = st.t0 - tapT;
       if (q0.length > maxLen) maxLen = q0.length;
     }
     if (!sts.length) return 0;
+
+    /* 누른 칸이 가장 먼저 놓이게 — 첫 가닥 도착보다 한 프레임 뒤에 나머지 가닥이 닿는다.
+       (첫 가닥의 실끝이 누른 칸을 놓고, 그 칸에서 부챗살이 갈라지는 장면) */
+    var t0First = sts[0].t0;
+    for (i = 1; i < sts.length; i++) {
+      var want = Math.max(sts[i].t0, t0First + 16);
+      if (want > sts[i].t0 && sts[i].p && sts[i].p.phase === 'fly') {
+        sts[i].p.flyDur = Math.max(1, want - (sts[i].p.flyT0 || tapT));
+      }
+      sts[i].t0 = want;
+    }
+    for (i = 0; i < sts.length; i++) if (sts[i].t0 - tapT > flyMs) flyMs = sts[i].t0 - tapT;
+
+    // 전체 시간은 '가장 긴 가닥이 걷는 칸 수' 기준 — 여러 가닥이 나눠 걷는 만큼 짧아진다
+    var totalMs = fillSweepMs(maxLen);
 
     /* 시간 배분 — 탭한 순간부터 '실이 마지막 칸 속으로 다 사라질 때까지'가 fillSweepMs(칸수).
        한 칸에 50ms(초당 20칸)가 기준이고, 큰 덩어리는 이 값을 줄여 전체를 3.9초 안에 담는다. */
@@ -2820,6 +2970,13 @@
       if (ended || token !== fillWaveToken || !L || !L.st) return;
       var st = L.st;
       if (st.done) return;
+      /* 첫 가닥이 누른 칸을 놓기 전에는 다른 가닥의 첫 칸을 놓지 않는다 —
+         프레임이 밀려 두 가닥이 같은 프레임에 닿아도 누른 칸이 언제나 먼저다. */
+      if (st.qi === 0 && st.i > 0 && !G.stitched[startIdx] && st.wf < 24) {
+        st.wf++;
+        st.p.land = { at: now() + 8, idx: L.idx, st: st, land: landWaveCell };
+        return;
+      }
       if (st.p && st.p.land === L) st.p.land = null;
       if (commitCell(L.idx, color)) {
         st.n++;
@@ -2842,7 +2999,14 @@
         return;
       }
       if (st.qi < st.q.length) goNext(st);
-      else { st.done = true; st.p.busy = false; checkEnd(); }
+      else {
+        st.done = true;
+        st.p.busy = false;
+        // 자기 구역을 다 놓은 가닥은 그 마지막 한 땀 속으로 스러진다 (다른 가닥은 계속 걷는다)
+        st.p.owner = 0;
+        st.p.lastTargetAt = now();
+        checkEnd();
+      }
     }
 
     /* 이 가닥이 맡은 다음 칸으로 실끝을 미끄러뜨리고, 도착하는 시각에 landing 을 건다 */
@@ -2870,12 +3034,14 @@
     }
 
     fx.lastWave = {
-      n: nCells, strands: sts.length, len: maxLen, order: 'boustro',
+      n: nCells, strands: sts.length, len: maxLen, order: queues.mode || 'tap',
+      groups: (function () { var g = []; for (var gi = 0; gi < sts.length; gi++) g.push(sts[gi].q.length); return g; })(),
+      startIdx: startIdx,
       stepMs: Math.round(stepMs), fly: Math.round(flyMs),
       last: Math.round(lastLandAt - tapT), total: totalMs,
       absorb: Math.round(absorbStartAt - tapT),
       hold: holdMs, sink: absorbMs, sound: Math.round(durSec * 1000),
-      first: walk.length ? walk[0] : -1
+      first: startIdx
     };
 
     for (i = 0; i < sts.length; i++) goNext(sts[i]);
