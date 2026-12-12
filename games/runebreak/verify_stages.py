@@ -26,6 +26,7 @@ RUNEBREAK 스테이지 검증기 (Stage Solver / Verifier)
     python3 verify_stages.py --stage 7        # 특정 스테이지의 해답 경로까지 출력
     python3 verify_stages.py --data path.json
     python3 verify_stages.py --json           # 기계 판독용 결과
+    python3 verify_stages.py --stats          # 세 난이도 난이도 계따 표
 
 종료 코드: 모든 스테이지가 검증되면 0, 하나라도 실패하면 1.
 """
@@ -268,6 +269,73 @@ class Puzzle:
     def won(self, mask):
         return (mask & self.base_mask) == 0
 
+    def greedy_clear(self, limit=1000):
+        """'눈앞의 최선'만 고르는 플레이어(탐욕)가 클리어하는지 — 난이도 지표.
+
+        솔버처럼 되돌아가지 않고, 매 수마다 _move_score 가 가장 높은 칸만 고른다.
+        이 플레이가 막히면 '한 수 앞을 내다봐야 하는 판'이라는 뜻이다.
+        (스테이지 생성기가 이 값을 걸러 난이도 계단을 만든다. 규칙에는 영향 없음.)
+        """
+        mask = (1 << self.n) - 1
+        inv = (0,) * 6
+        wild = 0
+        unlocked = 0
+        ice = tuple(self.ice0)
+        mcnt = 0
+        types = self.t_tuple if self.has_teleport else None
+        for _ in range(limit):
+            if self.won(mask):
+                return True
+            cands = self.available(mask, unlocked, ice, mcnt, types)
+            if not cands:
+                return False
+            cands.sort(key=lambda i: -self._move_score(mask, inv, wild, unlocked, ice, mcnt, types, i))
+            i = cands[0]
+            mask, inv, wild, unlocked, ice, mcnt, types, _chains = self.apply(
+                mask, inv, wild, unlocked, ice, mcnt, types, i)
+            if not self.won(mask) and sum(inv) + wild >= SLOT_CAP:
+                return False
+        return False
+
+    def depth_stats(self):
+        """겹침 깊이 — 한 자리에 몇 층이 쌓였고, 몇 개가 가려져 있는지."""
+        above_n = [bin(self.above[i]).count("1") for i in range(self.n)]
+        cells = {}
+        for i in range(self.n):
+            for c in (self.c[i], self.c[i] + 1):
+                for r in (self.r[i], self.r[i] + 1):
+                    cells.setdefault((c, r), set()).add(self.l[i])
+        return {
+            "max_layers": max((len(v) for v in cells.values()), default=0),
+            "max_above": max(above_n) if above_n else 0,
+            "covered": sum(1 for v in above_n if v),
+            "mean_above": round(sum(above_n) / max(1, self.n), 2),
+        }
+
+    def teleport_quality(self, path):
+        """해답 경로에서 순간이동 룬이 정말로 두 유물을 바꿋는지 → (쫍, 실제 교환).
+
+        둘 중 하나가 이미 치워졌거나 두 유물의 종류가 같으면 룬은 그냥 사라진다.
+        생성기는 (쫍 == 실제 교환) 인 판만 통과시킨다.
+        """
+        mask = (1 << self.n) - 1
+        inv = (0,) * 6
+        wild = 0
+        unlocked = 0
+        ice = tuple(self.ice0)
+        mcnt = 0
+        types = self.t_tuple if self.has_teleport else None
+        total = swapped = 0
+        for i in path:
+            if self.t[i] == "teleport":
+                total += 1
+                a, b = self.swap[i]
+                if (mask >> a) & 1 and (mask >> b) & 1 and types[a] != types[b]:
+                    swapped += 1
+            mask, inv, wild, unlocked, ice, mcnt, types, _chains = self.apply(
+                mask, inv, wild, unlocked, ice, mcnt, types, i)
+        return total, swapped
+
     # ---------------------------------------------------------------- 탐색
     def _move_score(self, mask, inv, wild, unlocked, ice, mcnt, types, i):
         types = self.t_tuple if types is None else types
@@ -439,8 +507,73 @@ def verify(data_path, node_limit=300000, time_limit=20.0, only=None, diff=None):
     return results
 
 
+def stage_facts(p):
+    """난이도 지표 — 타일 수·룬 종류·층 수·장애물 수."""
+    return {
+        "tiles": p.n,
+        "base": sum(1 for t in p.t if t in BASE_TYPES),
+        "kinds": len(set(p.t)),
+        "layers": len(set(p.l)),
+        "gimmicks": sum(1 for t in p.t if t in ("bomb", "key", "rainbow", "teleport", "chest", "pin")),
+        "seals": sum(1 for s in p.seal if s),
+        "ice": sum(1 for v in p.ice0 if v),
+    }
+
+
+def print_stats(data_path, results):
+    """세 난이도의 계단이 실제로 벌어져 있는지 한 눈에 보는 표."""
+    with open(data_path, "r", encoding="utf-8") as fp:
+        raw = json.load(fp)
+    stages = {(s.get("difficulty"), s.get("no")): s for s in all_stages(raw)}
+    by = {(r["difficulty"], r.get("no")): r for r in results}
+    print("")
+    print("난이도 계단 (같은 번호끼리 비교)  — rune=룬 종류, gim=특수·장애물, seal=봉인+얼음")
+    print("%-7s %4s %5s %5s %4s %5s %4s %5s %4s %5s %6s" % (
+        "diff", "no", "tiles", "rune", "base", "layer", "gim", "seal", "peak", "moves", "탐욕"))
+    for d in DIFFICULTIES:
+        for no in (1, 50, 100):
+            r = by.get((d, no))
+            st = stages.get((d, no))
+            if not r or not st:
+                continue
+            p = Puzzle(st)
+            f = stage_facts(p)
+            print("%-7s %4d %5d %5d %4d %5d %4d %5d %4d %5d %6s" % (
+                d, no, f["tiles"], f["kinds"], f["base"], f["layers"], f["gimmicks"],
+                f["seals"] + f["ice"], r["peak"], r["moves"],
+                "통과" if p.greedy_clear() else "실패"))
+    print("")
+    print("구간별 평균 · 탐욕 플레이 통과율 (낮을수록 한 수 앞을 봐야 하는 판)")
+    print("%-7s %-9s %5s %5s %5s %4s %6s %8s" % (
+        "diff", "band", "tiles", "rune", "layer", "gim", "moves", "탐욕통과"))
+    for d in DIFFICULTIES:
+        for a, b in ((1, 20), (21, 45), (46, 70), (71, 100)):
+            rows = []
+            greedy = 0
+            for no in range(a, b + 1):
+                st = stages.get((d, no))
+                r = by.get((d, no))
+                if not st or not r:
+                    continue
+                p = Puzzle(st)
+                rows.append((stage_facts(p), r))
+                greedy += 1 if p.greedy_clear() else 0
+            if not rows:
+                continue
+            n = len(rows)
+            print("%-7s %3d-%-5d %5.1f %5.1f %5.1f %4.1f %6.1f %5d/%d" % (
+                d, a, b,
+                sum(f["tiles"] for f, r in rows) / n,
+                sum(f["kinds"] for f, r in rows) / n,
+                sum(f["layers"] for f, r in rows) / n,
+                sum(f["gimmicks"] for f, r in rows) / n,
+                sum(r["moves"] for f, r in rows) / n,
+                greedy, n))
+
+
 def describe_tile(p, i):
     t = p.t[i]
+
     extra = ""
     if p.keyc[i]:
         extra = "(%s)" % p.keyc[i]
@@ -467,6 +600,7 @@ def main(argv=None):
     ap.add_argument("--time", type=float, default=20.0)
     ap.add_argument("--path", action="store_true", help="print the solution path of each stage")
     ap.add_argument("--quiet", action="store_true", help="summary only")
+    ap.add_argument("--stats", action="store_true", help="세 난이도 난이도 계따 표를 함께 출력")
     args = ap.parse_args(argv)
 
     data_path = find_data(args.data)
@@ -509,6 +643,9 @@ def main(argv=None):
         print("TOTAL %d/%d stages solved" % (sum(1 for r in results if r["solved"]), len(results)))
         if not ok:
             print("!! 배포 금지: 풀 수 없는 스테이지가 있습니다.", file=sys.stderr)
+
+        if args.stats:
+            print_stats(data_path, results)
 
         if args.path or args.stage is not None:
             with open(data_path, "r", encoding="utf-8") as fp:
