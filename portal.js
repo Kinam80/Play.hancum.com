@@ -544,7 +544,7 @@
       ctx.beginPath(); ctx.arc(W * 0.83, H * 0.15, W * 0.17, 0, Math.PI * 2); ctx.fill();
 
       // 성
-      var cx = W * 0.235, cy = H * 0.38, s = Math.min(W * 0.42, H * 0.34);
+      var cx = W * 0.235, cy = H * 0.50, s = Math.min(W * 0.38, H * 0.30);
       ctx.save();
       ctx.translate(cx, cy);
       ctx.fillStyle = '#b9c6d1';
