@@ -1591,9 +1591,49 @@
   function fmtInt(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
 
   var galleryTheme = '전체';
+  var gallerySize = '전체';            // '전체' | '작음' | '보통' | '큼'
   var galleryTab = 'library';          // 'library' | 'daily'
 
   function isDaily(p) { return p.tab === 'daily'; }
+
+  /* 라이브러리 도안은 목록 정보만 먼저 받고, 격자·팔레트는 도안을 열 때
+     data/{id}.json 에서 불러온다 (300개 도안을 폰에서도 가볍게). */
+  function ncolOf(p) { return p.colors ? p.colors.length : (p.ncol || 0); }
+  function sizeOf(p) {
+    if (p.size) return p.size;
+    var m = Math.max(p.w, p.h);
+    return m >= 38 ? 'l' : (m >= 28 ? 'm' : 's');
+  }
+  var SIZE_LABEL = { s: '작음', m: '보통', l: '큼' };
+  function ensurePattern(p) {
+    if (p.grid) return Promise.resolve(p);
+    if (p._loading) return p._loading;
+    p._loading = fetch('data/' + p.id + '.json', { cache: 'force-cache' }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    }).then(function (d) {
+      p.grid = d.grid;
+      p.colors = d.colors;
+      p.w = d.w; p.h = d.h; p.total = d.total;
+      if (d.sig) p.sig = d.sig;
+      p._loading = null;
+      return p;
+    }).catch(function (err) {
+      p._loading = null;
+      throw err;
+    });
+    return p._loading;
+  }
+
+  function buildGridCount() {
+    if (document.getElementById('gridCount')) return;
+    var grid = $('#patternGrid');
+    if (!grid || !grid.parentNode) return;
+    var d = document.createElement('p');
+    d.id = 'gridCount';
+    d.className = 'grid-count';
+    grid.parentNode.insertBefore(d, grid);
+  }
   /* 일일 도안은 그날이 되면 저절로 열린다.
      · 12월: 1일 ~ 오늘까지 열림 (오늘 이후는 '12월 N일 예정')
      · 그 밖의 달: 12월이 지난 뒤에도 도안이 영영 잠기지 않게 모두 열어 둔다 */
@@ -1657,6 +1697,38 @@
     }
   }
 
+  /* 도안 크기 거르개 — 주제 줄 바로 아래 한 줄 */
+  function buildSizeBar() {
+    var bar = $('#themeBar');
+    if (!bar) return;
+    var old = $('#sizeBar');
+    if (old) old.parentNode.removeChild(old);
+    var row = document.createElement('nav');
+    row.className = 'theme-bar size-bar';
+    row.id = 'sizeBar';
+    row.setAttribute('aria-label', '도안 크기');
+    ['전체', '작음', '보통', '큼'].forEach(function (s) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'theme-btn size-btn';
+      b.textContent = s === '전체' ? '크기 전체' : s;
+      b.setAttribute('aria-pressed', s === gallerySize ? 'true' : 'false');
+      b.addEventListener('click', function () {
+        if (gallerySize === s) return;
+        gallerySize = s;
+        var nodes = row.querySelectorAll('.size-btn');
+        for (var i = 0; i < nodes.length; i++) {
+          nodes[i].setAttribute('aria-pressed',
+            (nodes[i].textContent === s || (s === '전체' && nodes[i].textContent === '크기 전체')) ? 'true' : 'false');
+        }
+        renderGallery();
+        playPop();
+      });
+      row.appendChild(b);
+    });
+    bar.parentNode.insertBefore(row, bar.nextSibling);
+  }
+
   /* 일일 탭 머리말 — 오늘 날짜와 오늘의 도안 */
   function renderDailyHead() {
     var t = todaysPattern();
@@ -1704,64 +1776,154 @@
     playPop();
   }
 
+  var PAGE = 60;                        // 한 번에 그리는 카드 수
+  var galleryList = [];
+  var galleryShown = 0;
+  var cardObserver = null;
+
+  function cardDraw(card, p, entry) {
+    var canvas = card.querySelector('canvas');
+    if (canvas && !card._drawn) {
+      card._drawn = true;
+      drawThumb(canvas, p, entry, false);
+    }
+  }
+
+  function watchCards(nodes) {
+    if (!('IntersectionObserver' in window)) {
+      nodes.forEach(function (c) { cardDraw(c, c._p, c._e); });
+      return;
+    }
+    if (!cardObserver) {
+      cardObserver = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) {
+          if (en.isIntersecting) {
+            var c = en.target;
+            cardDraw(c, c._p, c._e);
+            if (c._p && c._pct > 0 && !c._p.grid) {
+              ensurePattern(c._p).then(function () {
+                c._drawn = false;
+                cardDraw(c, c._p, c._e);
+              }).catch(function () {});
+            }
+          }
+        });
+      }, { root: null, rootMargin: '420px 0px' });
+    }
+    nodes.forEach(function (c) { cardObserver.observe(c); });
+  }
+
+  function cardOf(p, ctx) {
+    var dailyTab = ctx.dailyTab, today = ctx.today;
+    var unlocked = ctx.unlockedFor(p);
+    var e = unlocked ? entryFor(p) : null;
+    var done = ctx.doneOf(p, e);
+    var pct = ctx.pctOf(p, done);
+    var badge;
+    if (pct >= 100) badge = '<span class="card-badge done">완성</span>';
+    else if (dailyTab && !unlocked) badge = '<span class="card-badge soon">' + dailyLabel(p) + '</span>';
+    else if (dailyTab && today && p.id === today.id) badge = '<span class="card-badge today">오늘 · ' + dailyLabel(p) + '</span>';
+    else if (dailyTab) badge = '<span class="card-badge date">' + dailyLabel(p) + '</span>';
+    else if (pct > 0) badge = '<span class="card-badge soft">' + pct + '%</span>';
+    else badge = '';
+
+    var card = document.createElement('button');
+    card.className = 'card' +
+      (dailyTab && today && p.id === today.id ? ' is-today' : '') +
+      (unlocked ? '' : ' is-locked');
+    card.type = 'button';
+    card.setAttribute('data-id', p.id);
+    if (!unlocked) {
+      card.setAttribute('data-locked', '1');
+      card.setAttribute('aria-label', p.name + ' — ' + dailyLabel(p) + '에 열려요');
+    }
+    card.innerHTML =
+      '<div class="card-thumb"><canvas></canvas>' + badge +
+      '<span class="card-theme">' + (p.theme || '') + '</span>' +
+      '</div>' +
+      '<div class="card-title">' + p.emoji + ' ' + p.name + '</div>' +
+      '<div class="card-meta"><span>' + p.w + '×' + p.h + '</span><i class="dot"></i>' +
+      '<span>' + ncolOf(p) + '색</span><i class="dot"></i>' +
+      '<span>' + (SIZE_LABEL[sizeOf(p)] || p.difficulty) + '</span></div>' +
+      '<div class="card-bar"><i class="' + (pct >= 100 ? 'done' : '') + '" style="width:' + pct + '%"></i></div>';
+    card._p = p; card._e = e; card._pct = pct;
+    card.addEventListener('click', function () {
+      if (!unlocked) { galleryNote('🔒 12월 ' + p.day + '일에 열리는 도안이에요'); return; }
+      openPattern(p);
+    });
+    return card;
+  }
+
+  function appendCards(ctx) {
+    var frag = document.createDocumentFragment();
+    var made = [];
+    var end = Math.min(galleryList.length, galleryShown + PAGE);
+    for (; galleryShown < end; galleryShown++) {
+      var c = cardOf(galleryList[galleryShown], ctx);
+      frag.appendChild(c);
+      made.push(c);
+    }
+    var more = $('#galleryMore');
+    if (more) more.parentNode.removeChild(more);
+    el.grid.appendChild(frag);
+    watchCards(made);
+    if (galleryShown < galleryList.length) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = 'galleryMore';
+      btn.className = 'gallery-more';
+      btn.textContent = '도안 더 보기 (' + (galleryList.length - galleryShown) + '개)';
+      btn.addEventListener('click', function () { appendCards(ctx); });
+      el.grid.appendChild(btn);
+    }
+  }
+
   function renderGallery() {
-    el.grid.innerHTML = '';
+    if (el.grid) el.grid.innerHTML = '';
+    thumbCards = {};
+    if (cardObserver) { cardObserver.disconnect(); cardObserver = null; }
+    galleryShown = 0;
     var totalDone = 0, totalStitch = 0, remaining = 0, best = null;
     var dailyTab = galleryTab === 'daily';
     var today = dailyTab ? todaysPattern() : null;
+
+    function doneOf(p, e) {
+      var d = 0;
+      if (e) { for (var i = 0; i < e.bits.length; i++) if (e.bits[i]) d++; }
+      return d;
+    }
+    function pctOf(p, done) {
+      var pct = Math.round(done / (p.total || 1) * 100);
+      if (done > 0 && pct < 1) pct = 1;
+      return pct;
+    }
+
     var list = PATTERNS.slice();
-    if (dailyTab) list.sort(function (a, b) { return a.day - b.day; });   // 달력처럼 1일 → 31일 순서로
+    if (dailyTab) list.sort(function (a, b) { return a.day - b.day; });
+    var themeOk = function (p) { return dailyTab || galleryTheme === '전체' || p.theme === galleryTheme; };
+    var sizeOk = function (p) { return dailyTab || gallerySize === '전체' || SIZE_LABEL[sizeOf(p)] === gallerySize; };
 
     list.forEach(function (p) {
-      if (isDaily(p) !== dailyTab) return;      // 이 탭의 도안만 센다
+      if (isDaily(p) !== dailyTab) return;
       var unlocked = isDayUnlocked(p);
       var e = unlocked ? entryFor(p) : null;
-      var done = 0;
-      if (e) { for (var i = 0; i < e.bits.length; i++) if (e.bits[i]) done++; }
-      var pct = Math.round(done / p.total * 100);
-      if (done > 0 && pct < 1) pct = 1;
+      var done = doneOf(p, e);
+      var pct = pctOf(p, done);
       if (unlocked) totalStitch += done;
       if (pct >= 100) totalDone++;
       else {
         remaining++;
         if (pct > 0 && (!best || pct > best.pct)) best = { p: p, pct: pct };
       }
-
-      if (!dailyTab && galleryTheme !== '전체' && p.theme !== galleryTheme) return;
-
-      var badge;
-      if (pct >= 100) badge = '<span class="card-badge done">완성</span>';
-      else if (dailyTab && !unlocked) badge = '<span class="card-badge soon">' + dailyLabel(p) + '</span>';
-      else if (dailyTab && today && p.id === today.id) badge = '<span class="card-badge today">오늘 · ' + dailyLabel(p) + '</span>';
-      else if (dailyTab) badge = '<span class="card-badge date">' + dailyLabel(p) + '</span>';
-      else if (pct > 0) badge = '<span class="card-badge soft">' + pct + '%</span>';
-      else badge = '<span class="card-badge">NEW</span>';
-
-      var card = document.createElement('button');
-      card.className = 'card' +
-        (dailyTab && today && p.id === today.id ? ' is-today' : '') +
-        (unlocked ? '' : ' is-locked');
-      card.type = 'button';
-      card.setAttribute('data-id', p.id);
-      if (!unlocked) {
-        card.setAttribute('data-locked', '1');
-        card.setAttribute('aria-label', p.name + ' — ' + dailyLabel(p) + '에 열려요');
-      }
-      card.innerHTML =
-        '<div class="card-thumb"><canvas></canvas>' + badge +
-        '<span class="card-theme">' + (p.theme || '') + '</span>' +
-        '</div>' +
-        '<div class="card-title">' + p.emoji + ' ' + p.name + '</div>' +
-        '<div class="card-meta"><span>' + p.w + '×' + p.h + '</span><i class="dot"></i>' +
-        '<span>' + p.colors.length + '색</span><i class="dot"></i><span>' + p.difficulty + '</span></div>' +
-        '<div class="card-bar"><i class="' + (pct >= 100 ? 'done' : '') + '" style="width:' + pct + '%"></i></div>';
-      card.addEventListener('click', function () {
-        if (!unlocked) { galleryNote('🔒 12월 ' + p.day + '일에 열리는 도안이에요'); return; }
-        openPattern(p);
-      });
-      el.grid.appendChild(card);
-      drawThumb(card.querySelector('canvas'), p, e, false);
     });
+
+    galleryList = list.filter(function (p) { return isDaily(p) === dailyTab && themeOk(p) && sizeOk(p); });
+
+    var count = $('#gridCount');
+    if (count) {
+      count.textContent = (dailyTab ? '12월 일일 도안 ' : '도안 ') + galleryList.length + '개' +
+        (dailyTab ? '' : (galleryTheme === '전체' ? '' : ' · ' + galleryTheme));
+    }
 
     el.statDone.textContent = totalDone;
     el.statStitch.textContent = fmtInt(totalStitch);
@@ -1775,20 +1937,33 @@
     } else {
       el.resumeCard.classList.add('hidden');
     }
+
+    appendCards({ dailyTab: dailyTab, today: today, unlockedFor: isDayUnlocked, doneOf: doneOf, pctOf: pctOf });
+    el.gallery.scrollTop = 0;
   }
 
   /* 도안 카드 미리보기 — 아직 놓지 않은 칸은 흑백 스케치, 놓은 칸은 실 색으로 채워진다.
      처음에는 흑백 스케치, 다 채우면 원래 그림.
      흑백 스케치는 도안 격자와 같은 좌표로 그린 고해상도 그림(art/thumb/*.png)을
      칸보다 섬세하게 보여 줘서, 40칸짜리 도안도 무슨 그림인지 한눈에 알아본다. */
-  var THUMB_SIZE = 320;
+  var THUMB_SIZE = 288;                     // 카드 미리보기 해상도 (300개를 폰에서도 가볍게)
   var THUMB_WASH = 0.62;      // 스케치 위에 실 색을 덮는 정도 (남은 결이 비쳐 실물 십자수처럼 보인다)
   var thumbCache = {};        // id -> { img, ready, failed, base }
+  var thumbOrder = [];        // 오래 쓴 스케치부터 버린다 (300개 카드 메모리 지키기)
+  var THUMB_CACHE_MAX = 120;
   var thumbCards = {};        // id -> { canvas, p, entry, fullColor } (지금 화면의 카드)
 
   function thumbMeta(p) {
     var t = thumbCache[p.id];
     if (t) return t;
+    thumbOrder.push(p.id);
+    if (thumbOrder.length > THUMB_CACHE_MAX) {
+      var oldId = thumbOrder.shift();
+      if (oldId && thumbCache[oldId] && !(thumbCards[oldId] && thumbCards[oldId].canvas && thumbCards[oldId].canvas.isConnected)) {
+        try { thumbCache[oldId].img.src = ''; } catch (e) {}
+        delete thumbCache[oldId];
+      }
+    }
     t = thumbCache[p.id] = { img: null, ready: false, failed: false, base: null };
     if (!p.thumb) { t.failed = true; return t; }
     var img = new Image();
@@ -1863,8 +2038,9 @@
       thumbCards[p.id] = { canvas: canvas, p: p, entry: entry, fullColor: fullColor };
       base = p.thumb ? thumbBase(p, ox, oy, cellPx) : null;
       if (base) ctx.drawImage(base, 0, 0);
-      else paintGridSketch(ctx, p, entry, ox, oy, cellPx, step);
+      else if (p.grid) paintGridSketch(ctx, p, entry, ox, oy, cellPx, step);
     }
+    if (!p.grid) return;                   // 격자가 아직 없으면 스케치만 (열 때 받아 온다)
 
     if (!entry && !fullColor) return;      // 아직 아무것도 안 놓았으면 흑백 스케치 그대로
 
@@ -1895,6 +2071,19 @@
       galleryNote('🔒 12월 ' + p.day + '일에 열리는 도안이에요');
       return;
     }
+    if (!p.grid) {                           // 격자는 필요할 때 받아 온다
+      galleryNote('도안을 준비하고 있어요…');
+      ensurePattern(p).then(function () {
+        openPatternNow(p);
+      }).catch(function () {
+        galleryNote('도안을 불러오지 못했어요. 잠시 후 다시 눌러 주세요.');
+      });
+      return;
+    }
+    openPatternNow(p);
+  }
+
+  function openPatternNow(p) {
     cancelFillWave();
     clearThreads();
     var entry = entryFor(p);
@@ -3119,6 +3308,8 @@
     bindEvents();
     bindTabs();
     buildThemeBar();
+    buildSizeBar();
+    buildGridCount();
     renderDailyHead();
     renderGallery();
     flushProgress(true);      // 첫 화면부터 사본(IndexedDB)을 원본과 맞춰 둔다

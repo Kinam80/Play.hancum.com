@@ -481,3 +481,21 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
   .toolbar{padding:6px 12px}
   .tool{height:40px}
 }
+
+/* ---- 300개 도안 라이브러리: 크기 줄 · 개수 · 더 보기 ---- */
+.size-bar{margin-top:-8px;margin-bottom:12px}
+.size-btn{padding:7px 14px;font-size:12px;background:#f3f7ff;box-shadow:0 3px 9px rgba(64,104,160,.10)}
+.size-btn[aria-pressed="true"]{background:linear-gradient(180deg,#8db8ea,#5c92d0);box-shadow:0 5px 13px rgba(63,134,224,.30)}
+.grid-count{
+  max-width:960px;width:100%;margin:0 auto 10px;padding:0 4px;
+  font-size:12px;font-weight:800;letter-spacing:-.2px;color:#7d89a8;
+}
+.gallery-more{
+  grid-column:1 / -1;margin:6px auto 4px;padding:13px 26px;border:0;border-radius:99px;
+  font-size:14px;font-weight:900;letter-spacing:-.3px;color:#3f6fae;
+  background:linear-gradient(180deg,#fff,#eef4fd);
+  box-shadow:0 6px 18px rgba(64,104,160,.16);
+  transition:transform .14s ease,box-shadow .18s ease;
+}
+.gallery-more:active{transform:scale(.97)}
+.gallery-more:hover{box-shadow:0 9px 22px rgba(64,104,160,.22)}
