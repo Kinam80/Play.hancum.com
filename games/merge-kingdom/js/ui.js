@@ -74,6 +74,11 @@
   };
 
   UI.start = function () {
+    var boot = $('#boot');
+    if (boot) {
+      boot.classList.add('out');
+      setTimeout(function () { boot.remove(); }, 420);
+    }
     // 소리 설정 반영
     A.muted = !!UI.settings.muted;
     A.musicOn = UI.settings.music !== false;
@@ -1244,6 +1249,14 @@
       '<ul class="setlist">' +
         '<li><span>효과음</span><button class="toggle ' + (st.muted ? '' : 'on') + '" data-act="toggle-sfx"><i></i></button></li>' +
         '<li><span>배경음</span><button class="toggle ' + (st.music ? 'on' : '') + '" data-act="toggle-music"><i></i></button></li>' +
+      '</ul>' +
+      '<h4 class="sethead">게임 방법</h4>' +
+      '<ul class="helplist">' +
+        '<li>생산기를 탭하면 에너지 3으로 자원 1개를 얻습니다.</li>' +
+        '<li>같은 아이템 2개를 끌어다 놓으면 위 단계 1개가 됩니다.</li>' +
+        '<li>같은 아이템이 나란히 3개 있으면 한 번에 합쳐 <b>2개</b>를 얻습니다.</li>' +
+        '<li>아이템을 탭해 고르고 같은 아이템을 한 번 더 탭해도 합쳐집니다.</li>' +
+        '<li>지도에서 건물을 세우면 생산기와 주민이 늘어납니다.</li>' +
       '</ul>' +
       '<div class="setinfo">' +
         '<p>왕국 Lv.' + s.level + ' · 골드 ' + fmt(s.gold) + ' · 합성 ' + s.stats.merges + '회</p>' +
