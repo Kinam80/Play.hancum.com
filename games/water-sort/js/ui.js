@@ -630,13 +630,7 @@
   }
 
   function drawBackground() {
-    // 위는 따뜻하게, 아래는 물빛으로
-    var gr = ctx.createLinearGradient(0, 0, 0, H);
-    gr.addColorStop(0, 'rgba(255,254,249,.55)');
-    gr.addColorStop(.55, 'rgba(255,253,246,0)');
-    gr.addColorStop(1, 'rgba(190,220,232,.18)');
-    ctx.fillStyle = gr;
-    ctx.fillRect(0, 0, W, H);
+    // 배경은 CSS(.app)가 그리고, 캔버스는 물방울과 선반 그림자만 얹는다
 
     // 아주 옅은 물방울 무늬
     ctx.save();
@@ -649,16 +643,6 @@
     });
     ctx.restore();
 
-    // 병이 놓인 선반
-    var maxY = 0;
-    for (var i = 0; i < S.geom.length; i++) maxY = Math.max(maxY, S.geom[i].y + S.geom[i].h);
-    if (maxY > 0) {
-      var sg = ctx.createLinearGradient(0, maxY, 0, maxY + 16);
-      sg.addColorStop(0, 'rgba(120,100,70,.10)');
-      sg.addColorStop(1, 'rgba(120,100,70,0)');
-      ctx.fillStyle = sg;
-      ctx.fillRect(0, maxY + 2, W, 16);
-    }
   }
 
   function drawBottles(t) {
