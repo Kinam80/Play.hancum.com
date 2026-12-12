@@ -1605,7 +1605,7 @@
     return m >= 38 ? 'l' : (m >= 28 ? 'm' : 's');
   }
   var SIZE_LABEL = { s: '작음', m: '보통', l: '큼' };
-  var DATA_V = '20261212p';            // 도안 파일이 바뀌면 이 값을 올린다 (캐시 무효화)
+  var DATA_V = '20261212q';            // 도안 파일이 바뀌면 이 값을 올린다 (캐시 무효화)
   function ensurePattern(p) {
     if (p.grid) return Promise.resolve(p);
     if (p._loading) return p._loading;
@@ -1768,8 +1768,10 @@
     if (libBtn) { libBtn.setAttribute('aria-pressed', daily ? 'false' : 'true'); libBtn.setAttribute('aria-selected', daily ? 'false' : 'true'); }
     if (dayBtn) { dayBtn.setAttribute('aria-pressed', daily ? 'true' : 'false'); dayBtn.setAttribute('aria-selected', daily ? 'true' : 'false'); }
     var head = $('#dailyHead'), bar = $('#themeBar'), stats = $('#stats');
+    var sizeBar = $('#sizeBar');
     if (head) head.classList.toggle('hidden', !daily);
     if (bar) bar.classList.toggle('hidden', daily);
+    if (sizeBar) sizeBar.classList.toggle('hidden', daily);
     if (stats) stats.classList.toggle('hidden', daily);
     if (daily) renderDailyHead();
     renderGallery();
