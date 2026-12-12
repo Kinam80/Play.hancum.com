@@ -61,6 +61,16 @@
     return 'rgb(' + Math.round(lerp(a[0], b[0], t)) + ',' + Math.round(lerp(a[1], b[1], t)) + ',' +
       Math.round(lerp(a[2], b[2], t)) + ')';
   }
+  /* 실 색을 흰색 쪽으로 t 만큼 섞은 hex — 진한 원색을 한 톤 연한 파스텔로 낮춘다.
+     (rgba()·shade() 가 hex 문자열을 받으므로 mix() 의 rgb() 대신 hex 로 돌려준다) */
+  function softHex(hex, t) {
+    var c = hexToRgb(hex), o = '#', i, v;
+    for (i = 0; i < 3; i++) {
+      v = Math.round(lerp(c[i], 255, t)).toString(16);
+      o += v.length < 2 ? '0' + v : v;
+    }
+    return o;
+  }
 
   /* ------------------------------------------------------------ 저장소 */
   var S = {
@@ -560,9 +570,11 @@
   function paintStitch(s, px, py, hex) {
     var p = CELL * 0.09;
     var lum = luminance(hex);
+    // 놓인 실도 한 톤 연하게 — 진한 원색은 14%, 이미 밝은 색은 6% 만 흰색을 섞는다
+    var thread = softHex(hex, lum > 0.7 ? 0.06 : 0.14);
 
-    // 실이 깔린 바탕 (칸 모서리엔 천이 비치는 어두운 결)
-    s.fillStyle = shade(hex, -0.12);
+    // 실이 깔린 바탕 (칸 모서리엔 천이 비치는 결) — 예전의 -0.12 그림자는 살짝 덜 눌러 준다
+    s.fillStyle = shade(thread, -0.07);
     s.fillRect(px, py, CELL, CELL);
 
     s.lineCap = 'round';
@@ -583,7 +595,7 @@
     }
 
     // 두 갈래 실
-    s.strokeStyle = hex;
+    s.strokeStyle = thread;
     s.lineWidth = CELL * 0.205;
     s.beginPath();
     s.moveTo(px + p, py + p);
@@ -594,7 +606,7 @@
 
     // 윗면 광택
     if (lum < 0.9) {
-      s.strokeStyle = shade(hex, 0.20);
+      s.strokeStyle = shade(thread, 0.16);
       s.lineWidth = CELL * 0.075;
       s.beginPath();
       s.moveTo(px + p * 1.5, py + p * 2.0);
@@ -1007,10 +1019,14 @@
   var THREAD_IDLE = 140;   // 손을 멈추고 이만큼 지나면 실꼬리가 한 땀 속으로 들어간다
   var THREAD_IDLE_OWNED = 900; // 물결이 도는 동안 쓰는 실은 이만큼 손이 없으면 주인을 놓아 준다 (물결이 7초까지 길어져도 안전하게, 실제로는 p.ownerUntil 이 먼저다)
   /* 한두 칸짜리 탭은 '톡' 하고 끝난다 — 실이 거의 머물지 않고 바로 한 땀 속으로 스며든다.
-     (설계 1칸 0.11초 · 2칸 0.17초 → 실측 1칸 ~0.13초 · 2칸 ~0.21초. 프레임 한두 장이 붙는 몫을 빼고 잡았다.) */
-  var THREAD_HOLD_SMALL = 16;   // 한두 칸: 마지막 칸에 닿은 뒤 머무는 시간
-  var THREAD_ABSORB_SMALL = 46; // 한두 칸: 실꼬리가 사라지는 시간
-  var THREAD_FLY_SMALL = 48;    // 한두 칸: 실타래→첫 칸 비행 시간 상한 (멀어도 48ms)
+     (비행 36 + 머물기 10 + 흡수 36 = 0.08초. 프레임 한두 장(16~34ms)이 붙는 몫을 빼고 잡아 실측 1칸 ~0.12초.) */
+  var THREAD_HOLD_SMALL = 10;   // 한두 칸: 마지막 칸에 닿은 뒤 머무는 시간
+  var THREAD_ABSORB_SMALL = 36; // 한두 칸: 실꼬리가 사라지는 시간
+  var THREAD_FLY_SMALL = 36;    // 한두 칸: 실타래→첫 칸 비행 시간 상한 (멀어도 36ms)
+  /* 3~45칸은 물결이 빨라진 만큼 꼬리도 짧게 — 140+190ms 를 그대로 두면 0.5초짜리 물결에
+     칸이 다 놓인 뒤 0.33초가 아무 일 없이 남는다(죽은 꼬리). 84+128ms 로 줄인다. */
+  var THREAD_HOLD_MID = 84;     // 3~45칸: 마지막 칸에 닿은 뒤 머무는 시간
+  var THREAD_ABSORB_MID = 128;  // 3~45칸: 실꼬리가 사라지는 시간
   var THREAD_FLY_MIN = 48; // 실타래→첫 칸 비행 시간 (가까울 때)
   var THREAD_FLY_MAX = 96; // (멀 때) — 큰 덩어리도 첫 칸까지는 금방 닿는다
   var THREAD_FLY_RATE = 0.17; // 1px 당 ms
@@ -1018,21 +1034,27 @@
   function flyMsFor(dist) { return clamp(dist * THREAD_FLY_RATE, THREAD_FLY_MIN, THREAD_FLY_MAX); }
 
   /* 물결이 번지는 전체 시간 — 칸이 많을수록 오래, 실이 화면을 스르르르 훑고 지나가게.
-     (2026-12-12 불보라님 최종 기준) 한두 칸은 손끝에서 톡 놓이듯 0.1~0.2초, 작은·중간 덩어리는
-     1초 한 자리에 모으고, 큰 덩어리만 2~6.5초로 길게 늘린다.
-     [칸수, ms] — 1칸 110 · 2칸 170 · 3칸 700 · 10~35칸 1000 · 45칸 1200 · 60칸 2200 · 100칸 5200 · 170칸 6200 · 260칸+ 6500(상한).
-     값은 '탭한 순간 → 실이 마지막 칸 속으로 다 사라질 때까지'이며, 실측(390×844)은 1칸 0.13~0.16 · 2칸 0.21 · 15~33칸 1.01~1.08 · 168칸 6.22초. */
-  var SWEEP_KNOTS = [[1, 110], [2, 170], [3, 700], [10, 950], [15, 1000], [35, 1050], [45, 1200], [60, 2200], [100, 5200], [170, 6200], [260, 6500]];
+     (2026-12-12 불보라님 3차 기준 "전부 다 조금씩 빨리") 한두 칸은 손끝에서 톡 놓이듯 0.1~0.14초,
+     작은·중간 덩어리는 0.45~0.8초, 큰 덩어리 60~260칸은 1.3~3.8초로 앞당긴다.
+     [칸수, ms] — 1칸 80 · 2칸 105 · 3칸 420 · 10칸 500 · 15칸 600 · 35칸 680 · 45칸 780 ·
+     60칸 1300 · 100칸 2600 · 170칸 3500 · 260칸+ 3800(상한 4.0초).
+     값은 '탭한 순간 → 실이 마지막 칸 속으로 다 사라질 때까지'이며, 실측(390×844)은 1칸 0.12 ·
+     2칸 0.13 · 3칸 0.47 · 15칸 0.64 · 35칸 0.73 · 40칸 0.77 · 57칸 1.25 · 101칸 2.65 · 168칸 3.6초. */
+  var SWEEP_KNOTS = [[1, 80], [2, 105], [3, 420], [10, 500], [15, 600], [35, 680], [45, 780], [60, 1300], [100, 2600], [170, 3500], [260, 3800]];
+  var SWEEP_CAP_MS = 4000;                  // 아주 큰 덩어리도 4초를 넘기지 않는다
   function fillSweepMs(n) {
     n = clamp(Math.round(n || 1), 1, 4000);
     var lg = Math.log(n) / Math.LN2;        // 칸 수는 로그 간격으로 이어야 작은 쪽이 촘촘하게 늘어난다
-    var i, a, b, k;
+    var i, a, b, k, v;
     for (i = 0; i < SWEEP_KNOTS.length; i++) if (n <= SWEEP_KNOTS[i][0]) break;
-    if (i <= 0) return SWEEP_KNOTS[0][1];
-    if (i >= SWEEP_KNOTS.length) return SWEEP_KNOTS[SWEEP_KNOTS.length - 1][1];
-    a = SWEEP_KNOTS[i - 1]; b = SWEEP_KNOTS[i];
-    k = (lg - Math.log(a[0]) / Math.LN2) / (Math.log(b[0]) / Math.LN2 - Math.log(a[0]) / Math.LN2);
-    return Math.round(a[1] + (b[1] - a[1]) * k);
+    if (i <= 0) v = SWEEP_KNOTS[0][1];
+    else if (i >= SWEEP_KNOTS.length) v = SWEEP_KNOTS[SWEEP_KNOTS.length - 1][1];
+    else {
+      a = SWEEP_KNOTS[i - 1]; b = SWEEP_KNOTS[i];
+      k = (lg - Math.log(a[0]) / Math.LN2) / (Math.log(b[0]) / Math.LN2 - Math.log(a[0]) / Math.LN2);
+      v = a[1] + (b[1] - a[1]) * k;
+    }
+    return Math.round(Math.min(SWEEP_CAP_MS, v));
   }
 
   function newThread(ax, ay, target, hex, t) {
@@ -1304,19 +1326,24 @@
       ctx.restore();
     }
 
-    // 번지는 테 — 숫자가 빽빽한 천 위에서도 가닥이 떠 보이게
+    // 실 가닥 본체 색 — 원래 실 색에 흰색을 28% 섞어 한 톤 연하게(파스텔) 보이게 한다.
+    // 바탕 그림자·테도 회갈색을 옅게 두어 가닥이 무겁게 눌리지 않는다.
+    var tipHex = softHex(p.hex, 0.28);
     var lum = luminance(p.hex);
-    strokePath(w0 * 2.5 + 2, lum > 0.82 ? 'rgba(120,101,78,.22)' : rgba(p.hex, 0.30), alpha * 0.30);
+
+    // 번지는 테 — 숫자가 빽빽한 천 위에서도 가닥이 떠 보이게
+    strokePath(w0 * 2.5 + 2, lum > 0.82 ? 'rgba(126,108,84,.18)' : rgba(tipHex, 0.26), alpha * 0.26);
     // 바탕에 눌린 그림자 테
-    strokePath(w0 + 2.6, 'rgba(74,58,42,.22)', alpha * 0.5);
+    strokePath(w0 + 2.6, 'rgba(108,90,70,.15)', alpha * 0.42);
 
     // 실 가닥 본체
     ctx.save();
     ctx.globalAlpha = alpha;
     var grad = ctx.createLinearGradient(pts[0].x, pts[0].y, pts[N].x, pts[N].y);
-    grad.addColorStop(0, rgba(p.hex, 0.99));
-    grad.addColorStop(0.75, rgba(p.hex, 0.96));
-    grad.addColorStop(1, rgba(p.hex, 0.55));
+    grad.addColorStop(0, rgba(tipHex, 0.98));
+    grad.addColorStop(0.55, rgba(tipHex, 0.97));
+    grad.addColorStop(0.86, rgba(softHex(p.hex, 0.36), 0.9));
+    grad.addColorStop(1, rgba(softHex(p.hex, 0.46), 0.5));
     ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.moveTo(pts[0].x + pts[0].nx * lw[0] / 2, pts[0].y + pts[0].ny * lw[0] / 2);
@@ -1324,10 +1351,10 @@
     for (k = N; k >= 0; k--) ctx.lineTo(pts[k].x - pts[k].nx * lw[k] / 2, pts[k].y - pts[k].ny * lw[k] / 2);
     ctx.closePath();
     ctx.fill();
-    // 밝은 실도 천에 묻히지 않게 가장자리를 눌러 준다 (흰 실은 회갈색 테)
-    ctx.globalAlpha = alpha * (lum > 0.82 ? 0.72 : (lum > 0.6 ? 0.42 : 0.28));
-    ctx.strokeStyle = lum > 0.82 ? '#8f7f66' : shade(p.hex, -0.40);
-    ctx.lineWidth = lum > 0.82 ? 1.2 : 0.9;
+    // 밝은 실도 천에 묻히지 않게 가장자리를 살짝만 눌러 준다 (예전의 진한 테는 뺐다)
+    ctx.globalAlpha = alpha * (lum > 0.82 ? 0.62 : (lum > 0.6 ? 0.34 : 0.22));
+    ctx.strokeStyle = lum > 0.82 ? '#a89c86' : shade(tipHex, -0.22);
+    ctx.lineWidth = lum > 0.82 ? 1.1 : 0.85;
     ctx.lineJoin = 'round';
     ctx.stroke();
     ctx.restore();
@@ -1335,11 +1362,11 @@
     // 실의 결 — 은은한 하이라이트 (흰 실에는 그리지 않는다)
     if (lum < 0.86) {
       ctx.save();
-      ctx.globalAlpha = alpha * 0.5;
+      ctx.globalAlpha = alpha * 0.44;
       ctx.beginPath();
       ctx.moveTo(pts[1].x, pts[1].y);
       for (k = 2; k <= N - 1; k++) ctx.lineTo(pts[k].x, pts[k].y);
-      ctx.strokeStyle = 'rgba(255,255,255,.55)';
+      ctx.strokeStyle = 'rgba(255,255,255,.62)';
       ctx.lineWidth = 1.1;
       ctx.lineCap = 'round';
       ctx.stroke();
@@ -1352,9 +1379,9 @@
       ctx.globalAlpha = alpha * base;
       ctx.beginPath();
       ctx.ellipse(ax, ay + 1, 3.6, 2.4, 0, 0, Math.PI * 2);
-      ctx.fillStyle = rgba(p.hex, 0.95);
+      ctx.fillStyle = rgba(tipHex, 0.94);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(80,60,44,.35)';
+      ctx.strokeStyle = 'rgba(120,100,78,.24)';
       ctx.lineWidth = 0.8;
       ctx.stroke();
       ctx.restore();
@@ -1367,11 +1394,11 @@
       ctx.globalAlpha = alpha;
       ctx.beginPath();
       ctx.arc(bx, by, nub, 0, Math.PI * 2);
-      ctx.fillStyle = rgba(p.hex, 0.97);
+      ctx.fillStyle = rgba(tipHex, 0.96);
       ctx.fill();
       ctx.beginPath();
       ctx.arc(bx - 0.4, by - 0.4, nub * 0.4, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(255,255,255,.55)';
+      ctx.fillStyle = 'rgba(255,255,255,.6)';
       ctx.fill();
       ctx.restore();
     }
@@ -2000,10 +2027,12 @@
     var u = 'sp' + (n || 1) + '-';
     var lum = luminance(hex);
     var light = lum > 0.86;
+    // 실 색을 흰색 쪽으로 24% 섞어 한 톤 연하게 — 보빈이 무겁게 보이지 않게
+    var base = softHex(hex, light ? 0.06 : 0.24);
     // 부드러운 색감 — 그늘을 얕게 두어 실타래가 은은하고 따뜻하게 보이게 한다
-    var d = light ? 0.40 : (lum > 0.68 ? 0.27 : 0.22);
-    var sh = function (t) { return light ? mix(hex, '#9c8466', t) : shade(hex, -t); };
-    var hi = function (t) { return mix(hex, light ? '#fffdf6' : '#ffffff', t); };
+    var d = light ? 0.34 : (lum > 0.68 ? 0.20 : 0.15);
+    var sh = function (t) { return light ? mix(base, '#9c8466', t) : shade(base, -t); };
+    var hi = function (t) { return mix(base, light ? '#fffdf6' : '#ffffff', t); };
 
     var threadGrad =
       '<stop offset="0" stop-color="' + sh(d * 1.15) + '"/>' +
@@ -2011,7 +2040,7 @@
       '<stop offset=".14" stop-color="' + hi(0.24) + '"/>' +
       '<stop offset=".28" stop-color="' + hi(0.38) + '"/>' +
       '<stop offset=".46" stop-color="' + hi(0.12) + '"/>' +
-      '<stop offset=".64" stop-color="' + hex + '"/>' +
+      '<stop offset=".64" stop-color="' + base + '"/>' +
       '<stop offset=".80" stop-color="' + sh(d * 0.62) + '"/>' +
       '<stop offset=".92" stop-color="' + sh(d * 1.0) + '"/>' +
       '<stop offset=".965" stop-color="' + sh(d * 0.42) + '"/>' +
@@ -2021,7 +2050,7 @@
     for (i = 1; i < SP_BANDS; i++) {
       var gp = spSmooth(spSeamPts(i), false);
       seams += '<path d="' + gp + '" fill="none" stroke="' + sh(d * 1.05) +
-        '" stroke-opacity=".22" stroke-width="1.35" stroke-linecap="round" filter="url(#' + u + 'soft)"/>';
+        '" stroke-opacity=".16" stroke-width="1.35" stroke-linecap="round" filter="url(#' + u + 'soft)"/>';
       seams += '<path d="' + gp + '" fill="none" stroke="url(#' + u + 'shine)"' +
         ' stroke-width="1.05" stroke-linecap="round" transform="translate(0 -1.5)" filter="url(#' + u + 'soft)"/>';
     }
@@ -2088,7 +2117,7 @@
         '<ellipse cx="20" cy="10.6" rx="10.6" ry="2.2" fill="#4a3623" opacity=".08" filter="url(#' + u + 'soft2)"/>' +
         '<ellipse cx="20" cy="41" rx="10.6" ry="2.4" fill="#4a3623" opacity=".07" filter="url(#' + u + 'soft2)"/>' +
       '</g>' +
-      '<path d="' + SPOOL_BODY + '" fill="none" stroke="' + sh(d * 0.75) + '" stroke-opacity=".22" stroke-width=".45"/>' +
+      '<path d="' + SPOOL_BODY + '" fill="none" stroke="' + sh(d * 0.75) + '" stroke-opacity=".18" stroke-width=".45"/>' +
 
       // 위 나무 원판
       '<ellipse cx="20" cy="9.3" rx="12.9" ry="5" fill="url(#' + u + 'woodside)"/>' +
@@ -2443,10 +2472,11 @@
     var totalMs = fillSweepMs(nCells);
     var tapT = now();
     /* 한두 칸은 톡 — 실이 거의 머물지 않고(16ms) 바로 스며드는(46ms) 빠른 몫을 따로 준다.
-       큰 덩어리는 예전처럼 여유있게(머물기 140ms + 흡수 190ms) 사라진다. */
+       3~45칸은 중간 몫(96ms + 140ms), 큰 덩어리만 여유있게(140ms + 190ms) 사라진다. */
     var small = nCells <= 2;
-    var holdMs = small ? THREAD_HOLD_SMALL : THREAD_IDLE;
-    var absorbMs = small ? THREAD_ABSORB_SMALL : THREAD_ABSORB;
+    var mid = !small && nCells <= 45;
+    var holdMs = small ? THREAD_HOLD_SMALL : (mid ? THREAD_HOLD_MID : THREAD_IDLE);
+    var absorbMs = small ? THREAD_ABSORB_SMALL : (mid ? THREAD_ABSORB_MID : THREAD_ABSORB);
     var token = fillWaveToken;
     var waveId = ++waveSeq;
     if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) { } }
@@ -2513,7 +2543,7 @@
        남는 시간을 가닥의 가장 긴 걸음 수로 나눠 한 걸음 간격을 잡는다. */
     var AIR = holdMs + absorbMs;               // 마지막 칸에 닿은 뒤 실이 사라지기까지
     var steps = Math.max(0, maxLen - 1);
-    var stepMs = steps > 0 ? clamp((totalMs - flyMs - AIR) / steps, 24, 700) : 0;
+    var stepMs = steps > 0 ? clamp((totalMs - flyMs - AIR) / steps, 16, 700) : 0;   // 하한 16ms = 한 프레임
     var lastLandAt = tapT + flyMs;
     for (i = 0; i < sts.length; i++) {
       var la = sts[i].t0 + (sts[i].q.length - 1) * stepMs;
@@ -2529,8 +2559,8 @@
     }
 
     // 감기는 소리 — 물결이 번지는 길이에 맞춰 함께 예약한다 (실이 첫 칸에 닿은 뒤부터)
-    // 1~2칸은 0.12초짜리 짧은 소리, 중간 덩어리는 약 1초, 큰 덩어리는 6초 남짓.
-    var durSec = clamp((totalMs - flyMs) / 1000, 0.12, 7.2);
+    // 1~2칸은 0.10초짜리 짧은 소리, 중간 덩어리는 0.5~0.7초, 큰 덩어리는 1.3~3.8초.
+    var durSec = clamp((totalMs - flyMs) / 1000, 0.10, 4.0);
     var ac = S.settings.sound ? ensureAudio() : null;
     if (ac) {
       playWave(ac.currentTime + 0.03 + flyMs / 1000, durSec);
