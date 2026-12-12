@@ -214,7 +214,7 @@
 /* 네 가지 목소리 — kind 가 합성 방식, 나머지는 그 방식의 값 */
 var VOICE = {
   /* 1 · 포근한 린넨 쓰다듬기 — 350~700Hz의 낮고 포근한 숨결 */
-  1: { kind:'linen', level:3.4,
+  1: { kind:'linen', level:3.9,
        bed:   { band:520, q:0.55, lp:780, gain:0.085, low:0.050, attack:0.26, trem:5.0, depth:0.12 },
        land:  { f:330, f2:520, q:0.60, lp:820, gain:0.070, attack:0.085, decay:0.50 },
        reel:  { kind:'linen', f:720, f2:330, q:0.60, lp:860, gain:0.055, attack:0.110, decay:0.55 } },
@@ -226,13 +226,13 @@ var VOICE = {
        reel:  { kind:'silk', f:1150, f2:600, q:0.50, lp:1800, gain:0.032, attack:0.110, decay:0.58, under:0 } },
 
   /* 3 · 실크 스르륵 ASMR — 숨결 같은 비단 미끄러짐 + 낮은 속울림 */
-  3: { kind:'silk', level:2.6,
+  3: { kind:'silk', level:3.3,
        bed:   { band:360, q:0.55, lp:640, gain:0.070, low:0.058, attack:0.28, trem:4.2, depth:0.10 },
        land:  { f:1250, f2:760, q:0.50, lp:2000, gain:0.048, attack:0.090, decay:0.55, underF:176 },
        reel:  { kind:'silk', f:1150, f2:520, q:0.50, lp:1900, gain:0.034, attack:0.120, decay:0.60, under:0 } },
 
   /* 4 · 잔잔한 빗방울 톡 — 둥글게 여문 저음 방울 + 펠트 받침 */
-  4: { kind:'drop', level:1.10,
+  4: { kind:'drop', level:0.92,
        bed:   { band:600, q:0.55, lp:820, gain:0.070, low:0.050, attack:0.24, trem:5.6, depth:0.11 },
        land:  { freq:470, f2:360, lp:900, gain:0.062, attack:0.030, decay:0.44 },
        reel:  { kind:'linen', f:760, f2:360, q:0.60, lp:860, gain:0.048, attack:0.110, decay:0.52 } }
