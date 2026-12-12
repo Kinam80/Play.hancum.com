@@ -179,6 +179,8 @@
     for (var i = 0; i < S.bottles.length; i++) {
       if (E.isComplete(S.bottles[i])) S.corks[i] = 1;
     }
+    // 이미 다 정리된 판을 불러왔으면 클리어 카드를 다시 띄우지 않는다
+    S.clearShown = E.isClear(S.bottles);
 
     updateHud();
     layout();
@@ -796,6 +798,7 @@
     S.selected = -1;
     S.corks = {};
     for (var i = 0; i < S.bottles.length; i++) if (E.isComplete(S.bottles[i])) S.corks[i] = 1;
+    if (S.clearShown && !E.isClear(S.bottles)) S.clearShown = false;
     updateHud();
     saveCurrent();
     AUD.soft();
