@@ -57,6 +57,20 @@ const GAMES = [
   },
 
   {
+    id: 'merge-kingdom',
+    status: 'live',
+    emoji: '🏰',
+    title: '머지 킹덤',
+    subtitle: 'MERGE KINGDOM',
+    desc: '나무·석재·식량·마법·보물을 합쳐 위 단계로 키우고, 주택과 성벽·마법탑을 세워 멸망한 왕국을 다시 일으키세요. 6계보 36종 아이템, 건물 12종, 6개 지역으로 이어지는 왕국 성장 머지 퍼즐.',
+    categories: ['퍼즐', '힐링'],
+    meta: ['6계보 36종', '건물 12종', '자동 저장'],
+    href: './games/merge-kingdom/',
+    cta: '바로 플레이',
+    preview: { kind: 'merge-kingdom' }
+  },
+
+  {
     id: 'soon-healing',
     status: 'soon',
     emoji: '🍃',

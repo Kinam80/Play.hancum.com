@@ -90,6 +90,20 @@
     return '스테이지 ' + (q.unlockedStage || 1) + ' · ★' + (q.stars || 0);
   }
 
+  function readMergeQuick() {
+    try {
+      var raw = JSON.parse(localStorage.getItem('mk.save.v2') || 'null');
+      if (!raw || typeof raw !== 'object') return null;
+      return { level: raw.level || 1, gold: raw.gold || 0, quest: (raw.questIdx || 0) };
+    } catch (e) { return null; }
+  }
+
+  function mergeBadge() {
+    var m = readMergeQuick();
+    if (!m) return '';
+    return '왕국 Lv.' + m.level;
+  }
+
   function statusBadge(p) {
     if (p.active && p.done) return '완성 ' + p.done + ' · 진행 중 ' + p.active;
     if (p.done) return '완성 ' + p.done + '개';
@@ -479,6 +493,262 @@
     requestAnimationFrame(tick);
   }
 
+  /* ------------------------------------------------------------ 캔버스: 머지 킹덤 */
+  function paintMergeThumb(canvas, animate) {
+    if (!canvas) return;
+    var rect = canvas.getBoundingClientRect();
+    var W = Math.max(2, Math.round(rect.width));
+    var H = Math.max(2, Math.round(rect.height));
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    var ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    var ITEMS = ['wood', 'wheat', 'stone', 'coin', 'bread', 'gem', 'log', 'crystal'];
+    var cols = 4, rows = 2;
+    var ox = W * 0.50;
+    var cell = Math.max(18, Math.min((W - ox - W * 0.055) / cols, H * 0.27));
+    var bw = cols * cell, bh = rows * cell;
+    var oy = H * 0.50;
+
+    function render(t) {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+
+      // 양피지
+      var bg = ctx.createLinearGradient(0, 0, W, H);
+      bg.addColorStop(0, '#f6e8cc');
+      bg.addColorStop(0.55, '#ecd9b4');
+      bg.addColorStop(1, '#dcc199');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+
+      // 능선
+      ctx.save();
+      ctx.fillStyle = 'rgba(120,150,96,.20)';
+      ctx.beginPath();
+      ctx.moveTo(0, H * 0.64);
+      ctx.quadraticCurveTo(W * 0.22, H * 0.48, W * 0.46, H * 0.62);
+      ctx.quadraticCurveTo(W * 0.70, H * 0.76, W, H * 0.58);
+      ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // 해
+      var sun = ctx.createRadialGradient(W * 0.83, H * 0.15, 0, W * 0.83, H * 0.15, W * 0.17);
+      sun.addColorStop(0, 'rgba(255,244,196,.95)');
+      sun.addColorStop(1, 'rgba(255,224,140,0)');
+      ctx.fillStyle = sun;
+      ctx.beginPath(); ctx.arc(W * 0.83, H * 0.15, W * 0.17, 0, Math.PI * 2); ctx.fill();
+
+      // 성
+      var cx = W * 0.235, cy = H * 0.38, s = Math.min(W * 0.42, H * 0.34);
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.fillStyle = '#b9c6d1';
+      ctx.fillRect(-s * 0.62, -s * 0.05, s * 1.24, s * 0.52);
+      ctx.fillStyle = '#a3b1bd';
+      for (var i = 0; i < 5; i++) ctx.fillRect(-s * 0.62 + i * s * 0.26, -s * 0.17, s * 0.16, s * 0.13);
+      ctx.fillStyle = '#cdd8e1';
+      ctx.fillRect(-s * 0.20, -s * 0.52, s * 0.40, s * 0.50);
+      ctx.fillStyle = '#c2453f';
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.26, -s * 0.52); ctx.lineTo(0, -s * 0.80); ctx.lineTo(s * 0.26, -s * 0.52);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#6b4a2a';
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.10, s * 0.47); ctx.lineTo(-s * 0.10, s * 0.16);
+      ctx.quadraticCurveTo(0, s * 0.02, s * 0.10, s * 0.16);
+      ctx.lineTo(s * 0.10, s * 0.47); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#6b4a2a'; ctx.lineWidth = Math.max(1, s * 0.03);
+      ctx.beginPath(); ctx.moveTo(0, -s * 0.78); ctx.lineTo(0, -s * 0.98); ctx.stroke();
+      ctx.fillStyle = '#e8b451';
+      ctx.beginPath(); ctx.moveTo(0, -s * 0.98); ctx.lineTo(s * 0.24, -s * 0.88); ctx.lineTo(0, -s * 0.80);
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+
+      // 머지 보드 판
+      var pad = cell * 0.14;
+      var plate = ctx.createLinearGradient(ox, oy, ox, oy + bh);
+      plate.addColorStop(0, '#e6cba2');
+      plate.addColorStop(1, '#c9a678');
+      ctx.fillStyle = plate;
+      roundRect(ctx, ox - pad, oy - pad, bw + pad * 2, bh + pad * 2, cell * 0.28);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(92,62,32,.45)';
+      ctx.lineWidth = Math.max(1, cell * 0.045);
+      ctx.stroke();
+
+      // 아이템 타일
+      for (var k = 0; k < cols * rows; k++) {
+        var col = k % cols, row = Math.floor(k / cols);
+        var x = ox + col * cell + cell * 0.06;
+        var y = oy + row * cell + cell * 0.06;
+        var sz = cell * 0.88;
+        var p = (t == null) ? 1 : clamp((t - (k * 80 + 90)) / 420, 0, 1);
+        if (p <= 0) continue;
+        var sc = 0.62 + 0.38 * easeOutBack(p);
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, p * 1.8);
+        ctx.translate(x + sz / 2, y + sz / 2);
+        ctx.scale(sc, sc);
+        paintMergeTile(ctx, ITEMS[k % ITEMS.length], -sz / 2, -sz / 2, sz);
+        ctx.restore();
+      }
+
+      // 반짝임
+      var tw = 0.5 + 0.5 * Math.sin((t || 0) / 520);
+      ctx.save();
+      ctx.globalAlpha = 0.3 + tw * 0.5;
+      ctx.fillStyle = '#fff8dc';
+      star4(ctx, ox + bw * 0.78, oy - cell * 0.02, cell * 0.17);
+      star4(ctx, ox - cell * 0.05, oy + bh * 0.55, cell * 0.10);
+      ctx.restore();
+
+      // 비네트
+      var vg = ctx.createRadialGradient(W * 0.5, H * 0.5, Math.min(W, H) * 0.36, W * 0.5, H * 0.5, Math.max(W, H) * 0.78);
+      vg.addColorStop(0, 'rgba(0,0,0,0)');
+      vg.addColorStop(1, 'rgba(60,40,18,.30)');
+      ctx.fillStyle = vg;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    if (!animate) { render(null); return; }
+    var start = 0;
+    function tick(ts) {
+      if (!start) start = ts;
+      var t = ts - start;
+      render(t);
+      if (t < 1400) window.requestAnimationFrame(tick);
+    }
+    window.requestAnimationFrame(tick);
+  }
+
+  function easeOutBack(p) {
+    var c1 = 1.70158, c3 = c1 + 1;
+    return 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2);
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
+  function star4(ctx, x, y, r) {
+    ctx.beginPath();
+    ctx.moveTo(x, y - r);
+    ctx.quadraticCurveTo(x + r * 0.18, y - r * 0.18, x + r, y);
+    ctx.quadraticCurveTo(x + r * 0.18, y + r * 0.18, x, y + r);
+    ctx.quadraticCurveTo(x - r * 0.18, y + r * 0.18, x - r, y);
+    ctx.quadraticCurveTo(x - r * 0.18, y - r * 0.18, x, y - r);
+    ctx.fill();
+  }
+
+  var MERGE_TINT = {
+    wood: ['#fbf0dc', '#d3a068'], wheat: ['#fff7de', '#e0b452'],
+    stone: ['#f2f7fa', '#b6c4d0'], coin: ['#fff6d8', '#e3b93f'],
+    bread: ['#fbeed6', '#c9873f'], gem: ['#f3edff', '#a98ae0'],
+    log: ['#fbf0dc', '#b07b46'], crystal: ['#eef6ff', '#6fa8dc']
+  };
+
+  function paintMergeTile(ctx, kind, x, y, size) {
+    var tone = MERGE_TINT[kind] || MERGE_TINT.wood;
+    var r = size * 0.24, pad = size * 0.04;
+    ctx.save();
+    ctx.globalAlpha = 0.22;
+    ctx.fillStyle = '#3a2410';
+    roundRect(ctx, x + pad, y + pad * 2, size - pad * 2, size - pad * 2, r);
+    ctx.fill();
+    ctx.restore();
+    var g = ctx.createLinearGradient(x, y, x, y + size);
+    g.addColorStop(0, tone[0]);
+    g.addColorStop(1, tone[1]);
+    roundRect(ctx, x + pad, y + pad, size - pad * 2, size - pad * 2, r);
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(86,56,26,.45)';
+    ctx.lineWidth = Math.max(1, size * 0.03);
+    ctx.stroke();
+
+    var cx = x + size / 2, cy = y + size / 2, s = size * 0.34;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(s, s);
+    if (kind === 'wood' || kind === 'log') {
+      roundRect(ctx, -0.62, -0.24, 1.14, 0.48, 0.2);
+      ctx.fillStyle = '#b07b46'; ctx.fill();
+      ctx.strokeStyle = '#7a4f24'; ctx.lineWidth = 0.08; ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(0.54, 0, 0.16, 0.24, 0, 0, 6.3);
+      ctx.fillStyle = '#efd3a6'; ctx.fill();
+      ctx.strokeStyle = '#a97640'; ctx.lineWidth = 0.06; ctx.stroke();
+    } else if (kind === 'wheat') {
+      for (var i = -1; i <= 1; i++) {
+        ctx.strokeStyle = '#c8a047'; ctx.lineWidth = 0.10; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(i * 0.28, 0.5); ctx.lineTo(i * 0.28, -0.3); ctx.stroke();
+        ctx.fillStyle = '#f0cd6e';
+        for (var k = 0; k < 3; k++) {
+          ctx.beginPath(); ctx.ellipse(i * 0.28 - 0.11, -0.22 + k * 0.18, 0.09, 0.06, -0.5, 0, 6.3); ctx.fill();
+          ctx.beginPath(); ctx.ellipse(i * 0.28 + 0.11, -0.22 + k * 0.18, 0.09, 0.06, 0.5, 0, 6.3); ctx.fill();
+        }
+      }
+    } else if (kind === 'stone') {
+      ctx.beginPath();
+      ctx.moveTo(-0.5, 0.3); ctx.lineTo(-0.42, -0.14); ctx.lineTo(-0.06, -0.42);
+      ctx.lineTo(0.34, -0.28); ctx.lineTo(0.5, 0.14); ctx.lineTo(0.24, 0.42);
+      ctx.lineTo(-0.24, 0.42); ctx.closePath();
+      ctx.fillStyle = '#c3cfd9'; ctx.fill();
+      ctx.strokeStyle = '#6b7884'; ctx.lineWidth = 0.07; ctx.stroke();
+    } else if (kind === 'coin') {
+      ctx.beginPath(); ctx.ellipse(0, 0.04, 0.46, 0.44, 0, 0, 6.3);
+      ctx.fillStyle = '#e8be45'; ctx.fill();
+      ctx.strokeStyle = '#a8831d'; ctx.lineWidth = 0.07; ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(0, 0.04, 0.28, 0.26, 0, 0, 6.3);
+      ctx.strokeStyle = '#b58f24'; ctx.lineWidth = 0.05; ctx.stroke();
+    } else if (kind === 'bread') {
+      ctx.beginPath(); ctx.ellipse(0, 0.04, 0.52, 0.4, 0, 0, 6.3);
+      ctx.fillStyle = '#c9873f'; ctx.fill();
+      ctx.strokeStyle = '#7d4a19'; ctx.lineWidth = 0.07; ctx.stroke();
+      ctx.strokeStyle = '#f2d7a8'; ctx.lineWidth = 0.08;
+      ctx.beginPath(); ctx.moveTo(-0.22, -0.2); ctx.quadraticCurveTo(-0.1, 0, -0.16, 0.2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0.1, -0.24); ctx.quadraticCurveTo(0.18, 0, 0.12, 0.2); ctx.stroke();
+    } else if (kind === 'gem' || kind === 'crystal') {
+      ctx.beginPath();
+      ctx.moveTo(0, -0.5); ctx.lineTo(0.34, -0.08); ctx.lineTo(0.2, 0.46);
+      ctx.lineTo(-0.2, 0.46); ctx.lineTo(-0.34, -0.08); ctx.closePath();
+      ctx.fillStyle = kind === 'gem' ? '#a98ae0' : '#6fa8dc'; ctx.fill();
+      ctx.strokeStyle = kind === 'gem' ? '#5b4489' : '#2f6485'; ctx.lineWidth = 0.07; ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,.75)';
+      ctx.beginPath();
+      ctx.moveTo(0, -0.42); ctx.lineTo(0.12, -0.06); ctx.lineTo(-0.04, 0.28); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+
+    // 단계 배지
+    var br = size * 0.16;
+    ctx.beginPath(); ctx.arc(x + size - pad - br, y + size - pad - br, br, 0, 6.3);
+    ctx.fillStyle = '#f6efdd';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(92,62,32,.35)';
+    ctx.lineWidth = Math.max(1, size * 0.018);
+    ctx.stroke();
+    ctx.fillStyle = '#5a4023';
+    ctx.font = '700 ' + (br * 1.2).toFixed(1) + 'px ' + FONT;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(1 + (kind.length % 3)), x + size - pad - br, y + size - pad - br + br * 0.06);
+  }
+
   /* ------------------------------------------------------------ 캔버스: 준비 중 */
   function paintSoonThumb(canvas) {
     if (!canvas) return;
@@ -541,7 +811,9 @@
 
   function featuredCard(game) {
     var p = readProgress(game);
-    var badge = (game.preview && game.preview.kind === 'runebreak') ? runeBadge() : statusBadge(p);
+    var badge = (game.preview && game.preview.kind === 'runebreak') ? runeBadge()
+      : (game.preview && game.preview.kind === 'merge-kingdom') ? mergeBadge()
+      : statusBadge(p);
     var a = document.createElement('a');
     a.className = 'game-card featured';
     a.href = game.href;
@@ -682,6 +954,7 @@
     if (!item.canvas) return;
     if (item.kind === 'stitch') {
       if (item.game.preview && item.game.preview.kind === 'runebreak') paintRunebreakThumb(item.canvas, animate);
+      else if (item.game.preview && item.game.preview.kind === 'merge-kingdom') paintMergeThumb(item.canvas, animate);
       else paintStitchThumb(item.canvas, item.game.preview, animate);
     } else {
       paintSoonThumb(item.canvas);
