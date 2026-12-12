@@ -104,6 +104,23 @@
     return '왕국 Lv.' + m.level;
   }
 
+  function readWaterQuick() {
+    try {
+      var raw = JSON.parse(localStorage.getItem('ws.save.v1') || 'null');
+      if (!raw || typeof raw !== 'object') return null;
+      return {
+        unlocked: raw.unlocked || 1,
+        cleared: Object.keys(raw.cleared || {}).length
+      };
+    } catch (e) { return null; }
+  }
+
+  function waterBadge() {
+    var w = readWaterQuick();
+    if (!w || !w.cleared) return '';
+    return '스테이지 ' + w.unlocked + ' · ★' + w.cleared;
+  }
+
   function statusBadge(p) {
     if (p.active && p.done) return '완성 ' + p.done + ' · 진행 중 ' + p.active;
     if (p.done) return '완성 ' + p.done + '개';
@@ -750,6 +767,195 @@
   }
 
   /* ------------------------------------------------------------ 캔버스: 준비 중 */
+  /* 물감 병 5개 — 카드 썸네일 */
+  function paintWaterThumb(canvas, animate) {
+    if (!canvas) return;
+    var rect = canvas.getBoundingClientRect();
+    var W = Math.max(2, Math.round(rect.width));
+    var H = Math.max(2, Math.round(rect.height));
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    var ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    var PAL = ['#e8564f', '#f2903c', '#f0c645', '#a8cf52', '#2ab3a3',
+               '#49c3e8', '#4a7bdc', '#a06ad6', '#ef7aa8'];
+    var LAYERS = [
+      [0, 4, 7, 1],
+      [2, 0, 5, 8],
+      [],
+      [3, 6, 1, 2],
+      [7, 5, 4, 0]
+    ];
+    var CORKED = 4;
+
+    function bottle(x, y, w, h, layers, cork, t) {
+      var neckH = h * 0.16, lipH = h * 0.05, r = w * 0.26;
+      var bx = x, by = y + neckH, bw = w, bh = h - neckH;
+      var nx = x + (w - w * 0.5) / 2;
+
+      // 그림자
+      ctx.save();
+      ctx.translate(x + w / 2, y + h + 2);
+      ctx.scale(1, 0.22);
+      var sh = ctx.createRadialGradient(0, 0, 1, 0, 0, w * 0.55);
+      sh.addColorStop(0, 'rgba(56,66,84,.18)');
+      sh.addColorStop(1, 'rgba(56,66,84,0)');
+      ctx.fillStyle = sh;
+      ctx.beginPath(); ctx.arc(0, 0, w * 0.55, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+
+      // 유리 몸통
+      function glassPath() {
+        ctx.beginPath();
+        ctx.moveTo(nx, y + lipH);
+        ctx.lineTo(nx, by - 7);
+        ctx.bezierCurveTo(nx, by - 1, bx, by, bx, by + r);
+        ctx.lineTo(bx, y + h - r);
+        ctx.quadraticCurveTo(bx, y + h, bx + r, y + h);
+        ctx.lineTo(bx + bw - r, y + h);
+        ctx.quadraticCurveTo(bx + bw, y + h, bx + bw, y + h - r);
+        ctx.lineTo(bx + bw, by + r);
+        ctx.bezierCurveTo(bx + bw, by, nx + w * 0.5, by - 1, nx + w * 0.5, by - 7);
+        ctx.lineTo(nx + w * 0.5, y + lipH);
+        ctx.closePath();
+      }
+      glassPath();
+      var g = ctx.createLinearGradient(x, 0, x + w, 0);
+      g.addColorStop(0, 'rgba(255,255,255,.62)');
+      g.addColorStop(.5, 'rgba(232,244,250,.28)');
+      g.addColorStop(1, 'rgba(255,255,255,.45)');
+      ctx.fillStyle = g;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(88,114,140,.34)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      // 물감
+      var inn = { x: x + 2.4, y: by + 1, w: w - 4.8, h: bh - 3.4 };
+      if (layers.length) {
+        ctx.save();
+        roundRect(ctx, inn.x, inn.y, inn.w, inn.h, r - 1.5);
+        ctx.clip();
+        var uh = inn.h / 4;
+        for (var i = 0; i < layers.length; i++) {
+          var ly = inn.y + inn.h - (i + 1) * uh;
+          ctx.fillStyle = PAL[layers[i] % PAL.length];
+          ctx.fillRect(inn.x, ly - 0.5, inn.w, uh + 1);
+          if (i < layers.length - 1) {
+            ctx.fillStyle = 'rgba(30,36,50,.06)';
+            ctx.fillRect(inn.x, ly - 0.5, inn.w, 1);
+          }
+        }
+        // 표면 물결
+        var surfY = inn.y + inn.h - layers.length * uh;
+        ctx.beginPath();
+        ctx.moveTo(inn.x, surfY);
+        for (var s = 0; s <= 8; s++) {
+          var px = inn.x + inn.w * s / 8;
+          ctx.lineTo(px, surfY + Math.sin((t || 0) / 320 + s * 0.8) * 0.9);
+        }
+        ctx.lineTo(inn.x + inn.w, inn.y + inn.h);
+        ctx.lineTo(inn.x, inn.y + inn.h);
+        ctx.closePath();
+        var sg = ctx.createLinearGradient(0, surfY, 0, surfY + uh * 0.55);
+        sg.addColorStop(0, 'rgba(255,255,255,.42)');
+        sg.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = sg;
+        ctx.fill();
+        ctx.restore();
+      } else {
+        ctx.save();
+        roundRect(ctx, inn.x, inn.y, inn.w, inn.h, r - 1.5);
+        ctx.clip();
+        var eg = ctx.createLinearGradient(0, inn.y, 0, inn.y + inn.h);
+        eg.addColorStop(0, 'rgba(150,175,196,.14)');
+        eg.addColorStop(.6, 'rgba(196,214,228,.05)');
+        eg.addColorStop(1, 'rgba(120,148,170,.2)');
+        ctx.fillStyle = eg;
+        ctx.fillRect(inn.x, inn.y, inn.w, inn.h);
+        ctx.restore();
+      }
+
+      // 유리 하이라이트
+      var hg = ctx.createLinearGradient(x + w * 0.16, 0, x + w * 0.3, 0);
+      hg.addColorStop(0, 'rgba(255,255,255,0)');
+      hg.addColorStop(.5, 'rgba(255,255,255,.55)');
+      hg.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = hg;
+      ctx.fillRect(x + w * 0.14, by + 3, w * 0.18, bh - 10);
+
+      // 입구
+      roundRect(ctx, x + (w - (w * 0.5 + 7)) / 2, y, w * 0.5 + 7, lipH + 2.5, 2.6);
+      ctx.fillStyle = 'rgba(255,255,255,.9)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(88,114,140,.36)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      // 코르크
+      if (cork) {
+        var cw = w * 0.5, ch = lipH + 4;
+        roundRect(ctx, x + (w - cw) / 2, y - 1, cw, ch, 2);
+        ctx.fillStyle = '#d3ac79';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(120,88,52,.5)';
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(x + w / 2, y + 1, w * 0.12, 0, Math.PI * 2);
+        ctx.fillStyle = PAL[layers[0] % PAL.length];
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,.8)';
+        ctx.stroke();
+      }
+    }
+
+    function render(t) {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+
+      var bg = ctx.createLinearGradient(0, 0, W, H);
+      bg.addColorStop(0, '#f8f3e8');
+      bg.addColorStop(.58, '#f1eee4');
+      bg.addColorStop(1, '#e3eff3');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+
+      // 옅은 물방울
+      ctx.save();
+      ctx.globalAlpha = .5;
+      var dl = ctx.createRadialGradient(W * 0.09, H * 0.2, 1, W * 0.09, H * 0.2, W * 0.1);
+      dl.addColorStop(0, 'rgba(140,200,226,.35)');
+      dl.addColorStop(1, 'rgba(140,200,226,0)');
+      ctx.fillStyle = dl;
+      ctx.beginPath(); ctx.arc(W * 0.09, H * 0.2, W * 0.1, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+
+      var n = LAYERS.length;
+      var bw = Math.min(W * 0.115, H * 0.26);
+      var bh = bw * 2.5;
+      var gap = (W - bw * n) / (n + 1);
+      var y = (H - bh) / 2 + H * 0.045;
+      for (var i = 0; i < n; i++) {
+        var x = gap + i * (bw + gap);
+        var bob = Math.sin((t || 0) / 700 + i) * 1.2;
+        bottle(x, y + bob, bw, bh, LAYERS[i], i === CORKED, (t || 0) + i * 300);
+      }
+    }
+
+    if (!animate) { render(0); return; }
+    var start = 0;
+    function tick(ts) {
+      if (!start) start = ts;
+      var t = ts - start;
+      render(t);
+      if (t < 1600) window.requestAnimationFrame(tick);
+    }
+    window.requestAnimationFrame(tick);
+  }
+
   function paintSoonThumb(canvas) {
     if (!canvas) return;
     var rect = canvas.getBoundingClientRect();
@@ -813,6 +1019,7 @@
     var p = readProgress(game);
     var badge = (game.preview && game.preview.kind === 'runebreak') ? runeBadge()
       : (game.preview && game.preview.kind === 'merge-kingdom') ? mergeBadge()
+      : (game.preview && game.preview.kind === 'water-sort') ? waterBadge()
       : statusBadge(p);
     var a = document.createElement('a');
     a.className = 'game-card featured';
@@ -955,6 +1162,7 @@
     if (item.kind === 'stitch') {
       if (item.game.preview && item.game.preview.kind === 'runebreak') paintRunebreakThumb(item.canvas, animate);
       else if (item.game.preview && item.game.preview.kind === 'merge-kingdom') paintMergeThumb(item.canvas, animate);
+      else if (item.game.preview && item.game.preview.kind === 'water-sort') paintWaterThumb(item.canvas, animate);
       else paintStitchThumb(item.canvas, item.game.preview, animate);
     } else {
       paintSoonThumb(item.canvas);

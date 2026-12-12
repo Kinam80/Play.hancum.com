@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#f4eee2">
+<title>컬러 워터 소트 — 병에 담긴 색을 정리하는 물감 퍼즐</title>
+<meta name="description" content="같은 색 물감끼리 병에 모아 정리하는 힐링 퍼즐. 300 스테이지, 모두 풀 수 있는 판, 부드러운 붓기 애니메이션과 잔잔한 물소리. 로그인 없이 바로 플레이하고 진행은 브라우저에 자동 저장됩니다.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23f4eee2'/%3E%3Cpath d='M38 18h24v8H38z' fill='%23888f9a'/%3E%3Cpath d='M34 28h32v10c10 4 14 12 14 22v18a12 12 0 0 1-12 12H32a12 12 0 0 1-12-12V60c0-10 4-18 14-22z' fill='%23fff' stroke='%23b9c4cf' stroke-width='3'/%3E%3Cpath d='M22 66h56v22a10 10 0 0 1-10 10H32a10 10 0 0 1-10-10z' fill='%234a7bdc'/%3E%3Cpath d='M22 60h56v8H22z' fill='%23ef7aa8'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css?v=20261212t">
+</head>
+<body>
+
+<div class="boot" id="boot" aria-hidden="true">
+  <div class="boot-drop">
+    <svg viewBox="0 0 40 52" aria-hidden="true"><path d="M20 2c6 10 14 18 14 28a14 14 0 0 1-28 0C6 20 14 12 20 2z" fill="#7fc4e8"/><path d="M20 12c3 6 8 11 8 17a8 8 0 0 1-16 0c0-6 5-11 8-17z" fill="#bfe6f6"/></svg>
+  </div>
+  <p>물감을 붓는 중…</p>
+</div>
+
+<div class="app" id="app">
+
+  <!-- ============================ 상단 ============================ -->
+  <header class="hud">
+    <button class="hud-btn back" id="btnHome" aria-label="스테이지 목록 열기">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg>
+    </button>
+
+    <div class="hud-title">
+      <span class="hud-eyebrow" id="chapterName">1장 · 이슬</span>
+      <h1 class="hud-stage"><span class="hud-stage-label">스테이지</span> <b id="stageNum">1</b><span class="hud-total">/ 300</span></h1>
+    </div>
+
+    <div class="hud-right">
+      <div class="hud-moves" aria-label="이동 횟수">
+        <span>이동</span>
+        <b id="moveCount">0</b>
+      </div>
+      <button class="hud-btn list" id="btnStages" aria-label="스테이지 목록">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ============================ 병 판 ============================ -->
+  <main class="board-wrap" id="boardWrap">
+    <canvas id="board" aria-label="물감 병 — 색이 든 병을 누른 뒤 옮길 병을 누르세요"></canvas>
+    <p class="stage-hint" id="stageHint" hidden></p>
+    <div class="praise" id="praise" aria-hidden="true"></div>
+  </main>
+
+  <!-- ============================ 도구 ============================ -->
+  <nav class="toolbar" aria-label="게임 도구">
+    <button class="tool" id="btnUndo" disabled>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4 12l5 5"/><path d="M4 12h9a6 6 0 0 1 6 6v1"/></svg>
+      <span>되돌리기</span>
+    </button>
+    <button class="tool" id="btnAdd">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v4h-6z"/><path d="M7 7h10v10a5 5 0 0 1-10 0z"/><path d="M17 14h3M18.5 12.5v3"/></svg>
+      <span>+빈 병 <i id="addCount">2</i></span>
+    </button>
+    <button class="tool" id="btnRestart">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg>
+      <span>다시하기</span>
+    </button>
+    <button class="tool" id="btnSound" aria-pressed="true">
+      <svg class="i-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8.5a5 5 0 0 1 0 7"/><path d="M18.5 6a8.5 8.5 0 0 1 0 12"/></svg>
+      <svg class="i-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9l5 6M21 9l-5 6"/></svg>
+      <span>소리</span>
+    </button>
+  </nav>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="sr-only" id="live" role="status" aria-live="polite"></div>
+</div>
+
+<!-- ============================ 스테이지 목록 ============================ -->
+<div class="panel-scrim" id="panelScrim" hidden></div>
+<section class="panel" id="stagePanel" hidden aria-modal="true" role="dialog" aria-labelledby="panelTitle">
+  <header class="panel-head">
+    <div>
+      <p class="panel-eyebrow">COLOR WATER SORT</p>
+      <h2 id="panelTitle">스테이지</h2>
+    </div>
+    <div class="panel-progress">
+      <b id="clearCount">0</b><span>/ 300</span>
+    </div>
+    <button class="panel-close" id="btnClosePanel" aria-label="닫기">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+  </header>
+
+  <div class="chapter-strip" id="chapterStrip" role="tablist" aria-label="장 선택"></div>
+  <div class="panel-scroll" id="stageList"></div>
+</section>
+
+<!-- ============================ 스테이지 클리어 ============================ -->
+<div class="clear-scrim" id="clearScrim" hidden>
+  <div class="clear-card" role="dialog" aria-modal="true" aria-labelledby="clearTitle">
+    <div class="clear-sparkles" id="clearSparkles" aria-hidden="true"></div>
+    <p class="clear-eyebrow" id="clearEyebrow">STAGE CLEAR</p>
+    <h2 id="clearTitle">스테이지 <b id="clearStage">1</b> 완료</h2>
+    <div class="clear-stars" id="clearStars" aria-label="별점"></div>
+    <p class="clear-record" id="clearRecord">이동 7 · 기준 10</p>
+    <p class="clear-best" id="clearBest"></p>
+    <div class="clear-actions">
+      <button class="btn ghost" id="btnClearAgain">다시 하기</button>
+      <button class="btn primary" id="btnNext">다음 스테이지</button>
+    </div>
+    <button class="clear-list" id="btnClearList">스테이지 목록 보기</button>
+  </div>
+</div>
+
+<noscript><div class="noscript">컬러 워터 소트를 즐기려면 자바스크립트를 켜 주세요.</div></noscript>
+
+<script src="js/stages.js?v=20261212t" defer></script>
+<script src="js/audio.js?v=20261212t" defer></script>
+<script src="js/store.js?v=20261212t" defer></script>
+<script src="js/engine.js?v=20261212t" defer></script>
+<script src="js/art.js?v=20261212t" defer></script>
+<script src="js/ui.js?v=20261212t" defer></script>
+<script src="js/main.js?v=20261212t" defer></script>
+</body>
+</html>
