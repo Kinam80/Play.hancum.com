@@ -2376,7 +2376,8 @@
       buckets[bk].push(list[q].idx);
     }
     steps = buckets.length;
-    var STEP_MS = steps > 1 ? clamp(totalMs / steps, 40, 150) : 0;
+    // 걸음 사이 간격 — 첫 칸부터 마지막 칸까지가 totalMs 가 되게
+    var STEP_MS = steps > 1 ? clamp(totalMs / (steps - 1), 40, 150) : 0;
     fx.lastWave = { n: nCells, steps: steps, stepMs: Math.round(STEP_MS), ms: Math.round((steps - 1) * STEP_MS) };
 
     var token = fillWaveToken;
