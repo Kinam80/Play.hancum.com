@@ -134,16 +134,19 @@
         ctx.fillRect(inn.x - 1, y0 - 0.5, inn.w + 2, 1);
       }
     }
-    // 붓고 있는 중간 색
+    // 붓고 있는 중간 색 — 바닥부터 덧칠하지 않고, 기존 물감 꼭대기 위에 부은 만큼만 얹는다
     if (opt.extra && opt.extra.amount > 0.001) {
-      var ey = inn.y + inn.h - (units.length + opt.extra.amount) * unitH;
-      ctx.fillStyle = COLORS[opt.extra.color % COLORS.length];
-      ctx.fillRect(inn.x - 1, ey, inn.w + 2, inn.y + inn.h - ey + 1);
-      var eg = ctx.createLinearGradient(0, ey, 0, ey + unitH);
-      eg.addColorStop(0, 'rgba(255,255,255,.2)');
-      eg.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = eg;
-      ctx.fillRect(inn.x - 1, ey, inn.w + 2, unitH);
+      var baseTop = inn.y + inn.h - Math.min(4, units.length) * unitH;
+      var ey = inn.y + inn.h - Math.min(4, units.length + opt.extra.amount) * unitH;
+      if (baseTop - ey > 0.4) {
+        ctx.fillStyle = COLORS[opt.extra.color % COLORS.length];
+        ctx.fillRect(inn.x - 1, ey, inn.w + 2, baseTop - ey + 0.6);
+        var eg = ctx.createLinearGradient(0, ey, 0, Math.min(baseTop, ey + unitH));
+        eg.addColorStop(0, 'rgba(255,255,255,.2)');
+        eg.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = eg;
+        ctx.fillRect(inn.x - 1, ey, inn.w + 2, Math.min(unitH, baseTop - ey));
+      }
     }
 
     // 표면 물결

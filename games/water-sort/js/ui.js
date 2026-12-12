@@ -51,7 +51,9 @@
     corks: {},
     shakes: {},
     hintUntil: 0,
-    praiseUntil: 0
+    praiseUntil: 0,
+    clearAt: 0,
+    clearShown: false
   };
 
   /* ============================== 작은 도구 ============================== */
@@ -152,6 +154,8 @@
     S.corks = {};
     S.shakes = {};
     S.locked = false;
+    S.clearAt = 0;
+    S.clearShown = false;
 
     var cur = S.current;
     var canRestore = restore && cur && cur.stage === data.n &&
@@ -531,10 +535,9 @@
       praise(praiseWord());
     }
     if (res.cleared) {
-      var clearedStage = S.stage.n;
-      setTimeout(function () {
-        if (S.stage && S.stage.n === clearedStage && E.isClear(S.bottles)) onStageClear();
-      }, 420);
+      // 코르크가 박히는 걸 잠깐 보여 준 뒤 클리어 카드를 띄운다.
+      // 실제로 띄우는 일은 loop() 가 맡는다 (타이머가 밀려도 반드시 뜨도록).
+      S.clearAt = now() + 460;
     }
     saveCurrent();
   }
@@ -550,7 +553,7 @@
     var g = S.geom[to];
     if (!g) return;
     var inn = ART.innerRect(g);
-    var lvl = S.bottles[to].length + (S.anim ? Math.min(S.anim.count, S.anim.poured || 0) : 0);
+    var lvl = shownLevel(to);
     var y = inn.y + inn.h - Math.min(4, lvl) * (inn.h / 4) + 2;
     for (var i = 0; i < 4; i++) {
       S.particles.push({
@@ -645,6 +648,15 @@
 
   }
 
+  /* 병에 지금 보이는 물감 높이(칸) — 붓는 중이면 붓는 만큼만 */
+  function shownLevel(i) {
+    var a = S.anim;
+    if (a && a.to === i) {
+      return a.preDst.length + clamp(a.poured || 0, 0, a.count);
+    }
+    return S.bottles[i] ? S.bottles[i].length : 0;
+  }
+
   function drawBottles(t) {
     var anim = S.anim;
 
@@ -674,12 +686,13 @@
       ctx.translate(cx, cy);
       ctx.rotate(a.rotNow || 0);
       ctx.translate(-g.cx, -g.cy);
+      var left = Math.max(0, a.count - poured);
       ART.drawBottle(ctx, g, base, {
         t: t,
         seed: anim.from,
         scale: 0.94,
-        level: base.length + Math.max(0.0001, a.count - poured),
-        extra: { color: anim.color, amount: Math.max(0, a.count - poured) },
+        level: base.length + left,
+        extra: left > 0.0005 ? { color: anim.color, amount: left } : null,
         wave: 1.6
       });
       ctx.restore();
@@ -707,7 +720,7 @@
       var k = (tn - rp.t0) / 650;
       if (k >= 1) continue;
       var inn2 = ART.innerRect(gg);
-      var lvl = Math.min(4, S.bottles[rp.i].length);
+      var lvl = Math.min(4, shownLevel(rp.i));
       var y = inn2.y + inn2.h - lvl * (inn2.h / 4);
       ctx.save();
       ctx.globalAlpha = (1 - k) * .5;
@@ -730,10 +743,15 @@
       opt.shake = k;
     }
     if (anim && i === anim.to) {
+      // 붓는 동안에는 붓기 전 물감(preDst)만 그리고, 부은 만큼만 위에 얹는다.
+      // (이미 부은 뒤의 units 를 그대로 쓰면 poured 가 두 번 세어져 넘친다)
       var base = anim.preDst;
-      opt.level = base.length + Math.max(0, anim.poured || 0);
-      opt.extra = { color: anim.color, amount: Math.max(0.0001, anim.poured || 0.0001) };
+      var poured = clamp(anim.poured || 0, 0, anim.count);
+      opt.level = base.length + poured;
+      opt.extra = poured > 0.0005 ? { color: anim.color, amount: poured } : null;
       opt.wave = 2.2;
+      ART.drawBottle(ctx, g, base, opt);
+      return;
     }
     ART.drawBottle(ctx, g, units, opt);
   }
@@ -750,6 +768,7 @@
 
     if (S.anim) updateAnim(now());
     stepParticles(dt);
+    checkStageClear();
 
     ctx.clearRect(0, 0, W, H);
     drawBackground();
@@ -815,6 +834,8 @@
     S.ripples.length = 0;
     S.locked = false;
     S.anim = null;
+    S.clearAt = 0;
+    S.clearShown = false;
     layout();
     updateHud();
     saveCurrent();
@@ -846,11 +867,28 @@
 
   /* ============================== 클리어 ============================== */
 
+  /* 판이 정리되면 클리어 카드를 예약하고, 때가 되면 띄운다.
+     붓기 연출이 밀리거나 예외가 나도 카드는 반드시 뜨도록 매 프레임 확인한다. */
+  function checkStageClear() {
+    if (!S.stage || S.clearShown) return;
+    if (S.anim) return;
+    if (!S.clearAt) {
+      if (E.isClear(S.bottles)) S.clearAt = now() + 460;
+      return;
+    }
+    if (now() < S.clearAt) return;
+    S.clearAt = 0;
+    if (E.isClear(S.bottles)) onStageClear();
+  }
+
   function onStageClear() {
+    if (!S.stage || S.clearShown) return;
+    S.clearShown = true;
+    S.clearAt = 0;
+
     var n = S.stage.n;
     var st = E.stars(S.moves, S.stage.par);
     var prev = S.cleared[n];
-    var best = prev ? prev.m : S.moves;
     var bestStars = prev ? Math.max(prev.s || 0, st) : st;
 
     S.cleared[n] = {
@@ -860,30 +898,53 @@
     };
     if (n < TOTAL) S.unlocked = Math.max(S.unlocked, n + 1);
     saveCurrent();
-    AUD.clear();
-    live('스테이지 ' + n + ' 완료');
 
-    $('#clearStage').textContent = n;
-    $('#clearEyebrow').textContent = n >= TOTAL ? 'ALL CLEAR' : 'STAGE CLEAR';
-    $('#clearRecord').textContent = '이동 ' + S.moves + ' · 기준 ' + S.stage.par;
-    $('#clearBest').textContent = (prev && prev.m <= S.moves)
-      ? ('최고 기록 ' + prev.m + '수')
-      : (prev ? ('이전 기록 ' + prev.m + '수를 넘었어요!') : '첫 클리어!');
+    // 카드는 먼저 띄운다. 아래 연출에서 무슨 일이 있어도 화면은 남는다.
+    var scrim = $('#clearScrim');
+    if (scrim) scrim.hidden = false;
+
+    try {
+      AUD.clear();
+      live('스테이지 ' + n + ' 완료');
+      $('#clearEyebrow').textContent = n >= TOTAL ? 'ALL CLEAR' : 'STAGE CLEAR';
+      setClearTitle(n);
+      $('#clearRecord').textContent = '이동 ' + S.moves + ' · 기준 ' + S.stage.par;
+      $('#clearBest').textContent = (prev && prev.m <= S.moves)
+        ? ('최고 기록 ' + prev.m + '수')
+        : (prev ? ('이전 기록 ' + prev.m + '수를 넘었어요!') : '첫 클리어!');
+      renderClearStars(st);
+      $('#btnNext').textContent = n >= TOTAL ? '목록' : '다음 스테이지';
+      makeConfetti();
+    } catch (e) { /* 연출이 실패해도 클리어 화면은 그대로 둔다 */ }
+  }
+
+  /* 제목은 매번 새로 만든다. innerHTML 로 통째로 갈아 끼우면
+     안에 있던 #clearStage 가 사라져 다음 클리어부터 예외가 난다. */
+  function setClearTitle(n) {
+    var title = $('#clearTitle');
+    if (!title) return;
+    title.textContent = '';
+    if (n >= TOTAL) {
+      title.textContent = '모든 스테이지를 마쳤어요';
+      return;
+    }
+    title.appendChild(document.createTextNode('스테이지 '));
+    var b = document.createElement('b');
+    b.id = 'clearStage';
+    b.textContent = n;
+    title.appendChild(b);
+    title.appendChild(document.createTextNode(' 완료'));
+  }
+
+  function renderClearStars(st) {
     var stars = $('#clearStars');
+    if (!stars) return;
     stars.innerHTML = '';
     for (var i = 0; i < 3; i++) {
       var s = document.createElement('i');
       if (i < st) s.className = 'on';
       stars.appendChild(s);
     }
-    var title = $('#clearTitle');
-    title.innerHTML = n >= TOTAL
-      ? '모든 스테이지를 마쳤어요'
-      : '스테이지 <b>' + n + '</b> 완료';
-    $('#btnNext').textContent = n >= TOTAL ? '스테이지 목록' : '다음 스테이지';
-
-    makeConfetti();
-    $('#clearScrim').hidden = false;
   }
 
   function makeConfetti() {
