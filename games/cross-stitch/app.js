@@ -912,14 +912,17 @@
     });
   }
 
-  function sfxStitch(t, k) {
+  function sfxStitch(t, k, soft) {
     var m = MIX;
     var f = m.sw.f * (1 + (k % 7) * 0.018);
+    // 물결 소리는 길게 번지는 동안 깔리므로 조금 더 부드럽고 길게 (기관단총처럼 들리면 안 된다)
     sfxSwish(t, {
       f: f, f2: m.sw.f2, q: m.sw.q, lp: m.sw.lp,
-      gain: m.sw.gain, attack: m.sw.attack, decay: m.sw.decay
+      gain: m.sw.gain * (soft ? 0.66 : 1),
+      attack: soft ? Math.max(m.sw.attack, 0.04) : m.sw.attack,
+      decay: soft ? Math.max(m.sw.decay, 0.16) : m.sw.decay
     });
-    if (k % 6 === 0) sfxTone(t, { freq: 212, gain: 0.034, attack: 0.018, decay: 0.2 });
+    if (k % 6 === 0) sfxTone(t, { freq: 212, gain: soft ? 0.022 : 0.034, attack: soft ? 0.03 : 0.018, decay: 0.2 });
   }
 
   /* 실이 다시 실타래로 감겨 들어가는 소리 */
@@ -932,16 +935,23 @@
     sfxSwish(t, { f: 520, q: 0.6, lp: 1100, gain: 0.05, attack: 0.018, decay: 0.09 });
   }
 
-  /* 한 번 누를 때의 전체 소리. times = 각 칸이 채워지는 시각(초, AudioContext 시간) */
-  function playWave(times, at) {
-    if (!S.settings.sound || !times || !times.length) return;
+  /* 한 번 누를 때의 전체 소리.
+     at = 실이 첫 칸에 닿는 시각(AudioContext 시간) · dur = 물결이 번지는 전체 시간(초) */
+  function playWave(at, dur) {
+    if (!S.settings.sound) return;
     var ac = ensureAudio();
     if (!ac || !audio.bus) return;
-    var last = times[times.length - 1];
-    sfxBed(at, last - at + 0.55);
-    sfxLanding(times[0]);
-    for (var k = 0; k < times.length; k++) sfxStitch(times[k], k);
-    sfxReel(last + 0.12);
+    dur = Math.max(0.2, dur || 0.2);
+    sfxBed(at, dur + 0.45);
+    sfxLanding(at);
+    // 칸이 채워지는 결을 따라 잔잔한 쓸림을 얹는다 — 긴 물결일수록 횟수가 늘어
+    // 물결이 느려져도 소리가 뜯여지지 않고 하나로 이어진다 (촘촘한 연타 금지).
+    var count = Math.max(2, Math.round(dur / 0.062));
+    for (var i = 0; i < count; i++) {
+      var tick = at + (i / count) * dur * 0.98 + (Math.random() - 0.5) * 0.012;
+      sfxStitch(tick, i, true);
+    }
+    sfxReel(at + dur + 0.06);
   }
 
   var stitchTick = 0;
@@ -975,7 +985,7 @@
   }
 
   /* ------------------------------------------------------------ 효과 */
-  var fx = { ctx: null, dpr: 1, running: false, pulls: [], confetti: [], pulses: [] };
+  var fx = { ctx: null, dpr: 1, running: false, pulls: [], confetti: [], pulses: [], lastWave: null };
 
   function startFx() {
     if (fx.running) return;
@@ -992,14 +1002,19 @@
      쏘아 보내는 궤적이나 반짝임 대신, 여유 있게 늘어진 실 가닥이 천천히 뽑혀 나와
      한 땀에 닿으면 천으로 스며들듯 사그라진다. */
   var THREAD_ABSORB = 190; // 물결이 끝난 뒤 실꼬리가 마지막 한 땀 속으로 따라 들어가는 시간
-  var THREAD_TAU = 12;     // 목표에 가까워질수록 천천히 미끄러지는 정도 (작을수록 물결을 앞서간다)
-  var THREAD_ACCEL = 60;   // 속도가 붙는 데 걸리는 시간
-  var THREAD_VMAX = 12000; // 물결 앞머리보다 항상 앞서가도록 빠르게
   var THREAD_IDLE = 140;   // 손을 멈추고 이만큼 지나면 실꼬리가 한 땀 속으로 들어간다
+  var THREAD_IDLE_OWNED = 900; // 물결이 도는 동안 쓰는 실은 이만큼 손이 없으면 주인을 놓아 준다
   var THREAD_FLY_MIN = 55; // 실타래→첫 칸 비행 시간 (가까울 때)
   var THREAD_FLY_MAX = 110;// (멀 때)
   var THREAD_FLY_RATE = 0.17; // 1px 당 ms
+  var MAX_STRANDS_PER_COLOR = 5; // 한 실타래에서 동시에 나오는 가닥 수 상한 (넘으면 거의 다 끝난 물결의 가닥을 넘겨받는다)
   function flyMsFor(dist) { return clamp(dist * THREAD_FLY_RATE, THREAD_FLY_MIN, THREAD_FLY_MAX); }
+
+  /* 물결이 번지는 전체 시간 — 칸이 많을수록 오래, 실이 화면을 스르르르 훑고 지나가게.
+     1~6칸 450ms 안팎 · 15~40칸 900~1,300ms · 50칸~ 1.4~2.4초. */
+  function fillSweepMs(n) {
+    return Math.round(clamp(280 + 165 * Math.sqrt(n), 400, 2400));
+  }
 
   function newThread(ax, ay, target, hex, t) {
     return {
@@ -1022,7 +1037,11 @@
       sway: Math.random() * Math.PI * 2,
       side: Math.random() < 0.5 ? -1 : 1,
       bowScale: 1,
-      widthScale: 1
+      widthScale: 1,
+      owner: 0,          // 이 가닥을 몰고 가는 물결(탭) — 물결마다 자기 가닥을 갖는다
+      fromX: ax, fromY: ay,  // 실끝이 미끄러져 오는 구간의 시작점
+      segT0: t,
+      segMs: 0
     };
   }
 
@@ -1046,8 +1065,12 @@
   }
 
   /* 실타래에서 1~3가닥을 뽑아 각각 targets[i] 로 보낸다.
-     이미 나와 있는 가닥은 끝만 옮기고, 남는 가닥은 감아 넣는다. */
-  function pullThreads(colorIdx, count, targets) {
+     이미 나와 있는 가닥은 끝만 옮기고, 남는 가닥은 감아 넣는다.
+     물결(waveId)마다 제 가닥을 갖는다 — 다른 손가락이 누른 물결의 실을 빼앗지 않으므로
+     여러 곳을 연달아 눌러도 실들이 각자 자기 앞머리를 따라간다. */
+  function strandDist(p, target) { return target ? Math.hypot(p.tipX - target.x, p.tipY - target.y) : 0; }
+
+  function pullThreads(colorIdx, count, targets, waveId) {
     if (!G || !G.palette[colorIdx - 1]) return [];
     count = Math.max(1, Math.min(3, count || 1));
     var t = now();
@@ -1055,42 +1078,61 @@
     var a = spoolAnchor(colorIdx);
     var live = threadsOf(hex);
     var group = [], i, p;
+    var seed = (targets && targets[0]) || { x: a.x, y: a.y - 40 };
+    waveId = waveId || 0;
 
+    function take(q) {
+      if (q.phase === 'absorb') { q.phase = 'draw'; q.absorb = 0; q.absorbAt = 0; }
+      q.ax = a.x; q.ay = a.y; q.anchorAt = t;
+      q.owner = waveId;
+      q.fromX = q.tipX; q.fromY = q.tipY;
+      group.push(q);
+    }
+
+    // ① 이 물결이 쓰던 가닥은 그대로 이어 쓴다 (끝만 옮긴다)
     for (i = 0; i < live.length && group.length < count; i++) {
       p = live[i];
-      if (p.phase === 'absorb') {
-        // 방금 한 땀 속으로 들어가던 실은 새 탭에 다시 풀려 나온다
-        if (t - p.absorbAt < THREAD_ABSORB * 0.5) { p.phase = 'draw'; p.vel = 0; p.absorbAt = 0; }
-        else continue;
-      }
-      p.ax = a.x; p.ay = a.y; p.anchorAt = t;
-      group.push(p);
+      if (p.owner === waveId) take(p);
     }
-    for (i = 0; i < live.length; i++) {
-      if (group.indexOf(live[i]) < 0) absorbThread(live[i], 0);
+    // ② 주인 없는 가닥 — 가까이 있으면 이어서 쓴다
+    for (i = 0; i < live.length && group.length < count; i++) {
+      p = live[i];
+      if (group.indexOf(p) >= 0 || p.owner) continue;
+      if (p.phase === 'absorb' && t - p.absorbAt >= THREAD_ABSORB * 0.5) continue;
+      if (strandDist(p, seed) > (waveId ? 190 : 1e9)) continue;
+      take(p);
     }
-    // 다른 색 실은 먼저 한 땀 속으로 사라진다
-    for (i = fx.pulls.length - 1; i >= 0; i--) {
-      p = fx.pulls[i];
-      if (p.hex !== hex && (p.phase === 'draw' || p.phase === 'fly')) absorbThread(p, 0);
-    }
-
+    // ③ 모자라면 새로 뽑는다. 상한을 넘기면 거의 다 끝난 물결의 가닥만 넘겨받고, 아니면 적은 수로 간다.
     while (group.length < count) {
-      var tg = (targets && (targets[group.length] || targets[0])) || { x: a.x, y: a.y - 40 };
-      var th = newThread(a.x, a.y, tg, hex, t);
-      th.colorIdx = colorIdx;
-      th.side = group.length % 2 ? -1 : 1;          // 좌우로 번갈아 휘어 부챗살이 된다
-      th.bowScale = 1 + group.length * 0.55;
-      th.widthScale = count > 1 ? 0.88 : 1;
-      fx.pulls.push(th);
-      group.push(th);
-      flySpool(colorIdx);
-      startFx();
+      var others = 0;
+      for (i = 0; i < fx.pulls.length; i++) {
+        if (fx.pulls[i].hex === hex && fx.pulls[i].phase !== 'absorb') others++;
+      }
+      if (others < MAX_STRANDS_PER_COLOR) {
+        var tg = (targets && (targets[group.length] || targets[0])) || { x: a.x, y: a.y - 40 };
+        var th = newThread(a.x, a.y, tg, hex, t);
+        th.colorIdx = colorIdx;
+        th.owner = waveId;
+        fx.pulls.push(th);
+        group.push(th);
+        flySpool(colorIdx);
+        startFx();
+        continue;
+      }
+      var victim = null;
+      for (i = 0; i < live.length; i++) {
+        p = live[i];
+        if (group.indexOf(p) >= 0 || !p.owner) continue;
+        if ((p.remain || 0) > 6) continue;                    // 거의 다 끝난 물결의 가닥만
+        if (!victim || (p.remain || 0) < (victim.remain || 0)) victim = p;
+      }
+      if (victim) { take(victim); continue; }
+      break;
     }
-    if (fx.pulls.length > 7) fx.pulls.splice(0, fx.pulls.length - 7);
 
     for (i = 0; i < group.length; i++) {
       group[i].widthScale = count > 1 ? 0.88 : 1;
+      group[i].side = i % 2 ? -1 : 1;          // 좌우로 번갈아 휘어 부챗살이 된다
       group[i].bowScale = 1 + i * 0.55;
     }
 
@@ -1111,6 +1153,7 @@
   function absorbThread(p, delay) {
     if (!p || p.phase === 'absorb') return;
     p.phase = 'absorb';
+    p.owner = 0;
     p.absorbAt = now() + Math.max(0, delay || 0);
     p.absorb = 0;
     p.vel = 0;
@@ -1129,14 +1172,16 @@
   }
 
   // 이어진 칸이 물결처럼 번질 때, 실끝이 그 물결을 따라 미끄러지듯 움직인다
-  function moveThreadTip(p, tx, ty, t, force) {
+  function moveThreadTip(p, tx, ty, t, force, segMs) {
     var dist = Math.hypot(tx - p.tipX, ty - p.tipY);
     if (!force && dist < 2) return;
+    p.fromX = p.tipX; p.fromY = p.tipY;
     p.tx = tx; p.ty = ty;
     p.lastTargetAt = t;
-    p.travelT0 = t;
-    p.travelMs = clamp(dist * 0.3, 26, 90);   // 실끝이 이 칸까지 지나가는 시간
-    if (p.phase === 'absorb') { p.phase = 'draw'; p.vel = 0; p.absorbAt = 0; }
+    p.segT0 = t;
+    p.segMs = segMs || clamp(dist * 0.3, 26, 90);   // 실끝이 이 칸까지 지나가는 시간
+    p.travelMs = p.segMs;
+    if (p.phase === 'absorb') { p.phase = 'draw'; p.absorb = 0; p.absorbAt = 0; }
     else if (p.phase !== 'fly') p.phase = 'draw';
     startFx();
   }
@@ -1150,11 +1195,12 @@
   }
 
   /* 여러 가닥일 때 — 이 가닥만 자기 앞머리로 옮긴다 */
-  function moveStrand(p, idx, t) {
+  function moveStrand(p, idx, t, waveId, segMs) {
     if (!p || p.phase === 'absorb') return false;
+    if (p.owner && waveId && p.owner !== waveId) return false;   // 다른 물결이 가져간 가닥
     var target = cellScreenPos(idx);
     if (!onStage(target.x, target.y)) { p.lastTargetAt = t; return false; }
-    moveThreadTip(p, target.x, target.y, t);
+    moveThreadTip(p, target.x, target.y, t, false, segMs);
     return true;
   }
 
@@ -1349,19 +1395,23 @@
         continue;
       }
       if (p.phase === 'draw') {
-        var dd = Math.hypot(p.tx - p.tipX, p.ty - p.tipY);
-        if (dd > 0.6) {
-          var want = Math.min(dd * (1000 / THREAD_TAU), THREAD_VMAX);
-          p.vel += (want - p.vel) * clamp(dt / THREAD_ACCEL, 0, 1);
-          var step = Math.min(dd, p.vel * dt / 1000);
-          p.tipX += (p.tx - p.tipX) / dd * step;
-          p.tipY += (p.ty - p.tipY) / dd * step;
+        // 실끝은 이전 칸에서 다음 칸으로 미끄러지듯 이어진다 — 끊겼다 붙지 않고 스르르 따라간다
+        var seg = p.segMs || 0;
+        var u = seg > 0 ? (t - (p.segT0 || 0)) / seg : 1;
+        if (u < 1) {
+          var ee = easeInOutSine(clamp(u, 0, 1));
+          p.tipX = (p.fromX == null ? p.tipX : p.fromX) + (p.tx - (p.fromX == null ? p.tipX : p.fromX)) * ee;
+          p.tipY = (p.fromY == null ? p.tipY : p.fromY) + (p.ty - (p.fromY == null ? p.tipY : p.fromY)) * ee;
         } else {
-          p.tipX = p.tx; p.tipY = p.ty; p.vel = 0;
+          p.tipX = p.tx; p.tipY = p.ty;
         }
-        // 손을 멈추면 잠시 뒤 실꼬리가 한 땀 속으로 따라 들어간다 (되감지 않는다).
-        // 연속으로 칸을 놓는 동안에는 실이 줄어들지 않고 계속 이어져 있다.
-        if (t - p.lastTargetAt > THREAD_IDLE) absorbThread(p, 0);
+        // 물결이 도는 동안(주인이 있는 동안)에는 손이 멈춰도 실을 유지한다.
+        // 물결이 끝나면 잠시 뒤 실타래 쪽 실끝이 마지막 한 땀 속으로 빨려들며 사라진다 (되감지 않는다).
+        if (p.owner) {
+          if (t - p.lastTargetAt > THREAD_IDLE_OWNED) p.owner = 0;
+        } else if (t - p.lastTargetAt > THREAD_IDLE) {
+          absorbThread(p, 0);
+        }
       }
       drawThreadStrand(ctx, p, t);
     }
@@ -2243,6 +2293,7 @@
      물결처럼 차례로 놓는다. (대각선 라인·외곽선도 끊기지 않게) */
   var fillTimers = [];
   var fillWaveToken = 0;
+  var waveSeq = 0;          // 물결마다 부여하는 소유 번호 (동시에 여러 곳을 눌러도 실이 섞이지 않게)
 
   function cancelFillWave() {
     fillWaveToken++;
@@ -2251,6 +2302,7 @@
     stitchQueueAt = 0;
     // 도중에 멈춰도 날아가던 실은 한 땀 속으로 사라진다
     for (var j = 0; j < fx.pulls.length; j++) {
+      fx.pulls[j].owner = 0;
       if (fx.pulls[j].phase === 'draw' || fx.pulls[j].phase === 'fly') absorbThread(fx.pulls[j], 0);
     }
   }
@@ -2300,7 +2352,7 @@
     var cells = found.cells;
     if (!cells.length) return 0;
 
-    // 1번 손맛 — 누른 칸에서 옆으로 쓸듯이 번진다 (가로가 먼저, 17ms 간격)
+    // 1번 손맛 — 누른 칸에서 옆으로 쓸듯이 번진다 (가로가 먼저, 거리에 따라 잔물결)
     var w = G.w, sx = startIdx % w, sy = (startIdx / w) | 0;
     var list = [];
     for (var i = 0; i < cells.length; i++) {
@@ -2310,64 +2362,31 @@
     }
     list.sort(function (a, b) { return a.key - b.key; });
 
-    var STEP_MS = 17;         // 샘플 1번과 같은 물결 간격
-    var MAX_STEPS = 30;       // 40×40 도안에서도 반 초 안에 다 번지게
-    var group = Math.max(1, Math.ceil(list.length / MAX_STEPS));
+    /* 물결 간격 — 덩어리가 클수록 천천히, 실이 화면을 스르르르 훑고 지나간다.
+       한 걸음에 2~3칸씩 채우고, 큰 덩어리는 2.4초까지 늘어난다 (작은 덩어리는 0.4~0.7초). */
+    var nCells = list.length;
+    var totalMs = fillSweepMs(nCells);
+    var maxSteps = Math.max(1, Math.floor(totalMs / 40));   // 한 걸음이 40ms보다 짧아지지 않게
+    var steps = clamp(Math.ceil(nCells / 2.3), 1, Math.min(76, maxSteps));
+    if (steps > nCells) steps = nCells;
     var buckets = [];
     for (var q = 0; q < list.length; q++) {
-      var bk = Math.floor(q / group);
+      var bk = Math.min(steps - 1, Math.floor(q * steps / list.length));   // 걸음마다 고르게 나눈다
       if (!buckets[bk]) buckets[bk] = [];
       buckets[bk].push(list[q].idx);
     }
+    steps = buckets.length;
+    var STEP_MS = steps > 1 ? clamp(totalMs / steps, 40, 150) : 0;
+    fx.lastWave = { n: nCells, steps: steps, stepMs: Math.round(STEP_MS), ms: Math.round((steps - 1) * STEP_MS) };
 
     var token = fillWaveToken;
     if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) { } }
 
     /* 넓은 곳은 실을 두세 가닥으로 펼친다 —
        1~14칸: 한 가닥 · 15~49칸: 두 가닥 · 50칸~: 세 가닥.
-       무늬를 자리끼리 몇 구역으로 나눠, 가닥마다 자기 구역의 물결 앞머리를 따라간다. */
-    var nStrands = cells.length >= 50 ? 3 : (cells.length >= 15 ? 2 : 1);
-    var sectorOf = {};
-    if (nStrands === 1) {
-      for (var ci = 0; ci < cells.length; ci++) sectorOf[cells[ci]] = 0;
-    } else {
-      // 처음 중심: 누른 칸 → 가장 먼 칸 → 그 둘에서 가장 먼 칸
-      var centers = [[sx, sy]];
-      for (var cc = 1; cc < nStrands; cc++) {
-        var far = cells[0], fd = -1;
-        for (var ca = 0; ca < cells.length; ca++) {
-          var cx0 = cells[ca] % w, cy0 = (cells[ca] / w) | 0, dm = 1e9;
-          for (var cb = 0; cb < centers.length; cb++) {
-            var ddx = cx0 - centers[cb][0], ddy = cy0 - centers[cb][1];
-            dm = Math.min(dm, ddx * ddx + ddy * ddy);
-          }
-          if (dm > fd) { fd = dm; far = cells[ca]; }
-        }
-        centers.push([far % w, (far / w) | 0]);
-      }
-      // 자리끼리 묶는다 (k-means 몇 바퀴)
-      var assign = [];
-      for (var it = 0; it < 8; it++) {
-        var sums = [], cnts = [], si2, ca2;
-        for (si2 = 0; si2 < nStrands; si2++) { sums.push([0, 0]); cnts.push(0); }
-        for (ca2 = 0; ca2 < cells.length; ca2++) {
-          var px2 = cells[ca2] % w, py2 = (cells[ca2] / w) | 0, bestC = 0, bd2 = 1e9;
-          for (si2 = 0; si2 < nStrands; si2++) {
-            var ex = px2 - centers[si2][0], ey = py2 - centers[si2][1];
-            var dd = ex * ex + ey * ey;
-            if (dd < bd2) { bd2 = dd; bestC = si2; }
-          }
-          assign[ca2] = bestC;
-          sums[bestC][0] += px2; sums[bestC][1] += py2; cnts[bestC]++;
-        }
-        for (si2 = 0; si2 < nStrands; si2++) {
-          if (cnts[si2]) centers[si2] = [sums[si2][0] / cnts[si2], sums[si2][1] / cnts[si2]];
-        }
-      }
-      for (var cg = 0; cg < cells.length; cg++) sectorOf[cells[cg]] = assign[cg];
-    }
-    var leads = [];
-    var seedTargets = [];
+       화면에 보이는 칸 중 서로 가장 먼 자리에서 시작해, 물결이 넓어지면 가닥마다
+       자기 쪽 앞머리를 따라간다. */
+    var nStrands = nCells >= 50 ? 3 : (nCells >= 15 ? 2 : 1);
     var brect = el.board.getBoundingClientRect();
     function cellOnStage(idx) {
       var cx3 = idx % w, cy3 = (idx / w) | 0;
@@ -2376,21 +2395,29 @@
       return pxs > brect.left + 10 && pxs < brect.right - 10 &&
              pys > brect.top + 10 && pys < brect.bottom - 10;
     }
-    for (var si = 0; si < nStrands; si++) {
-      // 가닥마다 자기 구역에서 누른 칸에 가장 가까운 '화면에 보이는' 칸으로 먼저 나간다
-      var pickIdx = startIdx, bd3 = 1e9;
-      for (var sc = 0; sc < cells.length; sc++) {
-        if (sectorOf[cells[sc]] !== si) continue;
-        var qx = cells[sc] % w, qy = (cells[sc] / w) | 0;
-        var qd = Math.abs(qx - sx) + Math.abs(qy - sy);
-        if (qd >= bd3) continue;
-        if (!cellOnStage(cells[sc])) continue;
-        bd3 = qd; pickIdx = cells[sc];
+    // 보이는 칸들만 — 안 보이는 구역으로 실을 보내면 가장자리에 붙어 멈춘다
+    var visible = [];
+    for (var vi = 0; vi < cells.length; vi++) if (cellOnStage(cells[vi])) visible.push(cells[vi]);
+    if (!visible.length) visible.push(startIdx);
+    var seedIdx = [startIdx];
+    while (seedIdx.length < nStrands && seedIdx.length < visible.length) {
+      var farIdx = -1, farD = -1;
+      for (var vj = 0; vj < visible.length; vj++) {
+        var vc = visible[vj], mind = Infinity;
+        for (var vk = 0; vk < seedIdx.length; vk++) {
+          var vdx = (vc % w) - (seedIdx[vk] % w), vdy = ((vc / w) | 0) - ((seedIdx[vk] / w) | 0);
+          mind = Math.min(mind, vdx * vdx + vdy * vdy);
+        }
+        if (mind > farD) { farD = mind; farIdx = vc; }
       }
-      leads.push(pickIdx);
-      seedTargets.push(cellScreenPos(pickIdx));
+      if (farIdx < 0 || seedIdx.indexOf(farIdx) >= 0) break;
+      seedIdx.push(farIdx);
     }
-    var strands = pullThreads(color, nStrands, seedTargets);
+    var seeds = [];
+    for (var sd = 0; sd < seedIdx.length; sd++) seeds.push(cellScreenPos(seedIdx[sd]));
+    var waveId = ++waveSeq;                       // 이 물결의 가닥 소유 번호
+    var strands = pullThreads(color, seedIdx.length, seeds, waveId);
+    for (var sr = 0; sr < strands.length; sr++) if (strands[sr]) strands[sr].remain = buckets.length;
 
     // 실이 첫 칸에 닿는 시간 — 닿기 전에는 한 땀도 채우지 않는다
     var flyMs = 0;
@@ -2399,15 +2426,11 @@
     }
     if (!flyMs) flyMs = 45;
 
-    // 감기는 소리 — 칸이 채워지는 시각에 맞춰 한 번에 예약한다 (실이 닿은 뒤부터)
+    // 감기는 소리 — 물결이 번지는 전체 길이에 맞춰 함께 예약한다 (실이 첫 칸에 닿은 뒤부터)
     var ac = S.settings.sound ? ensureAudio() : null;
     if (ac) {
       var at = ac.currentTime + 0.03 + flyMs / 1000;
-      var times = [];
-      for (var ti = 0; ti < buckets.length; ti++) {
-        times.push(at + ti * STEP_MS / 1000);   // 한 스텝에 한 번, 샘플과 같은 17ms 간격
-      }
-      playWave(times, at);
+      playWave(at, Math.max(0.2, ((steps - 1) * STEP_MS) / 1000));
     }
 
     var ended = false;
@@ -2415,40 +2438,51 @@
       if (ended) return;
       ended = true;
       // 물결은 끝났지만 실은 아직 화면에 두고, 잠시 뒤(THREAD_IDLE) 마지막 한 땀 속으로 따라 들어간다
+      var tEnd = now();
+      for (var s1 = 0; s1 < strands.length; s1++) {
+        var q1 = strands[s1];
+        if (q1 && q1.owner === waveId) { q1.owner = 0; q1.lastTargetAt = tEnd; }
+      }
     }
 
     function runStep(k) {
       if (token !== fillWaveToken || !G || G.completed) return;
       var list2 = buckets[k];
+      var tnow = now();
       if (list2) {
         for (var j = 0; j < list2.length; j++) commitCell(list2[j], color);
-        var tnow = now();
-        for (var s = 0; s < nStrands; s++) {
-          // 이 가닥 구역의 물결 앞머리 — 두어 걸음 앞까지 내다보고 가장 앞선 칸으로 간다.
-          // 가닥마다 구역이 달라, 실이 부챗살처럼 펴진다.
-          var lx = leads[s] % w, ly = (leads[s] / w) | 0;
-          var best = -1, bestRad = -1, bestD2 = Infinity;
-          var lookEnd = Math.min(buckets.length - 1, k + 2);
-          for (var bk = k; bk <= lookEnd; bk++) {
-            var arr = buckets[bk];
-            if (!arr) continue;
-            for (var j2 = 0; j2 < arr.length; j2++) {
-              var c2 = arr[j2];
-              if (sectorOf[c2] !== s) continue;
-              if (!cellOnStage(c2)) continue;
-              var rx = (c2 % w) - sx, ry = ((c2 / w) | 0) - sy;
-              var rad = Math.abs(rx) + Math.abs(ry) * 2.1;
-              var d2 = Math.abs((c2 % w) - lx) + Math.abs(((c2 / w) | 0) - ly);
-              if (rad > bestRad + 0.6 || (Math.abs(rad - bestRad) <= 0.6 && d2 < bestD2)) {
-                bestRad = rad; bestD2 = d2; best = c2;
-              }
-            }
+        var segMs = clamp(STEP_MS * 1.1, 45, 190);   // 실끝이 한 걸음 동안 미끄러지는 시간
+        // 한세 걸음 앞에 채워질 칸 중 화면에 보이는 것들
+        var front = [];
+        for (var look = 1; look <= 3; look++) {
+          var arr = buckets[k + look];
+          if (!arr) continue;
+          for (var j2 = 0; j2 < arr.length; j2++) {
+            var c2 = arr[j2];
+            if (!cellOnStage(c2)) continue;
+            var sp2 = cellScreenPos(c2);
+            front.push({ idx: c2, x: sp2.x, y: sp2.y, look: look });
+          }
+        }
+        // 가닥마다 자기 실끝에서 가장 가까운 앞머리 칸을 하나씩 맡는다 —
+        // 실이 물결 앞머리를 따라 끊기지 않고 스르르 미끄러진다.
+        var used = {};
+        for (var s = 0; s < strands.length; s++) {
+          var p2 = strands[s];
+          if (!p2) continue;
+          var best = -1, bestScore = Infinity;
+          for (var fc = 0; fc < front.length; fc++) {
+            if (used[front[fc].idx]) continue;
+            var score = Math.hypot(front[fc].x - p2.tipX, front[fc].y - p2.tipY) + front[fc].look * 6;
+            if (score < bestScore) { bestScore = score; best = fc; }
           }
           if (best >= 0) {
-            leads[s] = best;
-            moveStrand(strands[s], best, tnow);
-          } else if (strands[s]) {
-            strands[s].lastTargetAt = tnow;      // 이번엔 이 가닥 차례가 아니어도 실은 유지
+            used[front[best].idx] = 1;
+            p2.remain = buckets.length - k;      // 거의 끝난 물결의 실을 남에게 넘길 때 쓰는 값
+            moveStrand(p2, front[best].idx, tnow, waveId, segMs);
+          } else {
+            p2.remain = buckets.length - k;
+            p2.lastTargetAt = tnow;      // 이번엔 이 가닥 차례가 아니어도 실은 유지
           }
         }
         updateProgressUI();
@@ -2463,8 +2497,10 @@
         return;
       }
       if (k + 1 < buckets.length) {
-        fillTimers.push(setTimeout(function () { runStep(k + 1); }, STEP_MS));
-        if (fillTimers.length > 120) fillTimers.splice(0, 60);
+        // 예약이 밀려도 전체 시간이 늘어지지 않게 절대 시각으로 잡는다
+        var wait = Math.max(0, waveT0 + (k + 1) * STEP_MS - now());
+        fillTimers.push(setTimeout(function () { runStep(k + 1); }, wait));
+        if (fillTimers.length > 400) fillTimers.splice(0, 200);
       } else {
         endWave();
         saveProgress(false);
@@ -2472,6 +2508,7 @@
     }
 
     // 실이 닿은 뒤에야 물결이 시작된다 (먼저 채우면 실타래가 이미 채워진 것처럼 보인다)
+    var waveT0 = now() + flyMs;
     fillTimers.push(setTimeout(function () { runStep(0); }, flyMs));
     return cells.length;
   }
@@ -2971,12 +3008,14 @@
           threads: fx.pulls.map(function (p) {
             return {
               phase: p.phase, hex: p.hex, absorb: p.absorb || 0, flyDur: p.flyDur || 0,
+              owner: p.owner || 0, segMs: Math.round(p.segMs || 0),
               age: Math.round(performance.now() - p.lastTargetAt),
               ax: Math.round(p.ax), ay: Math.round(p.ay),
               tipX: Math.round(p.tipX), tipY: Math.round(p.tipY),
               tx: Math.round(p.tx), ty: Math.round(p.ty)
             };
           }),
+          lastWave: fx.lastWave || null,
           lastPulse: fx.pulses.length ? fx.pulses[0] : null
         };
       },
