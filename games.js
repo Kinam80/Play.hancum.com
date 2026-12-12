@@ -71,6 +71,20 @@ const GAMES = [
   },
 
   {
+    id: 'water-sort',
+    status: 'live',
+    emoji: '💧',
+    title: '컬러 워터 소트',
+    subtitle: 'COLOR WATER SORT',
+    desc: '병에 섞여 버린 열두 가지 물감을 같은 색끼리 모아 정리하세요. 병을 눌러 붓고, 한 병이 가득 차면 코르크로 봉인됩니다. 모두 풀 수 있는 300 스테이지와 잔잔한 물소리.',
+    categories: ['퍼즐', '힐링'],
+    meta: ['300 스테이지', '12가지 색', '자동 저장'],
+    href: './games/water-sort/',
+    cta: '바로 플레이',
+    preview: { kind: 'water-sort' }
+  },
+
+  {
     id: 'soon-healing',
     status: 'soon',
     emoji: '🍃',
