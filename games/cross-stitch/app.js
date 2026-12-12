@@ -941,7 +941,7 @@
     if (!S.settings.sound) return;
     var ac = ensureAudio();
     if (!ac || !audio.bus) return;
-    dur = Math.max(0.2, dur || 0.2);
+    dur = Math.max(0.1, dur || 0.2);
     // 긴 물결은 끝에 숨을 조금 길게, 짧은 물결은 여운을 짧게 — 1칸 탭이 0.7초짜리 소리로 남지 않게
     sfxBed(at, dur + clamp(dur * 0.06, 0.13, 0.45));
     sfxLanding(at);
@@ -1006,18 +1006,23 @@
   var THREAD_ABSORB = 190; // 물결이 끝난 뒤 실꼬리가 마지막 한 땀 속으로 따라 들어가는 시간
   var THREAD_IDLE = 140;   // 손을 멈추고 이만큼 지나면 실꼬리가 한 땀 속으로 들어간다
   var THREAD_IDLE_OWNED = 900; // 물결이 도는 동안 쓰는 실은 이만큼 손이 없으면 주인을 놓아 준다 (물결이 7초까지 길어져도 안전하게, 실제로는 p.ownerUntil 이 먼저다)
-  var THREAD_FLY_MIN = 55; // 실타래→첫 칸 비행 시간 (가까울 때)
-  var THREAD_FLY_MAX = 96; // (멀 때) — 한두 칸짜리도 0.3초 안에 끝나게 짧게
+  /* 한두 칸짜리 탭은 '톡' 하고 끝난다 — 실이 거의 머물지 않고 바로 한 땀 속으로 스며든다.
+     (설계 1칸 0.11초 · 2칸 0.17초 → 실측 1칸 ~0.13초 · 2칸 ~0.21초. 프레임 한두 장이 붙는 몫을 빼고 잡았다.) */
+  var THREAD_HOLD_SMALL = 16;   // 한두 칸: 마지막 칸에 닿은 뒤 머무는 시간
+  var THREAD_ABSORB_SMALL = 46; // 한두 칸: 실꼬리가 사라지는 시간
+  var THREAD_FLY_SMALL = 48;    // 한두 칸: 실타래→첫 칸 비행 시간 상한 (멀어도 48ms)
+  var THREAD_FLY_MIN = 48; // 실타래→첫 칸 비행 시간 (가까울 때)
+  var THREAD_FLY_MAX = 96; // (멀 때) — 큰 덩어리도 첫 칸까지는 금방 닿는다
   var THREAD_FLY_RATE = 0.17; // 1px 당 ms
   var MAX_STRANDS_PER_COLOR = 5; // 한 실타래에서 동시에 나오는 가닥 수 상한 (넘으면 거의 다 끝난 물결의 가닥을 넘겨받는다)
   function flyMsFor(dist) { return clamp(dist * THREAD_FLY_RATE, THREAD_FLY_MIN, THREAD_FLY_MAX); }
 
   /* 물결이 번지는 전체 시간 — 칸이 많을수록 오래, 실이 화면을 스르르르 훑고 지나가게.
-     (2026-12-12 불보라님 최종 기준) 한두 칸은 손끝에서 톡 놓이듯 짧게, 작은 덩어리·중간 덩어리는
-     1.5초 한 자리에 모으고, 큰 덩어리만 6~7초로 길게 늘린다.
-     1칸 0.3초 · 2칸 0.45초 · 3칸 1.2초 · 10~45칸 1.5초 · 100칸 6.1초 · 168칸 6.9초 · 260칸~ 7.0초(상한 7.0).
+     (2026-12-12 불보라님 최종 기준) 한두 칸은 손끝에서 톡 놓이듯 0.1~0.2초, 작은·중간 덩어리는
+     1초 한 자리에 모으고, 큰 덩어리만 2~6.5초로 길게 늘린다.
+     1칸 0.13초 · 2칸 0.2초 · 3칸 0.7초 · 10~35칸 1.0초 · 45칸 1.2초 · 60칸 2.2초 · 100칸 5.2초 · 170칸 6.2초 · 260칸~ 6.5초(상한).
      값은 '탭한 순간 → 실이 마지막 칸 속으로 다 사라질 때까지'다. */
-  var SWEEP_KNOTS = [[1, 300], [2, 450], [3, 1200], [15, 1500], [45, 1500], [60, 2500], [80, 4400], [100, 6100], [140, 6700], [170, 6900], [260, 7000]];
+  var SWEEP_KNOTS = [[1, 110], [2, 170], [3, 700], [10, 950], [15, 1000], [35, 1050], [45, 1200], [60, 2200], [100, 5200], [170, 6200], [260, 6500]];
   function fillSweepMs(n) {
     n = clamp(Math.round(n || 1), 1, 4000);
     var lg = Math.log(n) / Math.LN2;        // 칸 수는 로그 간격으로 이어야 작은 쪽이 촘촘하게 늘어난다
@@ -1100,6 +1105,7 @@
 
     function take(q) {
       if (q.phase === 'absorb') { q.phase = 'draw'; q.absorb = 0; q.absorbAt = 0; }
+      q.idleMs = 0; q.absorbMs = 0;          // 물결마다 자기 홀드·흡수 시간을 다시 받는다
       q.ax = a.x; q.ay = a.y; q.anchorAt = t;
       q.owner = waveId;
       q.busy = true;
@@ -1117,7 +1123,7 @@
     for (i = 0; i < live.length && group.length < count; i++) {
       p = live[i];
       if (group.indexOf(p) >= 0 || p.owner || p.busy || p.land) continue;
-      if (p.phase === 'absorb' && t - p.absorbAt >= THREAD_ABSORB * 0.5) continue;
+      if (p.phase === 'absorb' && t - p.absorbAt >= (p.absorbMs || THREAD_ABSORB) * 0.5) continue;
       if (strandDist(p, seed) > (waveId ? 190 : 1e9)) continue;
       take(p);
     }
@@ -1393,7 +1399,7 @@
       }
       if (p.phase === 'absorb') {
         // 물결이 끝난 뒤 — 실타래 쪽 실끝이 마지막 한 땀 속으로 따라 들어가며 사라진다
-        var ak = (t - p.absorbAt) / THREAD_ABSORB;
+        var ak = (t - p.absorbAt) / (p.absorbMs || THREAD_ABSORB);
         if (ak >= 1) { fx.pulls.splice(i, 1); continue; }
         if (ak > 0) p.absorb = ak;
       } else if (p.phase === 'fly') {
@@ -1421,7 +1427,7 @@
           // 물결이 죽어도(탭 취소·전환) ownerUntil + THREAD_IDLE_OWNED 뒤에는 안전하게 놓는다.
           var ownLimit = Math.max(p.lastTargetAt + THREAD_IDLE_OWNED, p.ownerUntil || 0);
           if (t > ownLimit) p.owner = 0;
-        } else if (t - p.lastTargetAt > THREAD_IDLE) {
+        } else if (t - p.lastTargetAt > (p.idleMs || THREAD_IDLE)) {
           absorbThread(p, 0);
         }
       }
@@ -2436,6 +2442,11 @@
     var nCells = walk.length;
     var totalMs = fillSweepMs(nCells);
     var tapT = now();
+    /* 한두 칸은 톡 — 실이 거의 머물지 않고(20ms) 바로 스며드는(55ms) 빠른 몫을 따로 준다.
+       큰 덩어리는 예전처럼 여유있게(머물기 140ms + 흡수 190ms) 사라진다. */
+    var small = nCells <= 2;
+    var holdMs = small ? THREAD_HOLD_SMALL : THREAD_IDLE;
+    var absorbMs = small ? THREAD_ABSORB_SMALL : THREAD_ABSORB;
     var token = fillWaveToken;
     var waveId = ++waveSeq;
     if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) { } }
@@ -2474,6 +2485,17 @@
       return tapT;
     }
 
+    // 한두 칸은 실타래가 멀어도 55ms 안에 첫 칸에 닿아야 '톡' 소리가 난다
+    if (small) {
+      for (var sf = 0; sf < strands.length; sf++) {
+        var ps = strands[sf];
+        if (ps && ps.phase === 'fly') {
+          ps.flyT0 = tapT;
+          ps.flyDur = Math.min(ps.flyDur || THREAD_FLY_SMALL, THREAD_FLY_SMALL);
+        }
+      }
+    }
+
     var sts = [], flyMs = 0, maxLen = 0, i;
     for (i = 0; i < strands.length; i++) {
       var p0 = strands[i], q0 = queues[i];
@@ -2489,7 +2511,7 @@
 
     /* 시간 배분 — 탭한 순간부터 '실이 마지막 칸 속으로 다 사라질 때까지'가 fillSweepMs(칸수).
        남는 시간을 가닥의 가장 긴 걸음 수로 나눠 한 걸음 간격을 잡는다. */
-    var AIR = THREAD_IDLE + THREAD_ABSORB;               // 마지막 칸에 닿은 뒤 실이 사라지기까지 (0.33초)
+    var AIR = holdMs + absorbMs;               // 마지막 칸에 닿은 뒤 실이 사라지기까지
     var steps = Math.max(0, maxLen - 1);
     var stepMs = steps > 0 ? clamp((totalMs - flyMs - AIR) / steps, 24, 700) : 0;
     var lastLandAt = tapT + flyMs;
@@ -2497,18 +2519,21 @@
       var la = sts[i].t0 + (sts[i].q.length - 1) * stepMs;
       if (la > lastLandAt) lastLandAt = la;
     }
-    var absorbStartAt = Math.max(tapT + totalMs - THREAD_ABSORB, lastLandAt + 40);
-    var ownerLimitAt = absorbStartAt + THREAD_ABSORB + 1000;
+    var absorbStartAt = Math.max(tapT + totalMs - absorbMs, lastLandAt + holdMs + 10);
+    var ownerLimitAt = absorbStartAt + absorbMs + 1000;
     for (i = 0; i < sts.length; i++) {
       sts[i].p.ownerUntil = ownerLimitAt;
       sts[i].p.remain = sts[i].q.length;
+      sts[i].p.idleMs = holdMs;            // 이 물결의 홀드
+      sts[i].p.absorbMs = absorbMs;        // 이 물결의 흡수
     }
 
     // 감기는 소리 — 물결이 번지는 길이에 맞춰 함께 예약한다 (실이 첫 칸에 닿은 뒤부터)
+    // 1~2칸은 0.12초짜리 짧은 소리, 중간 덩어리는 ~싸짐 1초, 큰 덩어리는 6초 남짓.
+    var durSec = clamp((totalMs - flyMs) / 1000, 0.12, 7.2);
     var ac = S.settings.sound ? ensureAudio() : null;
     if (ac) {
-      playWave(ac.currentTime + 0.03 + flyMs / 1000,
-               Math.max(0.2, (lastLandAt - tapT - flyMs + 120) / 1000));
+      playWave(ac.currentTime + 0.03 + flyMs / 1000, durSec);
     }
 
     var ended = false, lastUiAt = 0;
@@ -2523,7 +2548,7 @@
         q1.land = null;
         if (q1.owner === waveId) {
           q1.owner = 0;
-          q1.lastTargetAt = absorbStartAt - THREAD_IDLE;   // 이 시각에 마지막 칸 속으로 들어간다
+          q1.lastTargetAt = absorbStartAt - (q1.idleMs || holdMs);   // 이 시각에 마지막 칸 속으로 들어간다
         }
       }
       updateProgressUI();
@@ -2592,7 +2617,8 @@
       n: nCells, strands: sts.length, len: maxLen,
       stepMs: Math.round(stepMs), fly: Math.round(flyMs),
       last: Math.round(lastLandAt - tapT), total: totalMs,
-      absorb: Math.round(absorbStartAt - tapT)
+      absorb: Math.round(absorbStartAt - tapT),
+      hold: holdMs, sink: absorbMs, sound: Math.round(durSec * 1000)
     };
 
     for (i = 0; i < sts.length; i++) goNext(sts[i]);
