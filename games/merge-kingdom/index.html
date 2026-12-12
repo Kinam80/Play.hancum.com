@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#2c1d10">
+<title>머지 킹덤 — 작은 마을에서 위대한 왕국으로</title>
+<meta name="description" content="나무·석재·식량·마법·보물을 합쳐 상위 단계로 키우고, 건물을 세워 왕국을 일으키는 머지 퍼즐. 로그인 없이 바로 플레이하고 진행은 브라우저에 자동 저장됩니다.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%232c1d10'/%3E%3Cpath d='M22 72V44l8-14 8 14v28z' fill='%23c9a05a'/%3E%3Cpath d='M46 72V32l8-14 8 14v40z' fill='%23e0b06a'/%3E%3Cpath d='M70 72V48l8-12 8 12v24z' fill='%23c9a05a'/%3E%3Cpath d='M16 72h72v6H16z' fill='%23f0cf7e'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css?v=20261212c">
+</head>
+<body>
+
+<div id="app" class="app">
+
+  <!-- ============================== 상단 HUD ============================== -->
+  <header class="hud">
+    <div class="hud-l">
+      <div class="crest" aria-hidden="true">
+        <svg viewBox="0 0 40 46">
+          <path d="M20 1 38 8v18c0 9-8 15-18 19C10 41 2 35 2 26V8z" fill="url(#crestG)"/>
+          <path d="M20 1 38 8v18c0 9-8 15-18 19C10 41 2 35 2 26V8z" fill="none" stroke="#7a5a2a" stroke-width="1.4"/>
+          <defs>
+            <linearGradient id="crestG" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#f6dd9d"/><stop offset="1" stop-color="#c08c33"/>
+            </linearGradient>
+          </defs>
+        </svg>
+        <b id="lvlNum">1</b>
+      </div>
+      <div class="hud-lv">
+        <span class="hud-lb">왕국 레벨</span>
+        <div class="xpbar" aria-hidden="true"><i id="xpFill"></i></div>
+      </div>
+    </div>
+
+    <div class="hud-r">
+      <button class="res" id="resGold" aria-label="골드">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="8" ry="8.4" fill="url(#goldG)"/><ellipse cx="12" cy="12" rx="5" ry="5.2" fill="none" stroke="#8f6a12" stroke-width="1"/><defs><linearGradient id="goldG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a0"/><stop offset="1" stop-color="#c9973a"/></linearGradient></defs></svg>
+        <b id="goldVal">0</b>
+      </button>
+      <button class="res energy" id="resEnergy" aria-label="에너지">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 5 14h5l-1 8 8-12h-5z" fill="#8fd8ea" stroke="#2c6485" stroke-width="1"/></svg>
+        <b id="energyVal">100</b>
+        <i class="sub" id="energyTimer">가득</i>
+      </button>
+      <button class="res gem" id="resGem" aria-label="보석">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 5-7 13L5 8z" fill="#c9a4f0" stroke="#5d4691" stroke-width="1"/><path d="M12 3v18M5 8h14" stroke="#7d63b8" stroke-width=".8" opacity=".7"/></svg>
+        <b id="gemVal">0</b>
+      </button>
+      <button class="icon-btn" id="btnSettings" aria-label="설정">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.6v2.6M12 18.8v2.6M4.3 4.3l1.9 1.9M17.8 17.8l1.9 1.9M2.6 12h2.6M18.8 12h2.6M4.3 19.7l1.9-1.9M17.8 6.2l1.9-1.9"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ============================== 왕국 (머지 보드) ============================== -->
+  <main class="screen" data-screen="kingdom" id="scrKingdom">
+    <div class="board-wrap" id="boardWrap">
+      <canvas id="board" aria-label="머지 보드 — 같은 아이템을 끌어다 놓으면 합쳐집니다"></canvas>
+      <div class="board-hint" id="boardHint" hidden>
+        <b>같은 아이템을 끌어다 놓으면</b><span>한 단계 위 아이템이 됩니다</span>
+      </div>
+      <div class="selbar" id="selBar" hidden></div>
+    </div>
+
+    <div class="dock">
+      <div class="dock-head">
+        <span class="dock-title">생산기</span>
+        <span class="dock-sub">탭해서 자원을 얻으세요</span>
+        <button class="dock-btn" id="btnStorage">보관함 <b id="storeCount">0/10</b></button>
+        <button class="dock-btn shop" id="btnShop">장터</button>
+      </div>
+      <div class="prod-strip" id="prodStrip" aria-label="생산기"></div>
+      <div class="quest-line" id="questLine"></div>
+    </div>
+  </main>
+
+  <!-- ============================== 지도 ============================== -->
+  <main class="screen" data-screen="map" id="scrMap" hidden>
+    <div class="map-wrap">
+      <canvas id="mapCanvas" aria-label="왕국 지도 — 지역을 눌러 살펴보세요"></canvas>
+    </div>
+    <div class="map-cap">
+      <span>지역을 눌러 개방 조건을 확인하세요</span>
+    </div>
+    <div class="sect-head">
+      <h2>왕국 건물</h2>
+      <span class="count" id="bldCount">2/12</span>
+    </div>
+    <div class="bld-grid" id="bldGrid"></div>
+    <button class="wide-btn" id="btnJobs"><span>주민 배치</span><b>0명</b></button>
+    <div class="pad-b"></div>
+  </main>
+
+  <!-- ============================== 도감 ============================== -->
+  <main class="screen" data-screen="dex" id="scrDex" hidden>
+    <div class="sect-head top">
+      <h2>아이템 도감</h2>
+      <span class="count" id="dexCount">0/36</span>
+    </div>
+    <div class="dex-filters" id="dexFilters" role="group" aria-label="계보 선택"></div>
+    <div class="dex-scroll" id="dexGrid"></div>
+    <div class="pad-b"></div>
+  </main>
+
+  <!-- ============================== 퀘스트 ============================== -->
+  <main class="screen" data-screen="quest" id="scrQuest" hidden>
+    <div class="sect-head top">
+      <h2>왕국 퀘스트</h2>
+      <span class="count">34개</span>
+    </div>
+    <div class="qstats" id="questStats"></div>
+    <ul class="qlist" id="questList"></ul>
+    <div class="pad-b"></div>
+  </main>
+
+  <!-- ============================== 하단 내비게이션 ============================== -->
+  <nav class="tabbar" aria-label="주 메뉴">
+    <button data-tab="kingdom" class="active" aria-label="왕국">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10l3-5 3 5v10"/><path d="M13 20V7l3-4 3 4v13"/><path d="M2 20h20"/></svg>
+      <span>왕국</span>
+    </button>
+    <button data-tab="map" aria-label="지도">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg>
+      <span>지도</span>
+    </button>
+    <button data-tab="dex" aria-label="도감">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4z"/><path d="M20 4h-7a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h7z"/></svg>
+      <span>도감</span>
+    </button>
+    <button data-tab="quest" aria-label="퀘스트">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10a2 2 0 0 1 2 2v14l-7-4-7 4V6a2 2 0 0 1 2-2z"/><path d="M9 9h6M9 12.5h4"/></svg>
+      <span>퀘스트</span>
+    </button>
+    <button data-tab="settings" aria-label="설정">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v2.2M12 18.8V21M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M3 12h2.2M18.8 12H21M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg>
+      <span>설정</span>
+    </button>
+  </nav>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</div>
+
+<div class="scrim" id="scrim" hidden></div>
+<div class="sheet" id="sheet" hidden role="dialog" aria-modal="true"></div>
+
+<noscript><div class="noscript">머지 킹덤을 즐기려면 자바스크립트를 켜 주세요.</div></noscript>
+
+<script src="js/data.js?v=20261212c" defer></script>
+<script src="js/art.js?v=20261212c" defer></script>
+<script src="js/audio.js?v=20261212c" defer></script>
+<script src="js/store.js?v=20261212c" defer></script>
+<script src="js/engine.js?v=20261212c" defer></script>
+<script src="js/ui.js?v=20261212c" defer></script>
+<script src="js/main.js?v=20261212c" defer></script>
+</body>
+</html>
