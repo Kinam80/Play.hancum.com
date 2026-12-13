@@ -149,8 +149,18 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
   background:linear-gradient(135deg,#8b5cf6,#d946ef);color:#fff;border-color:transparent;
   box-shadow:0 8px 20px rgba(139,92,246,.5),inset 0 1px 0 rgba(255,255,255,.35);
 }
-.size-bar{margin-top:-4px;margin-bottom:14px}
-.size-btn{padding:7px 14px;font-size:12px;background:rgba(255,255,255,.045)}
+.size-bar{margin-top:-6px;margin-bottom:10px}
+.size-btn{padding:6px 13px;font-size:12px;background:rgba(255,255,255,.045)}
+.diff-bar{margin-top:-6px;margin-bottom:10px}
+.diff-btn{padding:6px 12px;font-size:12px;background:rgba(255,255,255,.045)}
+.diff-btn::before{
+  content:"";display:inline-block;width:6px;height:6px;border-radius:50%;
+  margin-right:6px;vertical-align:1px;background:currentColor;opacity:.9;
+}
+.diff-btn.all::before{display:none}
+.diff-btn.easy::before{background:#34d399;opacity:1}
+.diff-btn.normal::before{background:#fbbf24;opacity:1}
+.diff-btn.hard::before{background:#fb7185;opacity:1}
 
 .grid-count{
   max-width:980px;width:100%;margin:0 auto 10px;padding:0 4px;
@@ -201,6 +211,20 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
   background:rgba(30,20,56,.82);color:#e2d9ff;
   box-shadow:0 1px 5px rgba(5,2,16,.35);backdrop-filter:blur(4px);
 }
+.card-diff{
+  position:absolute;top:7px;right:7px;padding:3px 9px 3px 7px;border-radius:99px;
+  display:inline-flex;align-items:center;gap:4px;
+  font-size:9.5px;font-weight:900;letter-spacing:.02em;
+  background:rgba(30,20,56,.84);color:#cfc4f0;
+  box-shadow:0 2px 7px rgba(5,2,16,.38);backdrop-filter:blur(4px);
+}
+.card-diff::before{
+  content:"";width:5px;height:5px;border-radius:50%;background:currentColor;
+  box-shadow:0 0 6px currentColor;
+}
+.card-diff.easy{color:#5eead4}
+.card-diff.normal{color:#fbbf24}
+.card-diff.hard{color:#fb7185}
 .card-title{margin:9px 2px 2px;font-size:13.5px;font-weight:800;letter-spacing:-.3px;color:#fff;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card-meta{display:flex;align-items:center;gap:6px;font-size:11px;color:#8f86b4;
