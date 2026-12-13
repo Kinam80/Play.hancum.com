@@ -58,7 +58,7 @@ body::before {
 button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
 button:disabled { cursor: default; }
 .btn:focus-visible, .tool-btn:focus-visible, .icon-btn:focus-visible,
-.stage-card:focus-visible, .home-link:focus-visible {
+.stage-card:focus-visible {
   outline: 2px solid rgba(255, 230, 172, .85);
   outline-offset: 3px;
 }
