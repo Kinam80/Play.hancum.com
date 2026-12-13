@@ -963,7 +963,7 @@
     var best = 0, biggest = 0;
     try {
       best = parseInt(localStorage.getItem('wm.best.v1') || '0', 10) || 0;
-      var raw = JSON.parse(localStorage.getItem('wm.save.v1') || 'null');
+      var raw = JSON.parse(localStorage.getItem('wm.save.v2') || localStorage.getItem('wm.save.v1') || 'null');
       if (raw && typeof raw === 'object') biggest = raw.biggest || 0;
     } catch (e) { return ''; }
     if (biggest >= 11) return '🍉 수박 완성';
