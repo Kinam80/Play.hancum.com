@@ -1381,6 +1381,31 @@
     return m >= 38 ? 'l' : (m >= 28 ? 'm' : 's');
   }
 
+  /* ------------------------------------------------------------ 난이도
+     박아야 할 보석 수가 일차 기준이고, 색이 많을수록 실을 자주 바꿔야 하니
+     색 하나를 보석 20개만큼으로 조금 얹는다. (보석 213개·9색 = 393 → 가장 쉬움,
+     보석 2116개·27색 = 2656 → 가장 어려움) 그 점수로 쉬움/보통/어려움을 나눈다. */
+  var DIFF_TIERS = [
+    { key: 'easy', label: '쉬움', max: 700 },
+    { key: 'normal', label: '보통', max: 1400 },
+    { key: 'hard', label: '어려움', max: Infinity }
+  ];
+  var galleryDiff = '전체';
+
+  function diffScore(p) { return (p.total || 0) + 20 * ncolOf(p); }
+  function tierOf(p) {
+    var s = diffScore(p);
+    for (var i = 0; i < DIFF_TIERS.length; i++) if (s <= DIFF_TIERS[i].max) return DIFF_TIERS[i];
+    return DIFF_TIERS[DIFF_TIERS.length - 1];
+  }
+  /* 도안 목록 자체를 쉬운 것 → 어려운 것 순으로 세워 둔다.
+     그래야 '전체'도, 주제 탭도, 완성 후 '다음 도안'도 같은 순서를 따른다. */
+  function sortByDifficulty() {
+    PATTERNS.sort(function (a, b) {
+      return (diffScore(a) - diffScore(b)) || (a.total - b.total) || (a.name < b.name ? -1 : 1);
+    });
+  }
+
   function ensurePattern(p) {
     if (p.grid) return Promise.resolve(p);
     if (p._loading) return p._loading;
@@ -1401,13 +1426,21 @@
     return p._loading;
   }
 
+  /* 탭 순서는 난이도 정렬과 따로 고정한다. (정렬을 바꿔도 탭이 흔들리지 않게) */
+  var THEME_ORDER = ['보석·보물', '꽃·식물', '동물', '디저트', '풍경·자연', '우주·판타지', '사물', '탈것·건물'];
+  function themeList() {
+    var out = [];
+    THEME_ORDER.forEach(function (t) {
+      for (var i = 0; i < PATTERNS.length; i++) if (PATTERNS[i].theme === t) { out.push(t); break; }
+    });
+    PATTERNS.forEach(function (p) { if (p.theme && out.indexOf(p.theme) < 0) out.push(p.theme); });
+    return out;
+  }
+
   function buildThemeBar() {
     var bar = $('#themeBar');
     if (!bar) return;
-    var themes = ['전체'];
-    PATTERNS.forEach(function (p) {
-      if (p.theme && themes.indexOf(p.theme) < 0) themes.push(p.theme);
-    });
+    var themes = ['전체'].concat(themeList());
     bar.innerHTML = '';
     themes.forEach(function (t) {
       var b = document.createElement('button');
@@ -1464,6 +1497,39 @@
     bar.parentNode.insertBefore(row, bar.nextSibling);
   }
 
+  function buildDiffBar() {
+    var bar = $('#themeBar');
+    if (!bar) return;
+    var old = $('#diffBar');
+    if (old) old.parentNode.removeChild(old);
+    var row = document.createElement('nav');
+    row.className = 'theme-bar diff-bar';
+    row.id = 'diffBar';
+    row.setAttribute('aria-label', '도안 난이도');
+    var opts = [{ v: '전체', t: '난이도 전체', c: 'all' }];
+    DIFF_TIERS.forEach(function (t) { opts.push({ v: t.label, t: t.label, c: t.key }); });
+    opts.forEach(function (o) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'theme-btn size-btn diff-btn ' + o.c;
+      b.textContent = o.t;
+      b.setAttribute('aria-pressed', o.v === galleryDiff ? 'true' : 'false');
+      b.addEventListener('click', function () {
+        if (galleryDiff === o.v) return;
+        galleryDiff = o.v;
+        var nodes = row.querySelectorAll('.diff-btn');
+        for (var i = 0; i < nodes.length; i++) {
+          nodes[i].setAttribute('aria-pressed', nodes[i].textContent === o.t ? 'true' : 'false');
+        }
+        renderGallery();
+        playPop();
+      });
+      row.appendChild(b);
+    });
+    var anchor = $('#sizeBar') || bar;
+    anchor.parentNode.insertBefore(row, anchor.nextSibling);
+  }
+
   var PAGE = 60;
   var galleryList = [];
   var galleryShown = 0;
@@ -1513,14 +1579,16 @@
     if (pct >= 100) badge = '<span class="card-badge done">완성</span>';
     else if (pct > 0) badge = '<span class="card-badge soft">' + pct + '%</span>';
     else badge = '';
+    var tier = tierOf(p);
 
     var card = document.createElement('button');
     card.className = 'card';
     card.type = 'button';
     card.setAttribute('data-id', p.id);
-    card.setAttribute('aria-label', p.name + ' — ' + p.w + '×' + p.h + ' 보석 ' + p.total + '개');
+    card.setAttribute('aria-label', p.name + ' — ' + p.w + '×' + p.h + ' 보석 ' + p.total + '개 · 난이도 ' + tier.label);
     card.innerHTML =
       '<div class="card-thumb"><canvas></canvas>' + badge +
+      '<span class="card-diff ' + tier.key + '">' + tier.label + '</span>' +
       '<span class="card-theme">' + (p.theme || '') + '</span>' +
       '</div>' +
       '<div class="card-title">' + p.emoji + ' ' + p.name + '</div>' +
@@ -1566,9 +1634,10 @@
     galleryShown = 0;
     var totalDone = 0, totalStitch = 0, remaining = 0, best = null;
 
-    var list = PATTERNS.slice();
+    var list = PATTERNS.slice();   /* 이미 쉬운 것 → 어려운 것 순 */
     var themeOk = function (p) { return galleryTheme === '전체' || p.theme === galleryTheme; };
     var sizeOk = function (p) { return gallerySize === '전체' || SIZE_LABEL[sizeOf(p)] === gallerySize; };
+    var diffOk = function (p) { return galleryDiff === '전체' || tierOf(p).label === galleryDiff; };
 
     list.forEach(function (p) {
       var e = entryFor(p);
@@ -1585,13 +1654,15 @@
       }
     });
 
-    galleryList = list.filter(function (p) { return themeOk(p) && sizeOk(p); });
+    galleryList = list.filter(function (p) { return themeOk(p) && sizeOk(p) && diffOk(p); });
 
     var count = $('#gridCount');
     if (count) {
       count.textContent = '도안 ' + galleryList.length + '개' +
         (galleryTheme === '전체' ? '' : ' · ' + galleryTheme) +
-        (gallerySize === '전체' ? '' : ' · ' + gallerySize);
+        (gallerySize === '전체' ? '' : ' · ' + gallerySize) +
+        (galleryDiff === '전체' ? '' : ' · 난이도 ' + galleryDiff) +
+        ' · 쉬운 순';
     }
 
     el.statDone.textContent = totalDone;
@@ -2612,9 +2683,11 @@
     restoreMirror();
     askPersist();
     makeSheetPattern();
+    sortByDifficulty();
     bindEvents();
     buildThemeBar();
     buildSizeBar();
+    buildDiffBar();
     renderGallery();
     flushProgress(true);
     document.addEventListener('pointerdown', function once() {
@@ -2645,6 +2718,12 @@
       patterns: function () { return PATTERNS.map(function (p) { return p.id; }); },
       themes: function () { return PATTERNS.map(function (p) { return p.theme; }).filter(function (v, i, a) { return a.indexOf(v) === i; }); },
       setTheme: function (t) { galleryTheme = t; renderGallery(); return galleryTheme; },
+      setDiff: function (d) { galleryDiff = d; renderGallery(); return galleryDiff; },
+      difficulty: function () {
+        return PATTERNS.map(function (p) {
+          return { id: p.id, total: p.total, ncol: ncolOf(p), score: diffScore(p), tier: tierOf(p).label };
+        });
+      },
       open: function (id) {
         var p = PATTERNS.filter(function (q) { return q.id === id; })[0];
         if (p) openPattern(p);
