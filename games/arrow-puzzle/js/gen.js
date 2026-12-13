@@ -647,72 +647,82 @@
     return true;
   }
 
-  /* ---------------------------------------------------------- 난이도 단계 */
+  /* ---------------------------------------------------------- 난이도 설계
+     스테이지 번호 하나로 목표가 정해지고, 1 → 240 동안 쉬워지는 구간이 없다.
+       · 1부터 '노멀': 화살표 8개, 시작부터 3개만 열려 있다 (37.5%).
+       · 40 → 120 '하드': 12 → 16개, 3개만 열림 (25% → 18.8%).
+       · 121 → 240 '헬': 17 → 20개, 2~3개만 열림 (17.6% → 10%).
+     사슬 깊이(막는 관계)는 3 → 5 → 8 → 13으로만 깊어진다.
+     ------------------------------------------------------------------ */
   var TIERS = [
     {
-      from: 1, to: 40, name: '첫걸음', size: 9,
+      from: 1, to: 40, name: '노멀',
       shapes: ['square', 'round', 'diamond', 'hexagon', 'house', 'tree', 'heart', 'star', 'apple'],
-      fill: 0.55, seg: [3, 4],
-      kinds: { straight: 7, L: 4, S: 1, U: 0, stair: 0 },
-      blockBias: 0.5, freeMin: 0.50, minArrows: 6
+      seg: [2, 4], maxLen: 6,
+      kinds: { straight: 5, L: 6, S: 2, U: 1, stair: 1 }
     },
     {
-      from: 41, to: 100, name: '한 걸음 더', size: 11,
-      shapes: ['heart', 'star', 'cat', 'house', 'tree', 'crown', 'moon', 'apple', 'round', 'hexagon'],
-      fill: 0.64, seg: [3, 5],
-      kinds: { straight: 4, L: 5, S: 3, U: 1, stair: 1 },
-      blockBias: 0.9, freeMin: 0.36, minArrows: 9
+      from: 41, to: 120, name: '하드',
+      shapes: ['heart', 'star', 'cat', 'crown', 'moon', 'apple', 'round', 'hexagon', 'butterfly'],
+      seg: [2, 4], maxLen: 5,
+      kinds: { straight: 3, L: 6, S: 3, U: 1, stair: 1 }
     },
     {
-      from: 101, to: 170, name: '꼬불꼬불', size: 13,
-      shapes: ['butterfly', 'rabbit', 'flower', 'cloud', 'crown', 'heart', 'star', 'apple', 'fish'],
-      fill: 0.80, seg: [3, 6],
-      kinds: { straight: 2, L: 5, S: 5, U: 2, stair: 3 },
-      blockBias: 1.3, freeMin: 0.26, minArrows: 11
-    },
-    {
-      from: 171, to: 240, name: '실타래', size: 15,
-      shapes: ['butterfly', 'mushroom', 'leaf', 'moon', 'cat', 'rabbit', 'heart', 'crown', 'star6', 'apple', 'flower', 'cloud'],
-      fill: 0.86, seg: [3, 6],
-      kinds: { straight: 1, L: 4, S: 6, U: 3, stair: 4 },
-      blockBias: 1.25, freeMin: 0.20, minArrows: 13
+      from: 121, to: 240, name: '헬',
+      shapes: ['crown', 'square', 'hexagon', 'round', 'house', 'butterfly', 'heart', 'cat', 'apple', 'rabbit', 'mushroom', 'fish'],
+      seg: [2, 4], maxLen: 4,
+      kinds: { straight: 2, L: 6, S: 4, U: 1, stair: 1 }
     }
   ];
+
+  /* 목표 곡선 (스테이지 → 값), 구간 사이는 선형 보간 */
+  var CURVE = {
+    arrows: [[1, 8], [40, 12], [41, 13], [120, 16], [121, 17], [240, 20]],
+    free:   [[1, 3], [199, 3], [200, 2], [240, 2]],
+    depth:  [[1, 3], [40, 5], [41, 5], [120, 8], [121, 8], [240, 12]],
+    bent:   [[1, 0.45], [40, 0.55], [41, 0.62], [120, 0.78], [121, 0.80], [240, 0.90]],
+    size:   [[1, 9], [12, 10], [26, 11], [41, 12], [72, 13], [121, 14], [181, 15], [240, 15]]
+  };
+
+  function curveAt(list, n) {
+    if (n <= list[0][0]) return list[0][1];
+    for (var i = 1; i < list.length; i++) {
+      if (n <= list[i][0]) {
+        var a = list[i - 1], b = list[i];
+        var t = (n - a[0]) / Math.max(1, b[0] - a[0]);
+        return a[1] + (b[1] - a[1]) * t;
+      }
+    }
+    return list[list.length - 1][1];
+  }
+
+  function targetsFor(n) {
+    var arrows = Math.round(curveAt(CURVE.arrows, n));
+    var free = Math.max(1, Math.round(curveAt(CURVE.free, n)));
+    if (free > arrows - 2) free = Math.max(1, arrows - 2);
+    return {
+      arrows: arrows,
+      free: free,
+      freeRatio: free / arrows,
+      depth: Math.max(2, Math.round(curveAt(CURVE.depth, n))),
+      bent: curveAt(CURVE.bent, n),
+      size: Math.round(curveAt(CURVE.size, n))
+    };
+  }
 
   function tierOf(n) {
     for (var i = 0; i < TIERS.length; i++) if (n <= TIERS[i].to) return i;
     return TIERS.length - 1;
   }
 
-  /* ---------------------------------------------------------- 한 판 만들기 */
-  function tryCandidate(rng, st) {
-    /* st: {w,h,mask,mk,occ,arrows,tier} */
-    var w = st.w, h = st.h, mk = st.mk, occ = st.occ, arrows = st.arrows, tier = st.tier;
-    var start = null;
-
-    /* 절반은 "가로막는 자리"를 노려 본다 — 얽힘이 생겨야 어려워진다 */
-    if (arrows.length && rng() < 0.55) {
-      for (var t = 0; t < 10; t++) {
-        var a = arrows[Math.floor(rng() * arrows.length)];
-        if (!a.ray.length) continue;
-        var rc = a.ray[Math.floor(rng() * a.ray.length)];
-        var ri2 = rc[1] * w + rc[0];
-        if (occ[ri2] >= 0 || !st.mask[ri2]) continue;
-        start = rc;
-        break;
-      }
-    }
-    if (!start) {
-      start = mk.list[Math.floor(rng() * mk.list.length)];
-      if (occ[start[1] * w + start[0]] >= 0) return null;
-    }
-
-    var kindNames = st.kindNames;
-    var kind = kindNames[Math.floor(rng() * kindNames.length)];
-    var p = buildPath(rng, kind, start[0], start[1], Math.floor(rng() * 4), tier);
-    return checkPlacement(p, st);
-  }
-
+  /* ---------------------------------------------------------- 화살표 한 개
+     놓는 순서의 역순으로 빼면 언제나 전부 빠진다(예전과 같은 방식).
+     앞 화살표의 '앞길'을 몸으로 가로지르면 그 화살표를 막는다.
+     막힌 화살표는 다음 화살표가 또 막고… 이렇게 사슬이 만들어진다.
+     사슬 하나에는 끝(가장 나중에 놓인 화살표) 하나만 열려 있으므로
+       · 사슬 수 = 시작할 때 열린 화살표 수
+       · 가장 긴 사슬 길이 = 사슬 깊이
+     → 목표한 난이도를 정확히 만들 수 있다. */
   function checkPlacement(p, st) {
     var w = st.w, h = st.h, occ = st.occ, arrows = st.arrows;
     var cells = p.cells;
@@ -737,92 +747,458 @@
       if (occ[ky * w + kx] >= 0) return null;
     }
 
-    /* 이미 놓인 화살표를 가로막는 수 — 많을수록 얽히고 어려워진다 */
-    var blocks = 0;
+    /* 이미 놓인 화살표를 가로막는 수 */
+    var blocks = [], maxBD = 0;
     for (var ai = 0; ai < arrows.length; ai++) {
       var aray = arrows[ai].ray;
       for (var q = 0; q < aray.length; q++) {
-        if (selfSet[keyOf(aray[q][0], aray[q][1])]) { blocks++; break; }
+        if (selfSet[keyOf(aray[q][0], aray[q][1])]) {
+          blocks.push(ai);
+          if (arrows[ai].depth > maxBD) maxBD = arrows[ai].depth;
+          break;
+        }
       }
     }
-    return { cells: cells, dir: p.dir, blocks: blocks };
+    return {
+      cells: cells, dir: p.dir, blocks: blocks, maxBlockedDepth: maxBD,
+      newDepth: maxBD + 1,
+      rayLen: ray.length,
+      bent: !straightPath(cells)
+    };
+  }
+
+  function straightPath(cells) {
+    if (cells.length < 3) return true;
+    var dx = cells[1][0] - cells[0][0], dy = cells[1][1] - cells[0][1];
+    for (var i = 2; i < cells.length; i++) {
+      if (cells[i][0] - cells[i - 1][0] !== dx || cells[i][1] - cells[i - 1][1] !== dy) return false;
+    }
+    return true;
+  }
+
+  function placeArrow(st, cand) {
+    var w = st.w, id = st.arrows.length;
+    for (var c = 0; c < cand.cells.length; c++) {
+      st.occ[cand.cells[c][1] * w + cand.cells[c][0]] = id;
+    }
+    var a = {
+      id: id, cells: cand.cells, dir: cand.dir,
+      ray: rayCells(cand.cells, cand.dir, w, st.h),
+      blocks: cand.blocks.slice(), depth: cand.newDepth, bent: cand.bent
+    };
+    st.arrows.push(a);
+    st.freeSet[id] = true;
+    st.freeCount++;
+    if (cand.bent) st.bentCount++;
+    for (var b = 0; b < cand.blocks.length; b++) {
+      var bi = cand.blocks[b];
+      if (st.freeSet[bi]) { st.freeSet[bi] = false; st.freeCount--; }
+    }
+    if (cand.newDepth > st.depthMax) st.depthMax = cand.newDepth;
+  }
+
+  /* 사슬 길이 배분: 사슬 수 = 목표 열린 화살표 수, 합 = 목표 화살표 수 */
+  function planChains(ctx) {
+    var k = ctx.free, total = ctx.arrows, cap = ctx.depth;
+    var lens = [];
+    if (k < 1) k = 1;
+    var first = Math.min(cap, Math.max(1, total - (k - 1)));
+    lens.push(first);
+    var rest = total - first;
+    for (var i = 1; i < k; i++) {
+      var left = k - i;
+      var maxHere = Math.min(cap, rest - (left - 1));
+      var v = Math.max(1, Math.min(maxHere, Math.round(rest / left)));
+      lens.push(v);
+      rest -= v;
+    }
+    while (rest > 0) { lens[lens.length - 1] += 1; rest--; }
+    return lens;
   }
 
   var ALL_KINDS = ['straight', 'L', 'S', 'U', 'stair'];
 
-  function scoreOf(cand, rng, tier) {
-    return rng() * 0.8 + cand.cells.length * 0.05 + cand.blocks * 0.5 * tier.blockBias;
-  }
-
-  function buildStage(n, attempt) {
-    var ti = tierOf(n);
-    var tier = TIERS[ti];
-    var rng = makeRng(n * 7919 + attempt * 104729 + 17);
-
-    var w = tier.size, h = tier.size;
-    var shapeName = tier.shapes[(n + Math.floor(attempt / 4)) % tier.shapes.length];
-    var mk = maskOf(shapeName, w, h);
-    if (mk.list.length < w * h * 0.16) { shapeName = 'round'; mk = maskOf(shapeName, w, h); }
-
-    var occ = new Int16Array(w * h); occ.fill(-1);
-    var arrows = [];
-    var targetCells = Math.round(mk.list.length * tier.fill);
-
-    var kindNames = [];
-    Object.keys(tier.kinds).forEach(function (k) {
-      for (var i = 0; i < tier.kinds[k]; i++) kindNames.push(k);
-    });
-
-    var st = { w: w, h: h, mask: mk.mask, mk: mk, occ: occ, arrows: arrows, tier: tier, kindNames: kindNames };
-
-    var filled = 0, stall = 0, ex = 0;
-    while (filled < targetCells && stall < 14) {
-      var best = null, bestScore = -1e9;
-      var tries = stall >= 4 ? 90 : 26;
-      for (var t = 0; t < tries; t++) {
-        var cand = tryCandidate(rng, st);
-        if (!cand) continue;
-        var sc = scoreOf(cand, rng, tier);
-        if (sc > bestScore) { bestScore = sc; best = cand; }
-      }
-      if (!best && stall >= 7 && ex < 2) { best = exhaustive(rng, st, tier); ex++; }
-      if (!best) { stall++; continue; }
-      stall = 0;
-      var id = arrows.length;
-      for (var c2 = 0; c2 < best.cells.length; c2++) {
-        occ[best.cells[c2][1] * w + best.cells[c2][0]] = id;
-      }
-      arrows.push({
-        id: id, cells: best.cells, dir: best.dir,
-        ray: rayCells(best.cells, best.dir, w, h),
-        blocks: best.blocks
-      });
-      filled += best.cells.length;
+  /* 다른 사슬 가까이에 놓으면 그 사슬의 끝까지 막혀 버린다 → 살짝 비켜 놓는다 */
+  function blocksOtherFree(cand, st, ownId) {
+    for (var b = 0; b < cand.blocks.length; b++) {
+      var bi = cand.blocks[b];
+      if (bi !== ownId && st.freeSet[bi]) return true;
     }
-
-    return { n: n, w: w, h: h, shape: shapeName, tier: ti, mask: mk.mask, arrows: arrows, occ: occ };
+    return false;
   }
 
-  /* 빈 칸을 모두 훑어 놓을 수 있는 자리를 찾는다 (판이 빽빽해졌을 때) */
-  function exhaustive(rng, st, tier) {
-    var w = st.w, h = st.h, mask = st.mask, occ = st.occ;
-    var best = null, bestScore = -1e9;
-    var dirs = [0, 1, 2, 3];
-    for (var y = 0; y < h; y++) {
+  function crossBlocks(cand, st, ownId) {
+    var n = 0;
+    for (var b = 0; b < cand.blocks.length; b++) {
+      if (cand.blocks[b] !== ownId) n++;
+    }
+    return n;
+  }
+
+  function nearCells(st, cell, dist) {
+    var w = st.w, h = st.h, x = cell[0], y = cell[1];
+    for (var dy = -dist; dy <= dist; dy++) {
+      for (var dx = -dist; dx <= dist; dx++) {
+        if (!dx && !dy) continue;
+        var nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+        if (st.occ[ny * w + nx] >= 0) return true;
+      }
+    }
+    return false;
+  }
+
+  function openness(st, x, y, r) {
+    var w = st.w, h = st.h, n = 0;
+    for (var dy = -r; dy <= r; dy++) {
+      for (var dx = -r; dx <= r; dx++) {
+        var nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+        if (st.mask[ny * w + nx] && st.occ[ny * w + nx] < 0) n++;
+      }
+    }
+    return n;
+  }
+
+  /* 사슬의 첫 화살표: 넓은 빈자리에서, 다음 고리를 걸 수 있게 앞길이 긴 자리 */
+  function rootCandidate(rng, st, needRay) {
+    var w = st.w, best = null, bestScore = -1e9;
+    for (var t = 0; t < 140; t++) {
+      var c = st.mk.list[Math.floor(rng() * st.mk.list.length)];
+      if (st.occ[c[1] * w + c[0]] >= 0) continue;
+      if (nearCells(st, c, 1) && rng() < 0.85) continue;
+      var d = Math.floor(rng() * 4);
+      var kind = st.kindNames[Math.floor(rng() * st.kindNames.length)];
+      var p = buildPath(rng, kind, c[0], c[1], d, st.tier);
+      var cand = checkPlacement(p, st);
+      if (!cand || cand.cells.length > st.tier.maxLen) continue;
+      if (cand.blocks.length) continue;            /* 사슬의 첫 화살표는 아무것도 막지 않는다 */
+      if (needRay && cand.rayLen < 3) continue;
+      var sc = Math.min(cand.rayLen, 8) * 1.1 + cand.cells.length * 0.18 + rng() * 1.6
+             - crossBlocks(cand, st, -1) * 4;
+      if (sc > bestScore) { bestScore = sc; best = cand; }
+    }
+    if (best) return best;
+    /* 표본으로 못 찾으면 판 전체를 훑는다 */
+    for (var y = 0; y < st.h; y++) {
       for (var x = 0; x < w; x++) {
-        if (!mask[y * w + x] || occ[y * w + x] >= 0) continue;
-        for (var di = 0; di < 4; di++) {
-          for (var ki = 0; ki < ALL_KINDS.length; ki++) {
-            var p = buildPath(rng, ALL_KINDS[ki], x, y, dirs[di], tier);
-            var cand = checkPlacement(p, st);
-            if (!cand) continue;
-            var sc = cand.cells.length * 0.12 + cand.blocks * 0.5 * tier.blockBias + rng() * 0.3;
-            if (sc > bestScore) { bestScore = sc; best = cand; }
+        if (!st.mask[y * w + x] || st.occ[y * w + x] >= 0) continue;
+        for (var dd = 0; dd < 4; dd++) {
+          for (var kk = 0; kk < ALL_KINDS.length; kk++) {
+            var p2 = buildPath(rng, ALL_KINDS[kk], x, y, dd, st.tier);
+            var c2 = checkPlacement(p2, st);
+            if (!c2 || c2.cells.length > st.tier.maxLen || c2.blocks.length) continue;
+            if (needRay && c2.rayLen < 3) continue;
+            var s2 = Math.min(c2.rayLen, 8) * 1.1 + c2.cells.length * 0.18 + rng() * 1.6;
+            if (s2 > bestScore) { bestScore = s2; best = c2; }
           }
         }
       }
     }
     return best;
+  }
+
+  /* 사슬의 다음 고리: 앞 화살표의 앞길 위에서 시작해 그 길을 가로지른다 */
+  function linkCandidate(rng, st, prevId, needRay, exactOne) {
+    var prev = st.arrows[prevId];
+    var ray = prev.ray;
+    if (!ray.length) return null;
+    var w = st.w, best = null, bestScore = -1e9;
+    for (var t = 0; t < 34; t++) {
+      var cell = ray[Math.floor(rng() * ray.length)];
+      if (st.occ[cell[1] * w + cell[0]] >= 0) continue;
+      var d0 = Math.floor(rng() * 4);
+      for (var k = 0; k < 4; k++) {
+        var d = (d0 + k) % 4;
+        var kind = st.kindNames[Math.floor(rng() * st.kindNames.length)];
+        var p = buildPath(rng, kind, cell[0], cell[1], d, st.tier);
+        var cand = checkPlacement(p, st);
+        if (!cand || cand.cells.length > st.tier.maxLen) continue;
+        if (cand.blocks.indexOf(prevId) < 0) continue;
+        if (exactOne && cand.blocks.length !== 1) continue;
+        if (cand.maxBlockedDepth !== prev.depth) continue;
+        if (blocksOtherFree(cand, st, prevId)) continue;
+        if (needRay && cand.rayLen < 2) continue;
+        var sc = Math.min(cand.rayLen, 8) * 0.95 + openness(st, cell[0], cell[1], 2) * 0.22
+               - cand.cells.length * 0.10 - crossBlocks(cand, st, prevId) * 2.4 + rng() * 1.2;
+        if (sc > bestScore) { bestScore = sc; best = cand; }
+      }
+    }
+    if (best) return best;
+    for (var q = 0; q < ray.length; q++) {
+      var cell2 = ray[q];
+      if (st.occ[cell2[1] * w + cell2[0]] >= 0) continue;
+      for (var dd2 = 0; dd2 < 4; dd2++) {
+        for (var kk2 = 0; kk2 < ALL_KINDS.length; kk2++) {
+          var p3 = buildPath(rng, ALL_KINDS[kk2], cell2[0], cell2[1], dd2, st.tier);
+          var c3 = checkPlacement(p3, st);
+          if (!c3 || c3.cells.length > st.tier.maxLen) continue;
+          if (c3.blocks.indexOf(prevId) < 0) continue;
+          if (exactOne && c3.blocks.length !== 1) continue;
+          if (c3.maxBlockedDepth !== prev.depth) continue;
+          if (blocksOtherFree(c3, st, prevId)) continue;
+          if (needRay && c3.rayLen < 2) continue;
+          var s3 = Math.min(c3.rayLen, 8) * 0.9 + c3.cells.length * 0.22 - crossBlocks(c3, st, prevId) * 2.2;
+          if (s3 > bestScore) { bestScore = s3; best = c3; }
+        }
+      }
+    }
+    return best;
+  }
+
+  /* 빈자리에 화살표 하나 (열린 화살표 수를 늘려야 할 때) */
+  function loneCandidate(rng, st, needOpen, minRay) {
+    var w = st.w, best = null, bestScore = -1e9;
+    for (var t = 0; t < 120; t++) {
+      var c = st.mk.list[Math.floor(rng() * st.mk.list.length)];
+      if (st.occ[c[1] * w + c[0]] >= 0) continue;
+      var d = Math.floor(rng() * 4);
+      var kind = st.kindNames[Math.floor(rng() * st.kindNames.length)];
+      var p = buildPath(rng, kind, c[0], c[1], d, st.tier);
+      var cand = checkPlacement(p, st);
+      if (!cand || cand.cells.length > st.tier.maxLen) continue;
+      if (needOpen && cand.blocks.length) continue;      /* 다른 화살표를 막지 않아야 열린다 */
+      var sc = Math.min(cand.rayLen, 8) * 0.5 + cand.cells.length * 0.2 + rng() * 1.2
+             - crossBlocks(cand, st, -1) * 2.5;
+      if (sc > bestScore) { bestScore = sc; best = cand; }
+    }
+    if (best) return best;
+    for (var y = 0; y < st.h; y++) {
+      for (var x = 0; x < w; x++) {
+        if (!st.mask[y * w + x] || st.occ[y * w + x] >= 0) continue;
+        for (var dd = 0; dd < 4; dd++) {
+          for (var kk = 0; kk < ALL_KINDS.length; kk++) {
+            var p2 = buildPath(rng, ALL_KINDS[kk], x, y, dd, st.tier);
+            var c2 = checkPlacement(p2, st);
+            if (!c2 || c2.cells.length > st.tier.maxLen) continue;
+            if (needOpen && c2.blocks.length) continue;
+            if (minRay && c2.rayLen < minRay) continue;
+            var s2 = Math.min(c2.rayLen, 8) * 0.5 + c2.cells.length * 0.2;
+            if (s2 > bestScore) { bestScore = s2; best = c2; }
+          }
+        }
+      }
+    }
+    return best;
+  }
+
+  function keepCandidate(rng, st, ctx) {
+    var w = st.w, best = null, bestScore = -1e9;
+    var pool = [];
+    for (var i = 0; i < st.arrows.length; i++) {
+      if (st.freeSet[i] && st.arrows[i].ray.length) pool.push(i);
+    }
+    if (!pool.length) return null;
+    for (var t = 0; t < 40; t++) {
+      var ai = pool[Math.floor(rng() * pool.length)];
+      var a = st.arrows[ai];
+      var cell = a.ray[Math.floor(rng() * a.ray.length)];
+      if (st.occ[cell[1] * w + cell[0]] >= 0) continue;
+      var d0 = Math.floor(rng() * 4);
+      for (var k = 0; k < 4; k++) {
+        var d = (d0 + k) % 4;
+        var kind = st.kindNames[Math.floor(rng() * st.kindNames.length)];
+        var p = buildPath(rng, kind, cell[0], cell[1], d, st.tier);
+        var cand = checkPlacement(p, st);
+        if (!cand || cand.cells.length > st.tier.maxLen + 2) continue;
+        var bf2 = 0;
+        for (var bi2 = 0; bi2 < cand.blocks.length; bi2++) if (st.freeSet[cand.blocks[bi2]]) bf2++;
+        if (bf2 !== 1) continue;
+        if (cand.newDepth > ctx.depth + 1) continue;
+        var sc = Math.min(cand.rayLen, 8) * 0.7 + cand.cells.length * 0.2 + rng() * 1.2;
+        if (cand.bent && st.bentCount < ctx.bent * ctx.arrows) sc += 0.4;
+        if (sc > bestScore) { bestScore = sc; best = cand; }
+      }
+    }
+    if (best) return best;
+    for (var y = 0; y < st.h; y++) {
+      for (var x = 0; x < w; x++) {
+        if (!st.mask[y * w + x] || st.occ[y * w + x] >= 0) continue;
+        for (var dd = 0; dd < 4; dd++) {
+          for (var kk = 0; kk < ALL_KINDS.length; kk++) {
+            var p2 = buildPath(rng, ALL_KINDS[kk], x, y, dd, st.tier);
+            var c2 = checkPlacement(p2, st);
+            if (!c2 || c2.cells.length > st.tier.maxLen + 2) continue;
+            var bf3 = 0;
+            for (var bi3 = 0; bi3 < c2.blocks.length; bi3++) if (st.freeSet[c2.blocks[bi3]]) bf3++;
+            if (bf3 !== 1) continue;
+            if (c2.newDepth > ctx.depth) continue;
+            var s2 = Math.min(c2.rayLen, 8) * 0.7 + c2.cells.length * 0.2;
+            if (s2 > bestScore) { bestScore = s2; best = c2; }
+          }
+        }
+      }
+    }
+    return best;
+  }
+
+  /* 가장 깊은 사슬의 끝을 물어 사슬을 한 칸 더 늘린다 (열린 수는 그대로) */
+  function deepenCandidate(rng, st) {
+    var w = st.w, best = null, bestScore = -1e9;
+    var deepest = -1, dd = -1;
+    for (var i = 0; i < st.arrows.length; i++) {
+      if (!st.freeSet[i] || !st.arrows[i].ray.length) continue;
+      if (st.arrows[i].depth > dd) { dd = st.arrows[i].depth; deepest = i; }
+    }
+    if (deepest < 0) return null;
+    var ray = st.arrows[deepest].ray;
+    for (var t = 0; t < 30; t++) {
+      var cell = ray[Math.floor(rng() * ray.length)];
+      if (st.occ[cell[1] * w + cell[0]] >= 0) continue;
+      var d0 = Math.floor(rng() * 4);
+      for (var k = 0; k < 4; k++) {
+        var kind = st.kindNames[Math.floor(rng() * st.kindNames.length)];
+        var p = buildPath(rng, kind, cell[0], cell[1], (d0 + k) % 4, st.tier);
+        var cand = checkPlacement(p, st);
+        if (!cand || cand.cells.length > st.tier.maxLen) continue;
+        if (cand.blocks.indexOf(deepest) < 0) continue;
+        if (blocksOtherFree(cand, st, deepest)) continue;
+        var sc = Math.min(cand.rayLen, 8) * 0.5 - cand.cells.length * 0.1 + rng();
+        if (sc > bestScore) { bestScore = sc; best = cand; }
+      }
+    }
+    return best;
+  }
+
+  /* 열린 화살표를 한 번에 둘 이상 막아 열린 수를 줄인다 */
+  function reduceCandidate(rng, st, ctx) {
+    var w = st.w, best = null, bestScore = -1e9;
+    var pool = [];
+    for (var i = 0; i < st.arrows.length; i++) {
+      if (st.freeSet[i] && st.arrows[i].ray.length) pool.push(i);
+    }
+    if (pool.length < 2) return null;
+    for (var t = 0; t < 46; t++) {
+      var a = st.arrows[pool[Math.floor(rng() * pool.length)]];
+      var cell = a.ray[Math.floor(rng() * a.ray.length)];
+      if (st.occ[cell[1] * w + cell[0]] >= 0) continue;
+      var d0 = Math.floor(rng() * 4);
+      for (var k = 0; k < 4; k++) {
+        var kind = st.kindNames[Math.floor(rng() * st.kindNames.length)];
+        var p = buildPath(rng, kind, cell[0], cell[1], (d0 + k) % 4, st.tier);
+        var cand = checkPlacement(p, st);
+        if (!cand || cand.cells.length > st.tier.maxLen) continue;
+        var bf = 0;
+        for (var b = 0; b < cand.blocks.length; b++) if (st.freeSet[cand.blocks[b]]) bf++;
+        if (bf < 2) continue;
+        if (cand.newDepth > ctx.depth + 1) continue;
+        var sc = -cand.cells.length * 0.1 + openness(st, cell[0], cell[1], 2) * 0.15 + rng();
+        if (sc > bestScore) { bestScore = sc; best = cand; }
+      }
+    }
+    return best;
+  }
+
+  function unplaceLast(st) {
+    if (!st.arrows.length) return;
+    var a = st.arrows.pop();
+    for (var c = 0; c < a.cells.length; c++) st.occ[a.cells[c][1] * st.w + a.cells[c][0]] = -1;
+    st.freeSet.pop();
+    st.freeCount--;
+    if (a.bent) st.bentCount--;
+  }
+
+  /* 빈자리에 긴 앞길을 가진 화살표를 하나 놓고, 그것을 바로 막는 화살표를 하나 더 놓는다
+     → 화살표는 2개 늘고 열린 수는 그대로 */
+  function pairFill(rng, st, ctx) {
+    var lone = loneCandidate(rng, st, true, 4);
+    if (!lone) return false;
+    placeArrow(st, lone);
+    var keep = keepCandidate(rng, st, ctx);
+    if (!keep) { unplaceLast(st); return false; }
+    placeArrow(st, keep);
+    return true;
+  }
+
+  function buildStage(n, attempt) {
+    var ti = tierOf(n);
+    var tier = TIERS[ti];
+    var ctx = targetsFor(n);
+    var rng = makeRng(n * 7919 + attempt * 104729 + 17);
+
+    var w = ctx.size, h = ctx.size;
+    var shapeName = tier.shapes[(n + Math.floor(attempt / 3)) % tier.shapes.length];
+    var mk = maskOf(shapeName, w, h);
+    /* 화살표가 들어갈 자리가 모자라면 판이 넉넉한 모양으로 바꾼다 */
+    if (mk.list.length < ctx.arrows * 6.6) {
+      var alt = ['crown', 'square', 'hexagon', 'round', 'house'];
+      for (var ai2 = 0; ai2 < alt.length; ai2++) {
+        var m2 = maskOf(alt[ai2], w, h);
+        if (m2.list.length > mk.list.length) { shapeName = alt[ai2]; mk = m2; }
+      }
+    }
+
+    var occ = new Int16Array(w * h); occ.fill(-1);
+    var kinds = [];
+    Object.keys(tier.kinds).forEach(function (k) {
+      for (var i = 0; i < tier.kinds[k]; i++) kinds.push(k);
+    });
+
+    var st = {
+      n: n, w: w, h: h, shape: shapeName, mask: mk.mask, mk: mk, occ: occ, arrows: [], tier: tier,
+      kindNames: kinds, freeSet: [], freeCount: 0, depthMax: 0, bentCount: 0
+    };
+
+    /* 1) 사슬의 첫 화살표(뿌리)를 먼저 모두 놓는다 → 열린 화살표 수가 정확히 목표가 된다 */
+    var lens = planChains(ctx);
+    var chains = [];
+    for (var ci = 0; ci < lens.length; ci++) {
+      var root = rootCandidate(rng, st, lens[ci] > 1);
+      if (!root) { chains.push(null); continue; }
+      placeArrow(st, root);
+      chains.push({ tip: st.arrows.length - 1, got: 1 });
+    }
+
+    /* 2) 사슬을 늘린다 — 한 고리는 앞 고리만 막으므로 열린 수는 그대로 */
+    /*    가장 긴 사슬부터 채워 깊이를 확보하고, 막히면 그 사슬은 접는다 */
+    for (var ci2 = 0; ci2 < chains.length; ci2++) {
+      var ch = chains[ci2];
+      if (!ch) continue;
+      for (var k3 = 1; k3 < lens[ci2]; k3++) {
+        if (st.arrows.length >= ctx.arrows) break;
+        var link = linkCandidate(rng, st, ch.tip, k3 < lens[ci2] - 1);
+        if (!link) break;
+        placeArrow(st, link);
+        ch.tip = st.arrows.length - 1;
+        ch.got++;
+      }
+    }
+
+    /* 2) 사슬이 목표 깊이에 못 미쳤으면 가장 깊은 끝을 계속 물어 늘린다 */
+    var guard = 0;
+    while (st.depthMax < ctx.depth && st.arrows.length < ctx.arrows && guard++ < 20) {
+      var d2 = deepenCandidate(rng, st);
+      if (!d2) break;
+      placeArrow(st, d2);
+    }
+
+    /* 3) 나머지 자리를 채운다 — 열린 화살표 수는 목표에 맞춘다 */
+    guard = 0;
+    while (st.arrows.length < ctx.arrows && guard++ < 60) {
+      var c2 = null;
+      if (st.freeCount > ctx.free) {
+        c2 = reduceCandidate(rng, st, ctx) || keepCandidate(rng, st, ctx);
+      } else if (st.freeCount < ctx.free) {
+        c2 = loneCandidate(rng, st, true) || keepCandidate(rng, st, ctx);
+      } else {
+        c2 = keepCandidate(rng, st, ctx);
+        if (!c2) {
+          if (st.arrows.length + 2 <= ctx.arrows && pairFill(rng, st, ctx)) continue;
+        }
+      }
+      if (!c2) break;
+      placeArrow(st, c2);
+    }
+
+    /* 3) 열린 화살표가 목표보다 많으면 한 번에 둘 이상 막는 자리를 찾는다 */
+    guard = 0;
+    while (st.freeCount > ctx.free && guard++ < 8) {
+      var c4 = reduceCandidate(rng, st, ctx);
+      if (!c4) break;
+      placeArrow(st, c4);
+    }
+
+    return st;
   }
 
   /* ---------------------------------------------------------- 색 */
@@ -891,7 +1267,7 @@
     }
     var m = 0;
     for (var k = 0; k < n; k++) if (dep[k] > m) m = dep[k];
-    return m;
+    return n ? m + 1 : 0;   /* 사슬에 든 화살표 수 (첫 화살표 = 1) */
   }
 
   function solvable(stage) {
@@ -918,45 +1294,69 @@
   /* ---------------------------------------------------------- 스테이지 공개 */
   var cache = {};
 
+  /* 스테이지별 씨앗 번호.
+     240판을 모두 돌려 '화살표 수·열린 수·사슬 깊이'가 목표와 정확히 맞는 판을
+     미리 찾아 둔 표다. 실행할 때는 이 번호로 한 번만 만들면 되므로 빠르다. */
+    var ATTEMPT = [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 0, 0, 1, 0, 0, 3, 0, 2, 0, 0, 0, 6, 0, 1, 4, 1, 0, 1, 3, 1, 0, 0, 0, 1, 5, 3, 1, 1, 1, 0, 3, 0, 0, 1, 4, 6, 1, 6, 0, 0, 0, 2, 3, 0, 2, 5, 3, 0, 7, 0, 3, 0, 0, 5, 7, 0, 1, 0, 0, 0, 0, 1, 1, 0, 1, 0, 0, 1, 4, 6, 0, 1, 1, 0, 6, 0, 8, 3, 0, 1, 3, 0, 1, 0, 0, 0, 4, 3, 2, 0, 8, 0, 0, 0, 5, 6, 0, 1, 4, 3, 0, 0, 2, 1, 0, 0, 8, 1, 0, 8, 5, 3, 0, 4, 1, 1, 3, 0, 1, 3, 0, 3, 5, 8, 3, 0, 0, 0, 8, 0, 0, 0, 0, 16, 2, 1, 7, 2, 1, 1, 0, 0, 1, 15, 10, 2, 16, 0, 3, 5, 8, 6, 3, 0, 0, 1, 4, 2, 5, 3, 2, 19, 3, 17, 104, 20, 26, 26, 3, 2, 33, 0, 45, 70, 14, 6, 16, 4, 25, 26, 0, 50, 82, 20, 19, 49, 0, 8, 1, 0, 61, 88, 29, 50, 21, 41, 20, 14, 37, 9, 9];
+
+  function attachRayKeys(st) {
+    for (var i = 0; i < st.arrows.length; i++) {
+      var key = {};
+      for (var r = 0; r < st.arrows[i].ray.length; r++) {
+        key[keyOf(st.arrows[i].ray[r][0], st.arrows[i].ray[r][1])] = 1;
+      }
+      st.arrows[i].rayKey = key;
+    }
+  }
+
+  function stageError(m, bentRatio, ctx) {
+    var err = Math.abs(m.free - ctx.free) * 2.6
+            + Math.abs(m.arrows - ctx.arrows) * 1.7
+            + Math.abs(m.depth - ctx.depth) * 0.9
+            + Math.abs(bentRatio - ctx.bent) * 0.7;
+    if (m.free > ctx.free) err += 2.0;                 /* 목표보다 쉬우면 크게 감점 */
+    return err;
+  }
+
   function generate(n) {
     n = Math.max(1, Math.min(TOTAL, n | 0));
     if (cache[n]) return cache[n];
 
-    var tier = TIERS[tierOf(n)];
-    var best = null, bestScore = -1e9;
-    for (var attempt = 0; attempt < 7; attempt++) {
+    var ctx = targetsFor(n);
+    var best = null, bestErr = 1e9;
+    var first = ATTEMPT[n - 1];
+    var order = [];
+    if (typeof first === 'number' && first >= 0) order.push(first);
+    for (var a0 = 0; a0 < 14; a0++) if (a0 !== first) order.push(a0);
+
+    for (var oi = 0; oi < order.length; oi++) {
+      var attempt = order[oi];
       var st = buildStage(n, attempt);
       if (st.arrows.length < 4) continue;
+      attachRayKeys(st);
       if (!solvable(st)) continue;
-      for (var i = 0; i < st.arrows.length; i++) {
-        var key = {};
-        for (var r = 0; r < st.arrows[i].ray.length; r++) {
-          key[keyOf(st.arrows[i].ray[r][0], st.arrows[i].ray[r][1])] = 1;
-        }
-        st.arrows[i].rayKey = key;
-      }
       var m = metrics(st);
-      st.stats = m;
       if (m.free < 1) continue;
-      var score = (tier.freeMin - m.freeRatio) * 3 + Math.min(st.arrows.length, 30) * 0.06
-                + Math.min(m.depth, 8) * 0.12;
-      if (st.arrows.length < (tier.minArrows || 6)) score -= 3;
-      if (score > bestScore) { bestScore = score; best = st; }
-      if (m.freeRatio <= tier.freeMin + 0.06 && st.arrows.length >= (tier.minArrows || 6)) break;
+      st.stats = m;
+      var bentRatio = st.arrows.length ? st.bentCount / st.arrows.length : 0;
+      var err = stageError(m, bentRatio, ctx);
+      if (err < bestErr) { bestErr = err; best = st; }
+      /* 목표를 정확히 맞춘 판이면 바로 쓴다 (난이도가 단조롭게 오르도록) */
+      if (oi === 0 && m.free === ctx.free && m.arrows === ctx.arrows &&
+          m.depth >= ctx.depth - 1 && m.depth <= ctx.depth + 1) break;   /* 표에 적힌 판 그대로 */
+      if (m.free === ctx.free && m.arrows === ctx.arrows && m.depth === ctx.depth) break;
     }
+
     if (!best) {
       best = buildStage(n, 999);
-      for (var j = 0; j < best.arrows.length; j++) {
-        var key2 = {};
-        for (var r2 = 0; r2 < best.arrows[j].ray.length; r2++) {
-          key2[keyOf(best.arrows[j].ray[r2][0], best.arrows[j].ray[r2][1])] = 1;
-        }
-        best.arrows[j].rayKey = key2;
-      }
+      attachRayKeys(best);
       best.stats = metrics(best);
     }
+    best.n = n;
+    best.target = ctx;
+    best.bentRatio = best.arrows.length ? best.bentCount / best.arrows.length : 0;
     assignColors(best, makeRng(n * 31 + 7));
-    best.tierName = TIERS[best.tier].name;
+    best.tierName = TIERS[tierOf(n)].name;
     cache[n] = best;
     return best;
   }
@@ -967,7 +1367,9 @@
     ART: ART,
     SHAPE_NAME: SHAPE_NAME,
     TIERS: TIERS,
+    CURVE: CURVE,
     tierOf: tierOf,
+    targetsFor: targetsFor,
     maskOf: maskOf,
     generate: generate,
     freeInBoard: freeInBoard,
