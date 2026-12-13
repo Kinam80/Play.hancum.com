@@ -423,8 +423,8 @@
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fillStyle = g;
     ctx.fill();
-    ctx.strokeStyle = INK + '0.50)';
-    ctx.lineWidth = Math.max(0.5, r * 0.07);
+    ctx.strokeStyle = INK + '0.40)';
+    ctx.lineWidth = Math.max(0.5, r * 0.05);
     ctx.stroke();
     // 반짝
     ctx.beginPath();
@@ -437,20 +437,20 @@
     leaf(ctx, R, -R * 0.12, -R * 0.78, R * 0.52, R * 0.2, -0.95, '#389346');
     stem(ctx, R, 0, -R * 0.84, R * 0.30, 0.05, '#6A4526');
 
+    // 위는 넓고 아래로 좁아지는 송이
     var ring = [
-      [0.00, -0.52, 0.34],
-      [-0.44, -0.34, 0.33], [0.44, -0.34, 0.33],
-      [-0.56, 0.06, 0.33], [0.56, 0.06, 0.33],
-      [-0.40, 0.46, 0.33], [0.40, 0.46, 0.33],
-      [0.00, 0.60, 0.32]
+      [-0.50, -0.44, 0.30], [0.50, -0.44, 0.30], [0.00, -0.58, 0.30],
+      [-0.60, -0.06, 0.30], [0.60, -0.06, 0.30],
+      [-0.38, 0.38, 0.30], [0.38, 0.38, 0.30],
+      [0.00, 0.66, 0.30]
     ];
     for (var i = 0; i < ring.length; i++) {
       grapeBall(ctx, ring[i][0] * R, ring[i][1] * R, ring[i][2] * R, c);
     }
-    var cr = R * 0.46;
-    grapeBall(ctx, 0, R * 0.0, cr, c);
+    var cr = R * 0.50;
+    grapeBall(ctx, 0, R * 0.02, cr, c);
 
-    face(ctx, cr, { ey: 0.02, my: 0.32, mouth: 'smile', ex: 0.34 });
+    face(ctx, cr, { ey: 0.02, my: 0.32, mouth: 'smile', ex: 0.32 });
   }
 
   /* ---------------------------------------------------------- 4 귤 */
@@ -520,10 +520,10 @@
       ctx.rotate(k * Math.PI * 0.5 + 0.1);
       ctx.beginPath();
       ctx.moveTo(0, 0);
-      ctx.quadraticCurveTo(R * 0.22, -R * 0.26, R * 0.56, -R * 0.02);
-      ctx.quadraticCurveTo(R * 0.22, R * 0.14, 0, R * 0.05);
+      ctx.quadraticCurveTo(R * 0.20, -R * 0.22, R * 0.46, -R * 0.02);
+      ctx.quadraticCurveTo(R * 0.20, R * 0.12, 0, R * 0.04);
       ctx.closePath();
-      var gl = ctx.createLinearGradient(0, 0, R * 0.56, 0);
+      var gl = ctx.createLinearGradient(0, 0, R * 0.46, 0);
       gl.addColorStop(0, '#66722F');
       gl.addColorStop(1, '#9EAC4C');
       ctx.fillStyle = gl;
