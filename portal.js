@@ -1653,10 +1653,20 @@
       ctx.restore();
     }
 
+    function tint(col, a) {
+      var c = (typeof col === 'string' && col.indexOf('rgb') === 0)
+        ? col.match(/[\d.]+/g).map(Number)
+        : hexToRgb(col);
+      return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')';
+    }
+
+    /* 판 위에 박히는 보석 — 안쪽이 환하게 타오르는 브릴리언트 컷 */
     function gem(px, py, s, hex, sc, alpha) {
       var cx = px + s / 2, cy = py + s / 2;
-      var r = s * 0.46 * sc;
+      var r = s * 0.47 * sc;
       if (r <= 0.2) return;
+      var rgb = hexToRgb(hex);
+      var lum = (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255;
 
       // 흰 스파클 칸은 보석 대신 작은 별로 (반짝이는 포인트)
       if (String(hex).toLowerCase() === '#ffffff') {
@@ -1671,15 +1681,17 @@
         if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       }
       ctx.closePath();
-      var g = ctx.createRadialGradient(cx - r * 0.34, cy - r * 0.38, r * 0.05, cx, cy, r * 1.06);
-      g.addColorStop(0, shade(hex, 0.62));
-      g.addColorStop(0.44, shade(hex, 0.16));
-      g.addColorStop(1, shade(hex, -0.30));
+      var g = ctx.createRadialGradient(cx - r * 0.30, cy - r * 0.34, Math.max(0.2, r * 0.05), cx, cy, r * 1.05);
+      g.addColorStop(0, mix(hex, '#ffffff', lum < 0.32 ? 0.80 : 0.62));
+      g.addColorStop(0.32, mix(hex, '#ffffff', lum < 0.32 ? 0.44 : 0.26));
+      g.addColorStop(0.72, shade(hex, 0.10));
+      g.addColorStop(1, shade(hex, lum < 0.32 ? -0.18 : -0.34));
       ctx.globalAlpha = alpha;
       ctx.fillStyle = g;
       ctx.fill();
-      // 여섯 면의 명암 — 작은 크기에서도 보석으로 읽히게
-      if (s > 8 && sc > 0.6) {
+
+      // 여덟 면의 명암 · 가운데 테이블 · 굴절광 — 작은 크기에서도 보석으로 읽히게
+      if (s > 5 && sc > 0.45) {
         ctx.save();
         ctx.clip();
         for (var f = 0; f < 8; f++) {
@@ -1689,19 +1701,49 @@
           ctx.lineTo(cx + Math.cos(a1) * r, cy + Math.sin(a1) * r);
           ctx.lineTo(cx + Math.cos(a2) * r, cy + Math.sin(a2) * r);
           ctx.closePath();
-          ctx.fillStyle = (f % 2) ? 'rgba(255,255,255,.12)' : 'rgba(14,6,36,.10)';
+          ctx.fillStyle = (f % 2) ? 'rgba(255,255,255,.17)' : 'rgba(10,4,28,.15)';
           ctx.fill();
         }
+        // 오른쪽 아래에서 타오르는 불꽃
+        var fire = mix(hex, '#ffffff', 0.86);
+        var fg = ctx.createRadialGradient(cx + r * 0.40, cy + r * 0.44, r * 0.04, cx + r * 0.40, cy + r * 0.44, r * 0.95);
+        fg.addColorStop(0, tint(fire, 0.55));
+        fg.addColorStop(0.45, tint(fire, 0.20));
+        fg.addColorStop(1, tint(fire, 0));
+        ctx.fillStyle = fg;
+        ctx.fill();
+        // 테이블
+        var r2 = r * 0.56;
+        ctx.beginPath();
+        for (var t2 = 0; t2 < 8; t2++) {
+          var ta = Math.PI / 8 + t2 * Math.PI / 4;
+          var tx = cx + Math.cos(ta) * r2, ty = cy + Math.sin(ta) * r2;
+          if (t2 === 0) ctx.moveTo(tx, ty); else ctx.lineTo(tx, ty);
+        }
+        ctx.closePath();
+        var tg = ctx.createRadialGradient(cx - r * 0.16, cy - r * 0.20, r * 0.03, cx, cy, r2);
+        tg.addColorStop(0, 'rgba(255,255,255,.58)');
+        tg.addColorStop(0.45, mix(hex, '#ffffff', lum < 0.32 ? 0.60 : 0.40));
+        tg.addColorStop(1, tint(mix(hex, '#ffffff', 0.20), 0.10));
+        ctx.globalAlpha = alpha * 0.92;
+        ctx.fillStyle = tg;
+        ctx.fill();
+        ctx.globalAlpha = alpha;
         ctx.restore();
       }
-      ctx.strokeStyle = 'rgba(8,4,20,.32)';
-      ctx.lineWidth = Math.max(0.6, s * 0.028);
+
+      // 얇고 밝은 베벨 — 검은 돌 테가 아니라 빛을 받은 보석 테
+      ctx.strokeStyle = tint(mix(hex, '#ffffff', 0.70), 0.72 * alpha);
+      ctx.lineWidth = Math.max(0.6, s * 0.020);
       ctx.stroke();
-      if (s > 7 && sc > 0.55) {
+
+      if (s > 6 && sc > 0.5) {
         ctx.beginPath();
-        ctx.ellipse(cx - r * 0.27, cy - r * 0.33, r * 0.27, r * 0.10, -0.65, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(255,255,255,.85)';
+        ctx.ellipse(cx - r * 0.27, cy - r * 0.33, r * 0.29, r * 0.11, -0.65, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255,255,255,.90)';
         ctx.fill();
+        // 별 반짝임 하나
+        star(cx - r * 0.10, cy - r * 0.46, r * 0.30, 0.75 * alpha);
       }
       ctx.globalAlpha = 1;
     }
