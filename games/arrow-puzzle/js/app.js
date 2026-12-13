@@ -20,6 +20,8 @@
   var W = 0, H = 0, dpr = 1, cellBase = 24, paper = null;
 
   var HINT_MAX = 3;              /* 스테이지마다 쓸 수 있는 힌트 횟수 */
+  /* 판이 바뀌면(난이도 개편) 예전에 저장한 '판 도중' 기록은 버린다 — 화살표 자리가 달라졌으므로 */
+  var BOARD_SIG = 'ap240-20261214';
 
   var S = {
     n: 1,
@@ -475,6 +477,7 @@
     S.n = clamp(n, 1, APGen.TOTAL);
     S.stage = APGen.generate(S.n);
     resetState();
+    if (keepRemoved && keepRemoved.board !== BOARD_SIG) keepRemoved = null;   /* 예전 판의 기록 */
     if (keepRemoved && keepRemoved.n === S.n && keepRemoved.removed && keepRemoved.removed.length) {
       applyRemoved(keepRemoved.removed);
       S.mistakes = keepRemoved.mistakes || 0;
@@ -498,7 +501,7 @@
     s.current = S.n;
     s.unlocked = Math.max(s.unlocked || 1, S.n);
     s.inProgress = { n: S.n, removed: S.removed.slice(), mistakes: S.mistakes, taps: S.taps,
-                     hintsLeft: S.hintsLeft };
+                     hintsLeft: S.hintsLeft, board: BOARD_SIG };
     APStore.save(s);
   }
 
@@ -692,7 +695,7 @@
     s.unlocked = Math.max(s.unlocked || 1, Math.min(APGen.TOTAL, S.n + 1));
     s.current = Math.min(APGen.TOTAL, S.n + 1);
     s.plays = (s.plays || 0) + 1;
-    s.inProgress = { n: s.current, removed: [], mistakes: 0, taps: 0, hintsLeft: HINT_MAX };
+    s.inProgress = { n: s.current, removed: [], mistakes: 0, taps: 0, hintsLeft: HINT_MAX, board: BOARD_SIG };
     APStore.save(s);
 
     clearStage.textContent = S.n;
