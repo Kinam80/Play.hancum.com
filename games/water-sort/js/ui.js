@@ -26,6 +26,7 @@
   ];
   var TOTAL = 300;
   var MAX_ADD = 2;
+  var STAGES_META = global.WS_STAGES || {};
 
   var W = 0, H = 0, dpr = 1;
   var canvas, ctx, wrap;
@@ -36,6 +37,7 @@
     history: [],
     moves: 0,
     added: 0,
+    maxAdd: 2,
     selected: -1,
     unlocked: 1,
     cleared: {},
@@ -65,6 +67,31 @@
   function now() { return performance.now(); }
 
   function chapterOf(n) { return Math.floor((n - 1) / 30); }
+
+  function chapterColors(ch) {
+    var stages = STAGES_META.stages || [];
+    var a = stages[ch * 30], b = stages[ch * 30 + 29];
+    if (!a || !b) return '';
+    return a.c === b.c ? (a.c + '색') : (a.c + '–' + b.c + '색');
+  }
+
+  /* 스테이지 난이도 구간 — 색 수와 '+빈 병' 횟수가 바뀌는 지점 */
+  function bandOf(n) {
+    var bands = STAGES_META.bands || [];
+    for (var i = 0; i < bands.length; i++) {
+      if (n >= bands[i].from && n <= bands[i].to) return i;
+    }
+    return -1;
+  }
+
+  function stageAdd(data) {
+    return (data && typeof data.add === 'number') ? data.add : MAX_ADD;
+  }
+
+  function bandToast(data) {
+    return '난이도 상승 · ' + data.colors + '색' +
+      (data.add > 0 ? ' · 빈 병 추가 ' + data.add + '회' : ' · 빈 병 추가 없음');
+  }
 
   function toast(msg) {
     var el = $('#toast');
@@ -125,6 +152,10 @@
       S.unlocked = clamp(save.unlocked || 1, 1, TOTAL);
       S.cleared = save.cleared || {};
       S.current = save.current || null;
+      // 판 만드는 방식이 바뀌면(서명이 다르면) 하던 판만 버리고 스테이지 번호는 지킨다
+      if (S.current && save.sig !== STAGES_META.sig) {
+        S.current = { stage: S.current.stage };
+      }
     } else {
       S.unlocked = 1;
       S.cleared = {};
@@ -145,7 +176,9 @@
   function startStage(n, restore) {
     var data = E.stageData(n) || E.stageData(1);
     if (!data) return;
+    var prevBand = S.stage ? bandOf(S.stage.n) : -1;
     S.stage = data;
+    S.maxAdd = stageAdd(data);
     S.selected = -1;
     S.anim = null;
     S.hintUntil = 0;
@@ -164,7 +197,7 @@
     if (canRestore && validBottles(cur.bottles, data)) {
       S.bottles = cur.bottles.map(function (b) { return b.slice(); });
       S.moves = Math.max(0, cur.moves | 0);
-      S.added = Math.max(0, Math.min(MAX_ADD, (S.bottles.length - data.bottles.length)));
+      S.added = Math.max(0, Math.min(S.maxAdd, (S.bottles.length - data.bottles.length)));
       S.history = Array.isArray(cur.history) ? cur.history.slice(-80).map(function (h) {
         return { bottles: h.bottles.map(function (b) { return b.slice(); }), moves: h.moves | 0 };
       }) : [];
@@ -190,6 +223,10 @@
       showHint(data.n === 1
         ? '색이 든 병을 누르고, 같은 색 병을 누르면 부어져요'
         : '병을 두 번 누르면 되돌리기 · +빈 병은 두 번까지');
+    }
+    // 색 수나 빈 병 보너스가 바뀌는 지점에서 난이도가 올랐음을 알린다
+    if (!restore && data.n > 1 && bandOf(data.n) !== prevBand) {
+      setTimeout(function () { toast(bandToast(data)); }, 420);
     }
     saveCurrent();
     closePanel();
@@ -226,9 +263,10 @@
 
   function updateHud() {
     $('#stageNum').textContent = S.stage.n;
-    $('#chapterName').textContent = (chapterOf(S.stage.n) + 1) + '장 · ' + CHAPTERS[chapterOf(S.stage.n)].name;
+    $('#chapterName').textContent = (chapterOf(S.stage.n) + 1) + '장 · ' + CHAPTERS[chapterOf(S.stage.n)].name +
+      ' · ' + S.stage.colors + '색';
     $('#moveCount').textContent = S.moves;
-    var left = MAX_ADD - S.added;
+    var left = Math.max(0, S.maxAdd - S.added);
     $('#addCount').textContent = left;
     var addBtn = $('#btnAdd');
     addBtn.disabled = left <= 0;
@@ -239,6 +277,7 @@
   function saveCurrent() {
     if (!S.stage) return;
     STORE.save({
+      sig: STAGES_META.sig || '',
       unlocked: S.unlocked,
       cleared: S.cleared,
       current: {
@@ -807,8 +846,10 @@
 
   function addBottle() {
     if (S.locked) return;
-    if (MAX_ADD - S.added <= 0) {
-      toast('빈 병은 스테이지마다 두 번까지 놓을 수 있어요');
+    if (S.maxAdd - S.added <= 0) {
+      toast(S.maxAdd === 0
+        ? '이 스테이지에서는 빈 병을 더 놓을 수 없어요'
+        : '이 스테이지에서는 빈 병을 ' + S.maxAdd + '번까지 놓을 수 있어요');
       AUD.deny();
       return;
     }
@@ -821,7 +862,7 @@
     layout();
     saveCurrent();
     AUD.add();
-    toast('빈 병을 하나 놓았어요 · ' + (MAX_ADD - S.added) + '번 남음');
+    toast('빈 병을 하나 놓았어요 · ' + (S.maxAdd - S.added) + '번 남음');
     live('빈 병 추가');
   }
 
@@ -1037,7 +1078,8 @@
       block.dataset.ch = ch;
       var h = document.createElement('h3');
       h.innerHTML = (ch + 1) + '장 · ' + CHAPTERS[ch].name +
-        ' <span>' + (ch * 30 + 1) + '–' + (ch * 30 + 30) + ' · ' + clearedIn(ch) + '/30</span>';
+        ' <span>' + (ch * 30 + 1) + '–' + (ch * 30 + 30) + ' · ' + clearedIn(ch) + '/30 · ' +
+        chapterColors(ch) + '</span>';
       block.appendChild(h);
 
       var grid = document.createElement('div');

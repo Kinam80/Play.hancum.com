@@ -161,7 +161,7 @@ def main():
     bad_req = []
 
     with sync_playwright() as p:
-        browser = p.chromium.launch()
+        browser = p.chromium.launch(args=["--disable-dev-shm-usage"])
         ctx = browser.new_context(viewport={"width": 390, "height": 844},
                                   device_scale_factor=2,
                                   is_mobile=True, has_touch=True)
@@ -203,32 +203,57 @@ def main():
 
         print("\n== 붓는 동안 물 높이 (넘침 없음) ==")
 
-        def measure_pour(mv, tag, prefix=()):
-            page.evaluate("WSGame.startStage(%d)" % mv["stage"])
+        FIND_POUR = """(kind) => {
+            const S = WSGame.state;
+            for (let i = 0; i < S.bottles.length; i++)
+              for (let j = 0; j < S.bottles.length; j++) {
+                if (i === j) continue;
+                const c = WSEngine.canPour(S.bottles, i, j);
+                if (!c) continue;
+                const dstEmpty = S.bottles[j].length === 0;
+                if (kind === 'empty' && dstEmpty) return [i, j, c];
+                if (kind === 'onto' && !dstEmpty) return [i, j, c];
+              }
+            return null;
+        }"""
+
+        def do_pour(i, j):
+            tap_bottle(page, i)
+            page.wait_for_timeout(45)
+            tap_bottle(page, j)
+            page.wait_for_function("() => !WSGame.state.anim", timeout=6000)
+            page.wait_for_timeout(30)
+
+        def measure_pour(kind, tag, setup=None):
+            page.evaluate("WSGame.startStage(1)")
             page.wait_for_timeout(350)
-            for (pi, pj) in prefix:
-                tap_bottle(page, pi)
-                page.wait_for_timeout(45)
-                tap_bottle(page, pj)
-                page.wait_for_function("() => !WSGame.state.anim", timeout=6000)
-                page.wait_for_timeout(30)
-            real = page.evaluate("() => [WSGame.state.bottles[%d].length, WSEngine.canPour(WSGame.state.bottles, %d, %d)]" % (mv["j"], mv["i"], mv["j"]))
+            if setup:
+                mv0 = page.evaluate(FIND_POUR, setup)
+                check(mv0 is not None, "%s 준비: %s 수 찾음" % (tag, setup))
+                if mv0:
+                    do_pour(mv0[0], mv0[1])
+            mv = page.evaluate(FIND_POUR, kind)
+            check(mv is not None, "%s: 붓을 수 있는 수 찾음" % tag)
+            if not mv:
+                return
+            i, j = mv[0], mv[1]
+            real = page.evaluate("() => [WSGame.state.bottles[%d].length, WSEngine.canPour(WSGame.state.bottles, %d, %d)]" % (j, i, j))
             pre, cnt = real[0], real[1]
             check(cnt >= 1, "%s: 붓을 수 있는 상태 (붓기 전 %d칸, %d칸 붓기)" % (tag, pre, cnt))
             if cnt < 1:
                 return
             post = pre + cnt
-            page.evaluate(LEVEL_SAMPLER, mv["j"])
-            tap_bottle(page, mv["i"])
+            page.evaluate(LEVEL_SAMPLER, j)
+            tap_bottle(page, i)
             page.wait_for_timeout(50)
-            tap_bottle(page, mv["j"])
+            tap_bottle(page, j)
             page.wait_for_function("() => !WSGame.state.anim", timeout=8000)
             page.wait_for_timeout(120)
             samples = page.evaluate("() => window.__stopSampler()")
             vals = [s["v"] for s in samples]
             hi = max(vals) if vals else 0
             where = "%s: %d→%d번 병 %d칸 (붓기 전 %d칸→붓은 뒤 %d칸)" % (
-                tag, mv["i"] + 1, mv["j"] + 1, cnt, pre, post)
+                tag, i + 1, j + 1, cnt, pre, post)
             check(len(vals) >= 20, where + " · 프레임 %d개 측정" % len(vals))
             check(hi <= post + 0.25, where + " · 물이 붓은 뒤 높이를 넘지 않음 (최고 %.2f칸)" % hi)
             drops = [(k, round(vals[k - 1], 2), round(vals[k], 2))
@@ -241,8 +266,8 @@ def main():
             shot(page, "01b-pour-%s" % tag)
 
         # (1) 빈 병에 여러 칸 붓기 (2) 이미 같은 색이 있는 병 위에 붓기
-        measure_pour({"stage": 1, "i": 0, "j": 1}, "empty")
-        measure_pour({"stage": 1, "i": 3, "j": 0}, "onto", prefix=[(0, 1)])
+        measure_pour("empty", "empty")
+        measure_pour("onto", "onto", setup="empty")
 
         page.evaluate("WSGame.startStage(1, false)")
         page.wait_for_timeout(300)
@@ -377,7 +402,9 @@ def main():
         page.evaluate("WSGame.startStage(60)")
         page.wait_for_timeout(500)
         check(page.evaluate("WSGame.state.stage.n") == 60, "스테이지 60 로드")
-        check(page.evaluate("WSGame.state.stage.colors") == 7, "스테이지 60은 7색")
+        check(page.evaluate("WSGame.state.stage.colors") == 9, "스테이지 60은 9색")
+        check(page.evaluate("WSGame.state.bottles.length") == 11, "스테이지 60은 병 11개")
+        check(page.evaluate("WSGame.state.maxAdd") == 2, "스테이지 60은 빈 병 보너스 2회")
         shot(page, "05-stage60")
         bottles = stage_layout(page)
         path, _ = solve(bottles)
@@ -401,7 +428,20 @@ def main():
         page.evaluate("WSGame.startStage(300)")
         page.wait_for_timeout(600)
         check(page.evaluate("WSGame.state.stage.n") == 300, "스테이지 300 로드")
-        check(page.evaluate("WSGame.state.bottles.length") == 14, "병 14개")
+        check(page.evaluate("WSGame.state.stage.colors") == 13, "스테이지 300은 13색")
+        check(page.evaluate("WSGame.state.bottles.length") == 15, "병 15개")
+        check(page.evaluate("WSGame.state.maxAdd") == 0, "마지막 구간은 빈 병 보너스 0회")
+        check(page.evaluate("() => document.querySelector('#addCount').textContent") == "0",
+              "빈 병 0으로 표시")
+        check(page.evaluate("() => document.querySelector('#btnAdd').disabled"),
+              "빈 병 추가 버튼 비활성")
+        # 버튼을 일부러 열어 눌러 봐도 빈 병이 늘지 않고 안내만 나오는지
+        page.evaluate("() => { document.querySelector('#btnAdd').disabled = false; }")
+        page.click("#btnAdd")
+        page.wait_for_timeout(300)
+        check(page.evaluate("WSGame.state.bottles.length") == 15, "빈 병이 늘지 않음")
+        check(page.evaluate("() => /빈 병을 더 놓을 수 없/.test(document.querySelector('#toast').textContent)"),
+              "빈 병을 더 놓을 수 없다는 안내")
         page.wait_for_timeout(300)
         shot(page, "08-stage300")
         # 병이 판 밖으로 나가지 않는지
@@ -412,7 +452,30 @@ def main():
         }""")
         inside = all(g["x"] >= boundary[0] - 1 and g["x"] + g["w"] <= boundary[2] + 1 and
                      g["y"] >= boundary[1] - 1 and g["y"] + g["h"] <= boundary[3] + 1 for g in geo)
-        check(inside, "병 14개가 판 안에 들어옴")
+        check(inside, "병 15개가 판 안에 들어옴")
+        check(page.evaluate("WSGame.state.stage.add") == 0, "스테이지 300 데이터에 보너스 0회")
+
+        print("\n== 난이도 계단 (151 · 빈 병 1회) ==")
+        page.evaluate("WSGame.startStage(151)")
+        page.wait_for_timeout(500)
+        check(page.evaluate("WSGame.state.maxAdd") == 1, "스테이지 151은 빈 병 보너스 1회")
+        check(page.evaluate("() => document.querySelector('#addCount').textContent") == "1",
+              "빈 병 1로 표시")
+        shot(page, "10-stage151")
+
+        print("\n== 난이도 상승 알림 ==")
+        page.evaluate("WSGame.startStage(4)")
+        page.wait_for_timeout(400)
+        page.evaluate("WSGame.startStage(5)")
+        try:
+            page.wait_for_function(
+                "() => document.querySelector('#toast').classList.contains('show') && /난이도 상승/.test(document.querySelector('#toast').textContent)",
+                timeout=2000)
+            toast_ok = True
+        except Exception:
+            toast_ok = False
+        check(toast_ok, "5스테이지에서 '난이도 상승 · 4색' 알림")
+        shot(page, "11-band-toast")
 
         print("\n== 연속 클리어 · 클리어 카드 (스테이지 7·8) ==")
 
@@ -481,6 +544,29 @@ def main():
                       "목록 버튼으로 스테이지 목록이 열림")
                 page.click("#btnClosePanel")
                 page.wait_for_timeout(300)
+
+        print("\n== 예전 저장 (판 서명 없음) ==")
+        ctx2 = browser.new_context(viewport={"width": 390, "height": 844},
+                                   device_scale_factor=2, is_mobile=True, has_touch=True)
+        ctx2.add_init_script("""(() => {
+            const old = { v: 1, unlocked: 50, cleared: { 1: { m: 9, s: 3, at: 1 } },
+                current: { stage: 50, moves: 5, added: 0, history: [],
+                    bottles: [[0,1,2,0],[1,2,0,1],[2,0,1,2],[],[]] } };
+            try { localStorage.setItem('ws.save.v1', JSON.stringify(old));
+                  localStorage.removeItem('ws.save.bak'); } catch (e) {}
+        })()""")
+        page2 = ctx2.new_page()
+        page2.goto(base, wait_until="domcontentloaded")
+        page2.wait_for_function("() => window.WSGame && WSGame.state.ready", timeout=12000)
+        page2.wait_for_timeout(400)
+        check(page2.evaluate("WSGame.state.stage.n") == 50, "예전 저장: 스테이지 50 유지")
+        check(page2.evaluate("WSGame.state.moves") == 0, "예전 저장: 판은 새로 시작 (이동 0)")
+        check(page2.evaluate("() => JSON.stringify(WSEngine.stageData(50).bottles)") ==
+              page2.evaluate("() => JSON.stringify(WSGame.state.bottles)"),
+              "예전 저장: 바뀐 판으로 다시 시작")
+        check(page2.evaluate("WSGame.state.unlocked") == 50, "예전 저장: 해제 상태 유지")
+        check(page2.evaluate("() => !!WSGame.state.cleared[1]"), "예전 저장: 별점 기록 유지")
+        ctx2.close()
 
         print("\n== 콘솔/네트워크 ==")
         check(not errors, "콘솔 오류 없음 %s" % (errors[:4] if errors else ""))

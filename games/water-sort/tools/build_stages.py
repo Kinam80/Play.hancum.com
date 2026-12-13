@@ -1,57 +1,52 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""물감 정렬 300 스테이지 생성기.
+"""물감 정렬 300 스테이지 생성기 (v2 — 난이도 대폭 상향).
 
   python3 tools/build_stages.py            # js/stages.js 새로 만들기
   python3 tools/build_stages.py --check    # 만들어진 파일만 검사
 
-난이도는 '색 수' 와 '섞인 정도(색 덩어리 수)' 로 조절한다. 스테이지가 올라갈수록
-색이 하나씩 늘고, 같은 색 수 안에서도 판이 조금씩 더 섞인다.
+난이도는 세 가지로 조절한다.
+  1) 색 수 — 3색에서 13색까지, 구간마다 '딱' 끊어서 한 색씩 늘린다.
+  2) +빈 병 보너스 — 뒤로 갈수록 2회 → 1회 → 0회로 줄인다.
+  3) 섞인 정도 — 판을 만들 때부터 색마다 네 칸을 서로 다른 네 병에 흩뿌려,
+     같은 색이 나란히 붙은 '공짜 덩어리' 를 만들지 않는다. 같은 색 수 안에서도
+     뒤로 갈수록 더 긴 해가 필요한 판을 고른다.
+
 모든 판은 만들 때 DFS 풀이로 '정말 풀 수 있는지' 를 확인한 뒤에만 파일에 들어간다.
 """
 
 import json
 import os
+import random
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from wsolver import CAP, colors_for_stage, solve, scramble
+from wsolver import (BANDS, CAP, TOTAL, band_for, deal, is_solved, looks_fair,  # noqa: E402
+                     pairs, segments, solve, spread, target_solution)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "js", "stages.js")
-TOTAL = 300
-LETTERS = "abcdefghijkl"
+LETTERS = "abcdefghijklm"
+SIG = "20261213c"
 
-# 섞는 횟수 후보 — 목표 '색 덩어리 수' 에 가장 가까운 판을 고른다
-LADDER = [1, 1, 2, 2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 18, 22, 27, 33, 40,
-          49, 60, 74, 92, 115, 145]
-
-
-def segments(state):
-    """색 덩어리 수. 한 색이 한 덩어리면 그 색은 이미 정리된 상태다."""
-    total = 0
-    for b in state:
-        if not b:
-            continue
-        total += 1
-        for a, c in zip(b, b[1:]):
-            if a != c:
-                total += 1
-    return total
+SOLVE_BUDGET = 300000
+SOLVE_RESTARTS = 5
+MAX_TRIES = 900
+MAX_SOLVES = 60
 
 
-def mix_target(stage, colors):
-    """스테이지별 목표 색 덩어리 수."""
-    lo = colors * 2 + 0.4           # 병마다 두 색 정도로만 섞인 판
-    hi = colors * 3.6               # 거의 다 섞인 판
-    d = ((stage - 1) / (TOTAL - 1)) ** 0.55
-    return lo + (hi - lo) * d
+def par_for(sol_len, colors):
+    """기준 수 — 3별을 노릴 수 있는 선. 뒤로 갈수록 여유를 조금 준다."""
+    return sol_len + (3 if colors <= 6 else 4)
 
 
-def encode(state):
+def encode(state, stage, colors, add, par):
     return {
-        "c": len({u for b in state for u in b}),
+        "n": stage,
+        "c": colors,
         "e": sum(1 for b in state if not b),
+        "a": add,
+        "p": par,
         "b": ["".join(LETTERS[u] for u in b) for b in state],
     }
 
@@ -60,76 +55,94 @@ def decode(entry):
     return [[LETTERS.index(ch) for ch in s] for s in entry["b"]]
 
 
-def looks_fair(state):
-    for b in state:
-        if b and len(b) == CAP and len(set(b)) == 1:
-            return False  # 시작부터 완성된 병은 없다
-    return True
-
-
-def empties_for_stage(stage):
-    # 빈 병 두 개가 기본. (1개짜리는 풀이가 막히는 판이 많아 쓰지 않는다)
-    return 2
-
-
 def build():
     stages = []
-    failures = []
+    warnings = []
     for n in range(1, TOTAL + 1):
-        colors = colors_for_stage(n)
-        empties = empties_for_stage(n)
-        tgt = mix_target(n, colors) + (1.2 if empties == 1 else 0)
+        band = band_for(n)
+        colors, add = band["colors"], band["add"]
+        tgt = target_solution(n)
+        need_pairs = 1 if n <= 4 else 0
+        need_spread = 2 if colors <= 4 else 3
+        seed_base = 20261213 + n * 7919
+
         best = None
-        for step, k in enumerate(LADDER):
-            for variant in range(4):
-                if best is not None and best[0] < 0.55:
-                    break
-                seed = 20261212 + n * 7919 + step * 977 + variant * 5779
-                st = scramble(colors, k, seed, empties)
-                if not looks_fair(st):
+        solved = 0
+        tries = 0
+        for v in range(MAX_TRIES):
+            if solved >= MAX_SOLVES:
+                break
+            tries += 1
+            rng = random.Random(seed_base + v * 104729)
+            st = deal(colors, 2, rng)
+            if not looks_fair(st) or is_solved(st):
+                continue
+            if pairs(st) > need_pairs or spread(st) < need_spread:
+                continue
+            path, _ = solve(st, seed=seed_base + 11, budget=SOLVE_BUDGET,
+                            restarts=SOLVE_RESTARTS)
+            if not path:
+                continue
+            solved += 1
+            length = len(path)
+            if length < tgt:
+                continue
+            gap = abs(length - (tgt + 2))
+            if best is None or gap < best[0]:
+                best = (gap, st, length)
+            if gap <= 1:
+                break
+
+        if best is None:
+            # 목표 해 길이를 못 맞추면 기준을 낮춰 마지막 후보들을 다시 훑는다
+            warnings.append((n, "목표 해 %d수를 못 맞춤 — 다시 탐색" % tgt))
+            for v in range(4000):
+                rng = random.Random(seed_base + 5000000 + v * 15485863)
+                st = deal(colors, 2, rng)
+                if not looks_fair(st) or is_solved(st):
                     continue
-                segs = segments(st)
-                gap = abs(segs - tgt)
-                if best is not None and gap >= best[0]:
+                if pairs(st) > need_pairs or spread(st) < need_spread:
                     continue
-                path, _ = solve(st, seed=seed + 5)
+                path, _ = solve(st, seed=seed_base + 31, budget=SOLVE_BUDGET,
+                                restarts=SOLVE_RESTARTS)
                 if not path:
                     continue
-                best = (gap, st, len(path), segs)
-        if best is None:
-            failures.append(n)
-            for step in range(40):
-                seed = 20261212 + n * 7919 + 70000 + step * 311
-                st = scramble(colors, 2 + step * 3, seed, empties)
-                path, _ = solve(st, seed=seed)
-                if path:
-                    best = (0, st, len(path), segments(st))
+                if best is None or len(path) > best[2]:
+                    best = (0, st, len(path))
+                if best[2] >= tgt:
                     break
         if best is None:
             raise SystemExit("스테이지 %d 를 만들지 못했습니다" % n)
-        _, st, sol, segs = best
-        entry = {"n": n, "p": sol + 3}
-        entry.update(encode(st))
-        stages.append(entry)
-        print("stage %3d  colors %2d  segs %2d/%2d  sol %2d  par %2d"
-              % (n, entry["c"], segs, entry["c"] * 4, sol, entry["p"]))
 
-    data = {"v": 1, "cap": CAP, "total": TOTAL, "stages": stages}
+        _, st, length = best
+        entry = encode(st, n, colors, add, par_for(length, colors))
+        stages.append(entry)
+        print("stage %3d  colors %2d  add %d  pairs %d  spread %d  sol %2d  par %2d"
+              % (n, colors, add, pairs(st), spread(st), length, entry["p"]))
+
+    data = {
+        "v": 2,
+        "cap": CAP,
+        "total": TOTAL,
+        "sig": SIG,
+        "bands": [{"from": f, "to": l, "colors": c, "add": a} for f, l, c, a in BANDS],
+        "stages": stages,
+    }
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    with open(OUT, "w", encoding="utf-8") as f:
-        f.write("/* 물감 정렬 스테이지 1~300 — tools/build_stages.py 가 생성. 직접 고치지 마세요. */\n")
-        f.write("window.WS_STAGES = ")
-        json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
-        f.write(";\n")
+    with open(OUT, "w", encoding="utf-8") as fhandle:
+        fhandle.write("/* 물감 정렬 스테이지 1~300 — tools/build_stages.py 가 생성. 직접 고치지 마세요. */\n")
+        fhandle.write("window.WS_STAGES = ")
+        json.dump(data, fhandle, ensure_ascii=False, separators=(",", ":"))
+        fhandle.write(";\n")
     print("\n저장:", OUT)
-    if failures:
-        print("목표 범위를 못 맞춘 스테이지:", failures)
+    if warnings:
+        print("기준을 낮춘 스테이지:", warnings)
     return data
 
 
 def load():
-    with open(OUT, encoding="utf-8") as f:
-        txt = f.read()
+    with open(OUT, encoding="utf-8") as fhandle:
+        txt = fhandle.read()
     start = txt.index("{")
     end = txt.rindex("}")
     return json.loads(txt[start:end + 1])
@@ -156,9 +169,9 @@ def check(data):
         if segs + 4 < prev_segs:
             bad.append((entry["n"], "섞임 역행 %d < %d" % (segs, prev_segs)))
         prev_segs = max(prev_segs, segs)
-        print("stage %3d  colors %2d  empties %d  segs %2d  sol %2d  par %2d  %s"
-              % (entry["n"], colors, entry["e"], segs, len(path), entry["p"],
-                 "OK" if ok else "BAD"))
+        print("stage %3d  colors %2d  add %d  empties %d  pairs %d  segs %2d  sol %2d  par %2d  %s"
+              % (entry["n"], colors, entry["a"], entry["e"], pairs(st), segs,
+                 len(path), entry["p"], "OK" if ok else "BAD"))
     return bad
 
 
