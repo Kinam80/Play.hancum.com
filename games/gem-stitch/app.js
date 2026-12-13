@@ -1195,35 +1195,6 @@
     o3.start(t); o3.stop(stop);
   }
 
-  /* 보석이 잇달아 박히는 소리 — 한 번에 너무 촘촘하지 않게(1초 14개 이하) */
-  var PENTA = [1, 1.122, 1.26, 1.498, 1.682, 2];
-  function playWaveSound(at, dur, n) {
-    if (!S.settings.sound) return;
-    var ac = ensureAudio();
-    if (!ac || !audio.bus) return;
-    dur = Math.max(0.1, dur || 0.2);
-    var count = clamp(Math.round(dur / 0.075), 2, 30);
-    for (var i = 0; i < count; i++) {
-      var tt = at + (i / count) * dur * 0.96 + (Math.random() - 0.5) * 0.008;
-      var f = 1318.5 * PENTA[(i * 3 + (n % 5)) % PENTA.length];
-      sfxTick(tt, f, (i === 0 ? 0.058 : 0.032) * (1 - 0.35 * i / count), 0.10 + 0.03 * Math.random());
-    }
-    // 큰 덩어리는 낮게 번지는 반짝임을 깔아 준다
-    if (n >= 48) {
-      var src = ac.createBufferSource();
-      src.buffer = audio.white;
-      src.loop = true;
-      var bp = ac.createBiquadFilter();
-      bp.type = 'bandpass'; bp.frequency.value = 3200; bp.Q.value = 0.6;
-      var g = ac.createGain();
-      g.gain.setValueAtTime(0.00001, at);
-      g.gain.linearRampToValueAtTime(0.022, at + dur * 0.3);
-      g.gain.linearRampToValueAtTime(0.00001, at + dur);
-      src.connect(bp); bp.connect(g); g.connect(audio.bus);
-      src.start(at, 0); src.stop(at + dur + 0.05);
-    }
-  }
-
   function playTap() {
     if (!S.settings.sound) return;
     var ac = ensureAudio();
@@ -2428,7 +2399,6 @@
   var fillTimers = [];
   var fillWaveToken = 0;
   var stitchQueueAt = 0;
-  var wavesLog = [];
 
   function cancelFillWave() {
     fillWaveToken++;
@@ -3014,7 +2984,6 @@
         var sp = stagePos(x, y), idx = cellAt(sp.x, sp.y);
         return { idx: idx, color: idx >= 0 ? G.grid[idx] : 0, stitched: idx >= 0 ? G.stitched[idx] : 0, sel: G.sel };
       },
-      waves: function () { return wavesLog.slice(-10); },
       fillColor: function (n) {
         if (!G) return 0;
         var count = 0;
