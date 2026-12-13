@@ -10,6 +10,7 @@
 <title>룬브레이크 — 겹친 룬을 깨우는 퍼즐</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23141021'/%3E%3Cpath d='M50 18 74 32v30L50 82 26 62V32z' fill='none' stroke='%23e8b451' stroke-width='5'/%3E%3Cpath d='M50 34 61 56H39z' fill='%23e8b451'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="styles.css?v=20261213d">
+<link rel="stylesheet" href="../../invite.css?v=20261213a">
 </head>
 <body>
 
@@ -26,6 +27,10 @@
         <span class="coin-mark" aria-hidden="true"></span>
         <b id="coinValue">0</b>
       </div>
+      <button type="button" class="invite-btn is-icon" data-invite="runebreak" data-tone="gold" aria-label="친구에게 초대하기" title="친구에게 초대하기">
+        <span class="invite-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.6 13.4a4.5 4.5 0 0 0 6.4 0l2.2-2.2a4.5 4.5 0 0 0-6.4-6.4L11.6 6"/><path d="M13.4 10.6a4.5 4.5 0 0 0-6.4 0l-2.2 2.2a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/></svg></span>
+        <span class="invite-label">친구에게 초대하기</span>
+      </button>
       <button type="button" class="icon-btn" id="btnSoundSelect" aria-label="소리 켜기/끄기">
         <svg class="i-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.2L12 5.6v12.8L7.2 14.5H4z"/><path d="M15.5 8.4a5 5 0 0 1 0 7.2"/><path d="M18 5.9a8.5 8.5 0 0 1 0 12.2"/></svg>
         <svg class="i-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.2L12 5.6v12.8L7.2 14.5H4z"/><path d="m16 9.5 5 5m0-5-5 5"/></svg>
@@ -88,6 +93,10 @@
         <b id="hudScore">0</b>
         <small>점수</small>
       </div>
+      <button type="button" class="invite-btn is-icon" data-invite="runebreak" data-tone="gold" aria-label="친구에게 초대하기" title="친구에게 초대하기">
+        <span class="invite-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.6 13.4a4.5 4.5 0 0 0 6.4 0l2.2-2.2a4.5 4.5 0 0 0-6.4-6.4L11.6 6"/><path d="M13.4 10.6a4.5 4.5 0 0 0-6.4 0l-2.2 2.2a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/></svg></span>
+        <span class="invite-label">친구에게 초대하기</span>
+      </button>
       <button type="button" class="icon-btn" id="btnPause" aria-label="일시정지">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg>
       </button>
@@ -139,5 +148,6 @@
 <script src="js/engine.js?v=20261213d" defer></script>
 <script src="js/ui.js?v=20261213d" defer></script>
 <script src="js/main.js?v=20261213d" defer></script>
+<script src="../../invite.js?v=20261213a" defer></script>
 </body>
 </html>

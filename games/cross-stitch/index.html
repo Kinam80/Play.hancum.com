@@ -9,7 +9,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>십자수 — 숫자로 놓는 한 땀</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23f7f1e6'/%3E%3Cpath d='M30 30 L70 70 M70 30 L30 70' stroke='%23c2453f' stroke-width='12' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="styles.css?v=20261212r">
+<link rel="stylesheet" href="styles.css?v=20261213a">
+<link rel="stylesheet" href="../../invite.css?v=20261213a">
 </head>
 <body>
 
@@ -24,10 +25,16 @@
           <p class="tagline">숫자를 따라 한 땀 한 땀, 나만의 작품을 완성해요</p>
         </div>
       </div>
-      <a class="home-btn" href="../../" aria-label="Play.hancum 전체 게임으로 돌아가기">
-        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
-        <span>전체 게임</span>
-      </a>
+      <div class="invite-head">
+        <button type="button" class="invite-btn is-icon is-round" data-invite="cross-stitch" data-tone="navy" aria-label="친구에게 초대하기" title="친구에게 초대하기">
+          <span class="invite-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.6 13.4a4.5 4.5 0 0 0 6.4 0l2.2-2.2a4.5 4.5 0 0 0-6.4-6.4L11.6 6"/><path d="M13.4 10.6a4.5 4.5 0 0 0-6.4 0l-2.2 2.2a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/></svg></span>
+          <span class="invite-label">친구에게 초대하기</span>
+        </button>
+        <a class="home-btn" href="../../" aria-label="Play.hancum 전체 게임으로 돌아가기">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
+          <span>전체 게임</span>
+        </a>
+      </div>
     </div>
     <div id="resumeCard" class="resume-card hidden">
       <div class="resume-text">
@@ -106,6 +113,10 @@
         <span id="progressCount" class="progress-count">0 / 0</span>
       </div>
     </div>
+    <button id="btnInvite" class="invite-btn is-icon is-round" data-invite="cross-stitch" data-tone="navy" aria-label="친구에게 초대하기" title="친구에게 초대하기">
+      <span class="invite-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.6 13.4a4.5 4.5 0 0 0 6.4 0l2.2-2.2a4.5 4.5 0 0 0-6.4-6.4L11.6 6"/><path d="M13.4 10.6a4.5 4.5 0 0 0-6.4 0l-2.2 2.2a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/></svg></span>
+      <span class="invite-label">친구에게 초대하기</span>
+    </button>
     <button id="btnHint" class="icon-btn hint-btn" aria-label="힌트">
       <span class="hint-icon">💡</span>
       <span id="hintBadge" class="badge">3</span>
@@ -163,6 +174,7 @@
 </div>
 
 <script src="patterns.js?v=20261212s"></script>
+<script src="../../invite.js?v=20261213a"></script>
 <script src="app.js?v=20261212s"></script>
 </body>
 </html>

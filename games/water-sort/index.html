@@ -11,6 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23f4eee2'/%3E%3Cpath d='M38 18h24v8H38z' fill='%23888f9a'/%3E%3Cpath d='M34 28h32v10c10 4 14 12 14 22v18a12 12 0 0 1-12 12H32a12 12 0 0 1-12-12V60c0-10 4-18 14-22z' fill='%23fff' stroke='%23b9c4cf' stroke-width='3'/%3E%3Cpath d='M22 66h56v22a10 10 0 0 1-10 10H32a10 10 0 0 1-10-10z' fill='%234a7bdc'/%3E%3Cpath d='M22 60h56v8H22z' fill='%23ef7aa8'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="styles.css?v=20261213b">
+<link rel="stylesheet" href="../../invite.css?v=20261213a">
 </head>
 <body>
 
@@ -39,6 +40,10 @@
         <span>이동</span>
         <b id="moveCount">0</b>
       </div>
+      <button class="invite-btn is-icon" data-invite="water-sort" data-tone="cream" aria-label="친구에게 초대하기" title="친구에게 초대하기">
+        <span class="invite-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.6 13.4a4.5 4.5 0 0 0 6.4 0l2.2-2.2a4.5 4.5 0 0 0-6.4-6.4L11.6 6"/><path d="M13.4 10.6a4.5 4.5 0 0 0-6.4 0l-2.2 2.2a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/></svg></span>
+        <span class="invite-label">친구에게 초대하기</span>
+      </button>
       <button class="hud-btn list" id="btnStages" aria-label="스테이지 목록">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
       </button>
@@ -123,5 +128,6 @@
 <script src="js/art.js?v=20261213c" defer></script>
 <script src="js/ui.js?v=20261213c" defer></script>
 <script src="js/main.js?v=20261212t" defer></script>
+<script src="../../invite.js?v=20261213a" defer></script>
 </body>
 </html>
