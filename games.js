@@ -99,6 +99,20 @@ const GAMES = [
   },
 
   {
+    id: 'arrow-puzzle',
+    status: 'live',
+    emoji: '➡️',
+    title: '화살표 퍼즐',
+    subtitle: 'ARROW PUZZLE',
+    desc: '판에 얽힌 화살표를 눌러 앞길이 트인 것부터 스르르 빼내세요. 하트·별·나비·고양이·왕관까지 스무 가지 판 모양과 꼬불꼬불 지그재그 화살표, 240 스테이지 모두 풀 수 있는 판입니다.',
+    categories: ['퍼즐', '힐링'],
+    meta: ['240 스테이지', '판 모양 20가지', '자동 저장'],
+    href: './games/arrow-puzzle/',
+    cta: '바로 플레이',
+    preview: { kind: 'arrow-puzzle' }
+  },
+
+  {
     id: 'soon-healing',
     status: 'soon',
     emoji: '🍃',
