@@ -1464,22 +1464,20 @@
     return '';
   }
 
-  var AP_TINTS = [
-    { base: '#E68E77', soft: '#F7CDBF', deep: '#C9745F' },
-    { base: '#87B694', soft: '#C8E3D2', deep: '#6A977A' },
-    { base: '#86AEDC', soft: '#C9DCF2', deep: '#688CBB' },
-    { base: '#AC9BD8', soft: '#D9D0EF', deep: '#8A78BC' },
-    { base: '#DFBE68', soft: '#F4E3AF', deep: '#BE9D48' }
-  ];
+  var AP_INK = '#1E2B2F';      /* 가만히 있는 화살표 — 게임과 같은 짙은 차콜 */
+  var AP_GO = '#27B56C';       /* 빠져나가는 화살표 — 에메랄드 */
+  var AP_DOT = '#D5D2CA';      /* 격자 점 */
+  var AP_PAPER = '#FAF8F2';    /* 아이보리 종이 */
 
   var AP_ARROWS = [
-    { cells: [[1, 1], [2, 1], [3, 1], [4, 1], [5, 1], [6, 1]], dir: [1, 0], tint: 0, fly: true },
-    { cells: [[1, 3], [2, 3], [2, 4], [2, 5]], dir: [0, 1], tint: 1 },
-    { cells: [[4, 2], [4, 3], [4, 4], [4, 5], [4, 6]], dir: [0, 1], tint: 2 },
-    { cells: [[6, 3], [6, 4], [6, 5]], dir: [0, 1], tint: 3 },
-    { cells: [[1, 6], [2, 6], [3, 6]], dir: [1, 0], tint: 4 }
+    { cells: [[0, 1], [1, 1], [2, 1], [3, 1], [4, 1], [5, 1]], dir: [1, 0], fly: true },
+    { cells: [[1, 3], [1, 4], [1, 5]], dir: [0, 1] },
+    { cells: [[3, 2], [3, 3], [3, 4], [3, 5]], dir: [0, 1] },
+    { cells: [[5, 3], [5, 4], [5, 5]], dir: [0, 1] },
+    { cells: [[0, 6], [1, 6], [2, 6]], dir: [1, 0] }
   ];
 
+  /* 카드 썸네일도 게임 화면과 같은 결 — 아이보리 종이 + 도트 격자 + 슬림 차콜 화살표 */
   function paintArrowThumb(canvas, animate) {
     if (!canvas) return;
     var rect = canvas.getBoundingClientRect();
@@ -1493,36 +1491,10 @@
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    paintFabric(ctx, W, H, '#f8f2e6');
-
     var N = 8;
-    var c = Math.min(W, H) * 0.107;
+    var c = Math.min(W, H) * 0.104;
     var ox = W / 2 - (N * c) / 2;
     var oy = H / 2 - (N * c) / 2;
-
-    /* 판 */
-    var pad = c * 0.24;
-    var bx = ox + pad, by = oy + pad, bw = N * c - pad * 2, bh = N * c - pad * 2;
-    var r = c * 0.9;
-    function boardPath(px, py) {
-      var x0 = bx + px, y0 = by + py;
-      ctx.beginPath();
-      ctx.moveTo(x0 + r, y0);
-      ctx.arcTo(x0 + bw, y0, x0 + bw, y0 + bh, r);
-      ctx.arcTo(x0 + bw, y0 + bh, x0, y0 + bh, r);
-      ctx.arcTo(x0, y0 + bh, x0, y0, r);
-      ctx.arcTo(x0, y0, x0 + bw, y0, r);
-      ctx.closePath();
-    }
-    boardPath(c * 0.06, c * 0.12);
-    ctx.fillStyle = 'rgba(150,116,78,.13)';
-    ctx.fill();
-    boardPath(0, 0);
-    ctx.fillStyle = '#fffdf8';
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(197,169,134,.5)';
-    ctx.lineWidth = Math.max(1, c * 0.05);
-    ctx.stroke();
 
     function pts(cells) {
       var p = [], i;
@@ -1535,7 +1507,7 @@
         var a = p[i - 1], b = p[i], d = p[i + 1];
         var l1 = Math.hypot(b.x - a.x, b.y - a.y) || 1;
         var l2 = Math.hypot(d.x - b.x, d.y - b.y) || 1;
-        var rr = Math.min(c * 0.42, l1 / 2, l2 / 2);
+        var rr = Math.min(c * 0.22, l1 / 2, l2 / 2);
         var ax = b.x - (b.x - a.x) / l1 * rr, ay = b.y - (b.y - a.y) / l1 * rr;
         var dx2 = b.x + (d.x - b.x) / l2 * rr, dy2 = b.y + (d.y - b.y) / l2 * rr;
         out.push({ x: ax, y: ay });
@@ -1548,73 +1520,71 @@
       return out;
     }
 
-    function drawArrow(spec, shift, alpha) {
+    function drawArrow(spec, shift, alpha, color) {
       var p = pts(spec.cells);
-      var tint = AP_TINTS[spec.tint];
-      var w = c * 0.30;
+      var w = c * 0.19;
       ctx.globalAlpha = alpha;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
       ctx.save();
-      ctx.translate(spec.dir[0] * shift + c * 0.03, spec.dir[1] * shift + c * 0.07);
+      ctx.translate(spec.dir[0] * shift, spec.dir[1] * shift);
       ctx.beginPath();
       ctx.moveTo(p[0].x, p[0].y);
       for (var i = 1; i < p.length; i++) ctx.lineTo(p[i].x, p[i].y);
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.lineWidth = w + c * 0.04;
-      ctx.strokeStyle = 'rgba(146,116,82,.16)';
-      ctx.stroke();
       ctx.lineWidth = w;
-      ctx.strokeStyle = tint.base;
+      ctx.strokeStyle = color;
       ctx.stroke();
-      ctx.lineWidth = w * 0.34;
-      ctx.strokeStyle = tint.soft;
-      ctx.stroke();
-      ctx.restore();
 
-      /* 화살촉 */
-      var end = { x: p[p.length - 1].x + spec.dir[0] * shift, y: p[p.length - 1].y + spec.dir[1] * shift };
-      var prev = p[p.length - 2];
+      /* 화살촉 — 납작한 삼각형 */
+      var end = p[p.length - 1];
       var dx = spec.dir[0], dy = spec.dir[1];
       var nx = -dy, ny = dx;
-      var s = c * 0.46;
+      var hw = c * 0.255, hl = c * 0.40;
       ctx.beginPath();
-      ctx.moveTo(end.x + dx * s * 1.05, end.y + dy * s * 1.05);
-      ctx.lineTo(end.x + nx * s * 0.92 - dx * s * 0.55, end.y + ny * s * 0.92 - dy * s * 0.55);
-      ctx.quadraticCurveTo(end.x + dx * s * 0.05, end.y + dy * s * 0.05,
-                           end.x - nx * s * 0.92 - dx * s * 0.55, end.y - ny * s * 0.92 - dy * s * 0.55);
+      ctx.moveTo(end.x + dx * hl, end.y + dy * hl);
+      ctx.lineTo(end.x + nx * hw, end.y + ny * hw);
+      ctx.lineTo(end.x - nx * hw, end.y - ny * hw);
       ctx.closePath();
-      ctx.fillStyle = tint.base;
+      ctx.fillStyle = color;
       ctx.fill();
-      ctx.lineWidth = Math.max(1, c * 0.045);
-      ctx.strokeStyle = tint.deep;
+      ctx.lineWidth = c * 0.03;
+      ctx.strokeStyle = color;
       ctx.stroke();
+      ctx.restore();
       ctx.globalAlpha = 1;
     }
 
     function render(t) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W, H);
-      paintFabric(ctx, W, H, '#f8f2e6');
 
-      boardPath(c * 0.06, c * 0.12);
-      ctx.fillStyle = 'rgba(150,116,78,.13)';
-      ctx.fill();
-      boardPath(0, 0);
-      ctx.fillStyle = '#fffdf8';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(197,169,134,.5)';
-      ctx.lineWidth = Math.max(1, c * 0.05);
-      ctx.stroke();
+      ctx.fillStyle = AP_PAPER;
+      ctx.fillRect(0, 0, W, H);
+      var glow = ctx.createRadialGradient(W / 2, H * 0.42, 8, W / 2, H * 0.5, Math.max(W, H) * 0.8);
+      glow.addColorStop(0, 'rgba(255,255,255,.55)');
+      glow.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, W, H);
 
-      for (var i = AP_ARROWS.length - 1; i >= 1; i--) drawArrow(AP_ARROWS[i], 0, 1);
+      /* 도트 격자 */
+      ctx.fillStyle = AP_DOT;
+      for (var gy = 0; gy < N; gy++) {
+        for (var gx = 0; gx < N; gx++) {
+          ctx.beginPath();
+          ctx.arc(ox + (gx + 0.5) * c, oy + (gy + 0.5) * c, c * 0.085, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      for (var i = AP_ARROWS.length - 1; i >= 1; i--) drawArrow(AP_ARROWS[i], 0, 1, AP_INK);
 
       var fly = AP_ARROWS[0];
       var p = Math.min(1, t / 1500);
       var e = 1 - Math.pow(1 - p, 3);
-      var shift = e * c * 4.2;
+      var shift = e * c * 3.6;
       var alpha = p > 0.72 ? 1 - (p - 0.72) / 0.28 : 1;
-      if (animate) drawArrow(fly, shift, alpha);
-      else drawArrow(fly, 0, 1);
+      if (animate) drawArrow(fly, shift, Math.max(0, alpha), AP_GO);
+      else drawArrow(fly, 0, 1, AP_INK);
     }
 
     if (!animate) { render(0); return; }
