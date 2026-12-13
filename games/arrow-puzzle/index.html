@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#faf6ee">
+<title>화살표 퍼즐 — 꼬불꼬불 화살표를 빠져나가게 하는 힐링 퍼즐</title>
+<meta name="description" content="판 위에 얽힌 화살표를 눌러 앞길이 트인 것부터 스르르 빼내세요. 하트·별·나비·고양이 등 스무 가지 판 모양, 240 스테이지 모두 풀 수 있는 판, 부드러운 색과 소리. 로그인 없이 바로 플레이하고 진행은 브라우저에 자동 저장됩니다.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23faf6ee'/%3E%3Cpath d='M22 62h24l-10-10' fill='none' stroke='%23e68e77' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M36 52h30' fill='none' stroke='%2386aedc' stroke-width='9' stroke-linecap='round'/%3E%3Cpath d='M62 40l14 12-14 12z' fill='%2386aedc'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css?v=20261213a">
+</head>
+<body>
+
+<div class="app" id="app">
+
+  <!-- ============================ 상단 ============================ -->
+  <header class="hud">
+    <button class="hud-btn" id="btnList" aria-label="스테이지 목록 열기">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg>
+    </button>
+
+    <div class="hud-title">
+      <span class="hud-chapter" id="hudChapter">첫걸음</span>
+      <h1 class="hud-stage"><b id="hudStage">1</b><span class="hud-total">/ 240</span></h1>
+    </div>
+
+    <div class="hud-right">
+      <div class="hud-stat" aria-label="남은 화살표">
+        <span>남은</span><b id="hudLeft">0</b>
+      </div>
+      <div class="hud-stat miss" id="hudMissWrap" aria-label="부딪힌 횟수">
+        <span>부딪힘</span><b id="hudMiss">0</b>
+      </div>
+      <button class="hud-btn share" id="btnShare" aria-label="친구에게 공유하기" title="친구에게 공유하기">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4"/><path d="m8 7.5 4-3.5 4 3.5"/><path d="M5.5 13.5V19a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5v-5.5"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ============================ 판 ============================ -->
+  <main class="stage" id="stageWrap">
+    <canvas id="board" aria-label="화살표 퍼즐 판 — 화살표를 눌러 앞길이 트인 것부터 빼내세요"></canvas>
+
+    <button class="zoom-chip" id="btnFit" hidden>화면 맞춤</button>
+
+    <p class="board-tip" id="boardTip">화살표를 눌러 앞길이 트인 것부터 빼내세요</p>
+  </main>
+
+  <!-- ============================ 도구 ============================ -->
+  <nav class="toolbar" aria-label="게임 도구">
+    <button class="tool" id="btnHint">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.5.4.8 1 .9 1.6l.1.5h5l.1-.5c.1-.6.4-1.2.9-1.6A6 6 0 0 0 12 3z"/></svg>
+      <span>힌트</span>
+    </button>
+    <button class="tool" id="btnUndo" disabled>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4 12l5 5"/><path d="M4 12h9a6 6 0 0 1 6 6v1"/></svg>
+      <span>되돌리기</span>
+    </button>
+    <button class="tool" id="btnRestart">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg>
+      <span>다시하기</span>
+    </button>
+    <button class="tool sound" id="btnSound" aria-pressed="true">
+      <svg class="i-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8.5a5 5 0 0 1 0 7"/><path d="M18.5 6a8.5 8.5 0 0 1 0 12"/></svg>
+      <svg class="i-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9l5 6M21 9l-5 6"/></svg>
+      <span>소리</span>
+    </button>
+  </nav>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="sr-only" id="live" role="status" aria-live="polite"></div>
+</div>
+
+<!-- ============================ 스테이지 목록 ============================ -->
+<div class="sheet-scrim" id="sheetScrim" hidden></div>
+<section class="sheet" id="stageSheet" hidden aria-modal="true" role="dialog" aria-labelledby="sheetTitle">
+  <header class="sheet-head">
+    <div>
+      <p class="sheet-eyebrow">ARROW PUZZLE</p>
+      <h2 id="sheetTitle">스테이지</h2>
+    </div>
+    <div class="sheet-progress">
+      <b id="clearCount">0</b><span>/ 240</span>
+    </div>
+    <button class="sheet-close" id="btnCloseSheet" aria-label="닫기">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+  </header>
+
+  <div class="chapter-strip" id="chapterStrip" role="tablist" aria-label="장 선택"></div>
+  <div class="sheet-scroll" id="stageList"></div>
+</section>
+
+<!-- ============================ 스테이지 완료 ============================ -->
+<div class="clear-scrim" id="clearScrim" hidden>
+  <div class="clear-card" role="dialog" aria-modal="true" aria-labelledby="clearTitle">
+    <div class="clear-glow" aria-hidden="true"></div>
+    <p class="clear-eyebrow" id="clearEyebrow">STAGE CLEAR</p>
+    <h2 id="clearTitle">스테이지 <b id="clearStage">1</b> 완료</h2>
+    <div class="clear-stars" id="clearStars" aria-label="별점"></div>
+    <p class="clear-record" id="clearRecord">화살표 12개 · 부딪힘 0</p>
+    <p class="clear-shape" id="clearShape"></p>
+    <button class="clear-share" id="btnClearShare">친구에게 공유하기</button>
+    <div class="clear-actions">
+      <button class="btn ghost" id="btnClearList">목록</button>
+      <button class="btn ghost" id="btnClearAgain">다시하기</button>
+      <button class="btn primary" id="btnNext">다음 스테이지</button>
+    </div>
+  </div>
+</div>
+
+<noscript><div class="noscript">화살표 퍼즐을 즐기려면 자바스크립트를 켜 주세요.</div></noscript>
+
+<script src="js/gen.js?v=20261213a" defer></script>
+<script src="js/audio.js?v=20261213a" defer></script>
+<script src="js/store.js?v=20261213a" defer></script>
+<script src="js/app.js?v=20261213a" defer></script>
+</body>
+</html>

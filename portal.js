@@ -1453,6 +1453,183 @@
     window.requestAnimationFrame(tick);
   }
 
+  /* ------------------------------------------------------------ 캔버스: 화살표 퍼즐 */
+  function arrowBadge() {
+    try {
+      var raw = JSON.parse(localStorage.getItem('ap.save.v1') || 'null');
+      if (!raw || typeof raw !== 'object' || !raw.cleared) return '';
+      var n = Object.keys(raw.cleared).length;
+      if (n >= 1) return '➡️ ' + n + '판 클리어';
+    } catch (e) { return ''; }
+    return '';
+  }
+
+  var AP_TINTS = [
+    { base: '#E68E77', soft: '#F7CDBF', deep: '#C9745F' },
+    { base: '#87B694', soft: '#C8E3D2', deep: '#6A977A' },
+    { base: '#86AEDC', soft: '#C9DCF2', deep: '#688CBB' },
+    { base: '#AC9BD8', soft: '#D9D0EF', deep: '#8A78BC' },
+    { base: '#DFBE68', soft: '#F4E3AF', deep: '#BE9D48' }
+  ];
+
+  var AP_ARROWS = [
+    { cells: [[1, 1], [2, 1], [3, 1], [4, 1], [5, 1], [6, 1]], dir: [1, 0], tint: 0, fly: true },
+    { cells: [[1, 3], [2, 3], [2, 4], [2, 5]], dir: [0, 1], tint: 1 },
+    { cells: [[4, 2], [4, 3], [4, 4], [4, 5], [4, 6]], dir: [0, 1], tint: 2 },
+    { cells: [[6, 3], [6, 4], [6, 5]], dir: [0, 1], tint: 3 },
+    { cells: [[1, 6], [2, 6], [3, 6]], dir: [1, 0], tint: 4 }
+  ];
+
+  function paintArrowThumb(canvas, animate) {
+    if (!canvas) return;
+    var rect = canvas.getBoundingClientRect();
+    var W = Math.max(2, Math.round(rect.width));
+    var H = Math.max(2, Math.round(rect.height));
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    var ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    paintFabric(ctx, W, H, '#f8f2e6');
+
+    var N = 8;
+    var c = Math.min(W, H) * 0.107;
+    var ox = W / 2 - (N * c) / 2;
+    var oy = H / 2 - (N * c) / 2;
+
+    /* 판 */
+    var pad = c * 0.24;
+    var bx = ox + pad, by = oy + pad, bw = N * c - pad * 2, bh = N * c - pad * 2;
+    var r = c * 0.9;
+    function boardPath(px, py) {
+      var x0 = bx + px, y0 = by + py;
+      ctx.beginPath();
+      ctx.moveTo(x0 + r, y0);
+      ctx.arcTo(x0 + bw, y0, x0 + bw, y0 + bh, r);
+      ctx.arcTo(x0 + bw, y0 + bh, x0, y0 + bh, r);
+      ctx.arcTo(x0, y0 + bh, x0, y0, r);
+      ctx.arcTo(x0, y0, x0 + bw, y0, r);
+      ctx.closePath();
+    }
+    boardPath(c * 0.06, c * 0.12);
+    ctx.fillStyle = 'rgba(150,116,78,.13)';
+    ctx.fill();
+    boardPath(0, 0);
+    ctx.fillStyle = '#fffdf8';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(197,169,134,.5)';
+    ctx.lineWidth = Math.max(1, c * 0.05);
+    ctx.stroke();
+
+    function pts(cells) {
+      var p = [], i;
+      for (i = 0; i < cells.length; i++) {
+        p.push({ x: ox + (cells[i][0] + 0.5) * c, y: oy + (cells[i][1] + 0.5) * c });
+      }
+      /* 모서리 다듬기 */
+      var out = [p[0]];
+      for (i = 1; i < p.length - 1; i++) {
+        var a = p[i - 1], b = p[i], d = p[i + 1];
+        var l1 = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+        var l2 = Math.hypot(d.x - b.x, d.y - b.y) || 1;
+        var rr = Math.min(c * 0.42, l1 / 2, l2 / 2);
+        var ax = b.x - (b.x - a.x) / l1 * rr, ay = b.y - (b.y - a.y) / l1 * rr;
+        var dx2 = b.x + (d.x - b.x) / l2 * rr, dy2 = b.y + (d.y - b.y) / l2 * rr;
+        out.push({ x: ax, y: ay });
+        for (var t = 1; t <= 4; t++) {
+          var u = t / 4, v = 1 - u;
+          out.push({ x: v * v * ax + 2 * v * u * b.x + u * u * dx2, y: v * v * ay + 2 * v * u * b.y + u * u * dy2 });
+        }
+      }
+      out.push(p[p.length - 1]);
+      return out;
+    }
+
+    function drawArrow(spec, shift, alpha) {
+      var p = pts(spec.cells);
+      var tint = AP_TINTS[spec.tint];
+      var w = c * 0.30;
+      ctx.globalAlpha = alpha;
+      ctx.save();
+      ctx.translate(spec.dir[0] * shift + c * 0.03, spec.dir[1] * shift + c * 0.07);
+      ctx.beginPath();
+      ctx.moveTo(p[0].x, p[0].y);
+      for (var i = 1; i < p.length; i++) ctx.lineTo(p[i].x, p[i].y);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = w + c * 0.04;
+      ctx.strokeStyle = 'rgba(146,116,82,.16)';
+      ctx.stroke();
+      ctx.lineWidth = w;
+      ctx.strokeStyle = tint.base;
+      ctx.stroke();
+      ctx.lineWidth = w * 0.34;
+      ctx.strokeStyle = tint.soft;
+      ctx.stroke();
+      ctx.restore();
+
+      /* 화살촉 */
+      var end = { x: p[p.length - 1].x + spec.dir[0] * shift, y: p[p.length - 1].y + spec.dir[1] * shift };
+      var prev = p[p.length - 2];
+      var dx = spec.dir[0], dy = spec.dir[1];
+      var nx = -dy, ny = dx;
+      var s = c * 0.46;
+      ctx.beginPath();
+      ctx.moveTo(end.x + dx * s * 1.05, end.y + dy * s * 1.05);
+      ctx.lineTo(end.x + nx * s * 0.92 - dx * s * 0.55, end.y + ny * s * 0.92 - dy * s * 0.55);
+      ctx.quadraticCurveTo(end.x + dx * s * 0.05, end.y + dy * s * 0.05,
+                           end.x - nx * s * 0.92 - dx * s * 0.55, end.y - ny * s * 0.92 - dy * s * 0.55);
+      ctx.closePath();
+      ctx.fillStyle = tint.base;
+      ctx.fill();
+      ctx.lineWidth = Math.max(1, c * 0.045);
+      ctx.strokeStyle = tint.deep;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    function render(t) {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      paintFabric(ctx, W, H, '#f8f2e6');
+
+      boardPath(c * 0.06, c * 0.12);
+      ctx.fillStyle = 'rgba(150,116,78,.13)';
+      ctx.fill();
+      boardPath(0, 0);
+      ctx.fillStyle = '#fffdf8';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(197,169,134,.5)';
+      ctx.lineWidth = Math.max(1, c * 0.05);
+      ctx.stroke();
+
+      for (var i = AP_ARROWS.length - 1; i >= 1; i--) drawArrow(AP_ARROWS[i], 0, 1);
+
+      var fly = AP_ARROWS[0];
+      var p = Math.min(1, t / 1500);
+      var e = 1 - Math.pow(1 - p, 3);
+      var shift = e * c * 4.2;
+      var alpha = p > 0.72 ? 1 - (p - 0.72) / 0.28 : 1;
+      if (animate) drawArrow(fly, shift, alpha);
+      else drawArrow(fly, 0, 1);
+    }
+
+    if (!animate) { render(0); return; }
+    render(0);
+    window.requestAnimationFrame(function (ts) {
+      var start = ts;
+      function tick(t2) {
+        var t = t2 - start;
+        render(t > 2200 ? 0 : (t % 2200));
+        window.requestAnimationFrame(tick);
+      }
+      window.requestAnimationFrame(tick);
+    });
+  }
+
   function paintSoonThumb(canvas) {
     if (!canvas) return;
     var rect = canvas.getBoundingClientRect();
@@ -1518,6 +1695,7 @@
       : (game.preview && game.preview.kind === 'merge-kingdom') ? mergeBadge()
       : (game.preview && game.preview.kind === 'water-sort') ? waterBadge()
       : (game.preview && game.preview.kind === 'watermelon') ? watermelonBadge()
+      : (game.preview && game.preview.kind === 'arrow-puzzle') ? arrowBadge()
       : statusBadge(p);
     var a = document.createElement('a');
     a.className = 'game-card featured';
@@ -1667,6 +1845,7 @@
       else if (item.game.preview && item.game.preview.kind === 'merge-kingdom') paintMergeThumb(item.canvas, animate);
       else if (item.game.preview && item.game.preview.kind === 'water-sort') paintWaterThumb(item.canvas, animate);
       else if (item.game.preview && item.game.preview.kind === 'watermelon') paintWatermelonThumb(item.canvas, animate);
+      else if (item.game.preview && item.game.preview.kind === 'arrow-puzzle') paintArrowThumb(item.canvas, animate);
       else paintStitchThumb(item.canvas, item.game.preview, animate);
     } else {
       paintSoonThumb(item.canvas);
