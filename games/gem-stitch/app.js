@@ -741,9 +741,9 @@
   function previewAlpha() {
     if (!G || !G.previewOn) return 0;
     var t = now() - G.previewT0;
-    if (t < 680) return 1;
-    if (t >= 1560) return 0;
-    return 1 - (t - 680) / 880;
+    if (t < 950) return 1;
+    if (t >= 1620) return 0;
+    return 1 - (t - 950) / 670;
   }
   function startPreview() {
     if (previewRAF) cancelAnimationFrame(previewRAF);
@@ -1372,7 +1372,7 @@
   var galleryTheme = '전체';
   var gallerySize = '전체';
   var SIZE_LABEL = { s: '작음', m: '보통', l: '큼' };
-  var DATA_V = '20261213b';
+  var DATA_V = '20261213c';
 
   function ncolOf(p) { return p.colors ? p.colors.length : (p.ncol || 0); }
   function sizeOf(p) {
@@ -1613,7 +1613,7 @@
 
   /* 도안 카드 미리보기 — 은은한 보석 모자이크 위에, 이미 박은 칸만 또렷한 보석 색으로.
      아직 안 박은 칸은 차트처럼 흐리게 남아 진행이 한눈에 보인다. */
-  var THUMB_SIZE = 320;
+  var THUMB_SIZE = 512;
   var thumbCache = {};
   var thumbOrder = [];
   var THUMB_CACHE_MAX = 90;
@@ -1823,7 +1823,7 @@
         introTimer = 0;
         if (!G || !G.p) return;
         animateView({ zoom: z, panX: tx, panY: ty }, 640);
-      }, 560);
+      }, 1480);
     }
   }
 
