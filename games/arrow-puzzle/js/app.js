@@ -848,7 +848,7 @@
   }
 
   function onDown(e) {
-    cv.setPointerCapture && cv.setPointerCapture(e.pointerId);
+    try { if (cv.setPointerCapture) cv.setPointerCapture(e.pointerId); } catch (err) {}
     var p = localPoint(e);
     S.pointers[e.pointerId] = p;
     APGSfxUnlock();
