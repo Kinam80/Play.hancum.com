@@ -1,0 +1,139 @@
+/* =====================================================================
+   Play.hancum — "전체 게임"으로 나가기 (좌측 상단 고정)
+   모든 게임이 함께 쓰는 한 벌의 스타일입니다.
+   - 위치: 머리말의 맨 앞(좌측 상단)
+   - 생김새: 집 아이콘 + "전체 게임" 알약. 좁은 화면의 게임 HUD에서는 "전체"
+   - 색은 페이지 톤에 맞춰 <a data-tone="...">로 고릅니다.
+   ===================================================================== */
+
+.portal-exit {
+  --pe-bg: #fffdf8;
+  --pe-ink: #4a4038;
+  --pe-line: rgba(90, 68, 48, .18);
+  --pe-shadow: 0 2px 8px rgba(90, 68, 48, .12);
+  --pe-focus: #c2453f;
+
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 12px 0 10px;
+  border-radius: 99px;
+  border: 1px solid var(--pe-line);
+  background: var(--pe-bg);
+  color: var(--pe-ink);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -.2px;
+  white-space: nowrap;
+  text-decoration: none;
+  box-shadow: var(--pe-shadow);
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: transform .14s ease, box-shadow .16s ease, background .16s ease;
+}
+.portal-exit .pe-ico {
+  display: block;
+  width: 14px;
+  height: 14px;
+  flex: none;
+  opacity: .85;
+}
+.portal-exit .pe-short { display: none; }
+.portal-exit:hover { transform: translateY(-1px); }
+.portal-exit:active { transform: scale(.96); }
+.portal-exit:focus-visible { outline: 2px solid var(--pe-focus); outline-offset: 2px; }
+
+/* 게임 HUD처럼 머리말이 꽉 찬 곳 — 한 뼘 작게, 같은 자리 */
+.portal-exit.is-compact {
+  height: 30px;
+  padding: 0 10px 0 9px;
+  gap: 4px;
+  font-size: 11px;
+}
+.portal-exit.is-compact .pe-ico { width: 13px; height: 13px; opacity: .8; }
+@media (max-width: 374px) {
+  .portal-exit.is-compact .pe-full { display: none; }
+  .portal-exit.is-compact .pe-short { display: inline; }
+}
+
+/* 목록·스테이지 선택 화면 머리말 위 — 브랜드보다 한 줄 먼저, 좌측 상단 */
+.portal-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  margin: 0 0 10px;
+}
+
+/* 게임 화면 머리말 바로 위 — HUD가 이미 꽉 찬 게임에서 쓰는 제자리 */
+.portal-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding: calc(env(safe-area-inset-top, 0px) + 8px) 12px 2px;
+}
+
+/* ------------------------------- 페이지별 색 ------------------------------- */
+/* 십자수 — 하늘빛 바탕, 남색 잉크 */
+.portal-exit[data-tone="navy"] {
+  --pe-bg: #ffffff;
+  --pe-ink: #2c4a72;
+  --pe-line: rgba(64, 104, 160, .22);
+  --pe-shadow: 0 3px 10px rgba(64, 104, 160, .14);
+  --pe-focus: #2f6bbd;
+}
+
+/* 보석 십자수 — 밤빛 보라 바탕 */
+.portal-exit[data-tone="violet"] {
+  --pe-bg: rgba(255, 255, 255, .08);
+  --pe-ink: #f0eaff;
+  --pe-line: rgba(190, 168, 255, .3);
+  --pe-shadow: 0 2px 10px rgba(5, 2, 16, .4);
+  --pe-focus: #a78bfa;
+}
+
+/* 룬브레이크 — 어두운 보라 바탕, 금빛 */
+.portal-exit[data-tone="gold"] {
+  --pe-bg: rgba(255, 255, 255, .06);
+  --pe-ink: #f2d493;
+  --pe-line: rgba(232, 180, 81, .38);
+  --pe-shadow: 0 2px 10px rgba(0, 0, 0, .28);
+  --pe-focus: #e8b451;
+}
+
+/* 머지 킹덤 — 진한 갈색 바탕, 금빛 */
+.portal-exit[data-tone="amber"] {
+  --pe-bg: rgba(255, 255, 255, .07);
+  --pe-ink: #f4d79a;
+  --pe-line: rgba(240, 207, 126, .4);
+  --pe-shadow: 0 2px 8px rgba(0, 0, 0, .35);
+  --pe-focus: #f0cf7e;
+}
+
+/* 워터 소트 · 화살표 퍼즐 — 크림 바탕, 회청색 잉크 */
+.portal-exit[data-tone="cream"] {
+  --pe-bg: rgba(255, 255, 255, .92);
+  --pe-ink: #4f5b66;
+  --pe-line: rgba(120, 140, 165, .24);
+  --pe-shadow: 0 2px 10px rgba(80, 100, 130, .12);
+  --pe-focus: #4a7bdc;
+}
+
+/* 수박 합치기 — 크림 바탕, 갈색 잉크 */
+.portal-exit[data-tone="melon"] {
+  --pe-bg: #fffaf1;
+  --pe-ink: #7a4f22;
+  --pe-line: rgba(160, 120, 60, .26);
+  --pe-shadow: 0 2px 10px rgba(140, 100, 40, .14);
+  --pe-focus: #b8611c;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portal-exit { transition: none; }
+  .portal-exit:hover { transform: none; }
+}

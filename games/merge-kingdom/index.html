@@ -9,8 +9,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%232c1d10'/%3E%3Cpath d='M22 72V44l8-14 8 14v28z' fill='%23c9a05a'/%3E%3Cpath d='M46 72V32l8-14 8 14v40z' fill='%23e0b06a'/%3E%3Cpath d='M70 72V48l8-12 8 12v24z' fill='%23c9a05a'/%3E%3Cpath d='M16 72h72v6H16z' fill='%23f0cf7e'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="styles.css?v=20261212f">
+<link rel="stylesheet" href="styles.css?v=20261212g">
 <link rel="stylesheet" href="../../invite.css?v=20261213a">
+<link rel="stylesheet" href="../../exit.css?v=20261213a">
 </head>
 <body>
 
@@ -24,6 +25,14 @@
 <div id="app" class="app">
 
   <!-- ============================== 상단 HUD ============================== -->
+  <!-- 좌측 상단 — 어느 화면에서나 같은 자리의 전체 게임 링크 -->
+  <div class="portal-bar">
+    <a class="portal-exit" data-tone="amber" href="../../" aria-label="Play.hancum 전체 게임으로" title="전체 게임으로">
+      <svg class="pe-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
+      <span class="pe-full">전체 게임</span><span class="pe-short">전체</span>
+    </a>
+  </div>
+
   <header class="hud">
     <div class="hud-l">
       <div class="crest" aria-hidden="true">

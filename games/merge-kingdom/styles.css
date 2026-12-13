@@ -68,6 +68,16 @@ canvas { display: block; }
 }
 
 /* ============================== HUD ============================== */
+/* 머리말 위 — 전체 게임 링크 한 줄(같은 갈색 톤) */
+.portal-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding: calc(env(safe-area-inset-top, 0px) + 7px) 10px 5px;
+  background: linear-gradient(#4a3218, #432c14);
+}
+.portal-bar + .hud { padding-top: 0; }
 .hud {
   flex: 0 0 auto;
   height: 58px;

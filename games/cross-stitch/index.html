@@ -9,14 +9,22 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>십자수 — 숫자로 놓는 한 땀</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23f7f1e6'/%3E%3Cpath d='M30 30 L70 70 M70 30 L30 70' stroke='%23c2453f' stroke-width='12' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="styles.css?v=20261213a">
+<link rel="stylesheet" href="styles.css?v=20261213b">
 <link rel="stylesheet" href="../../invite.css?v=20261213a">
+<link rel="stylesheet" href="../../exit.css?v=20261213a">
 </head>
 <body>
 
 <!-- ============================== 목록 화면 ============================== -->
 <main id="gallery" class="screen">
   <header class="gallery-head">
+    <!-- 좌측 상단 — 어느 화면에서나 같은 자리, 같은 모양 -->
+    <div class="portal-row">
+      <a class="portal-exit" data-tone="navy" href="../../" aria-label="Play.hancum 전체 게임으로 돌아가기" title="전체 게임으로 돌아가기">
+        <svg class="pe-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
+        <span class="pe-full">전체 게임</span><span class="pe-short">전체</span>
+      </a>
+    </div>
     <div class="brand-row">
       <div class="brand">
         <span class="brand-mark" aria-hidden="true">🧵</span>
@@ -30,10 +38,6 @@
           <span class="invite-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.6 13.4a4.5 4.5 0 0 0 6.4 0l2.2-2.2a4.5 4.5 0 0 0-6.4-6.4L11.6 6"/><path d="M13.4 10.6a4.5 4.5 0 0 0-6.4 0l-2.2 2.2a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/></svg></span>
           <span class="invite-label">친구에게 초대하기</span>
         </button>
-        <a class="home-btn" href="../../" aria-label="Play.hancum 전체 게임으로 돌아가기">
-          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
-          <span>전체 게임</span>
-        </a>
       </div>
     </div>
     <div id="resumeCard" class="resume-card hidden">
@@ -105,6 +109,10 @@
 <!-- ============================== 게임 화면 ============================== -->
 <main id="game" class="screen game hidden">
   <header class="hud">
+    <a class="portal-exit is-compact" data-tone="navy" href="../../" aria-label="Play.hancum 전체 게임으로 돌아가기" title="전체 게임으로 돌아가기">
+      <svg class="pe-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
+      <span class="pe-full">전체 게임</span><span class="pe-short">전체</span>
+    </a>
     <button id="btnBack" class="icon-btn" aria-label="목록으로">←</button>
     <div class="progress-wrap">
       <div class="progress-track"><span id="progressFill"></span></div>
