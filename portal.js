@@ -1213,6 +1213,58 @@
       }
     }
 
+    /* 귀여운 표정 — 게임 속 과일 캐릭터와 같은 얼굴 */
+    function kface(x, y, r, eyeKind) {
+      var ex = r * 0.30;
+      var ink = '#3A2016';
+      var i, px;
+
+      // 발그레한 볼
+      for (i = 0; i < 2; i++) {
+        px = x + (i ? 1 : -1) * ex * 1.55;
+        var bg = ctx.createRadialGradient(px, y + r * 0.22, 0, px, y + r * 0.22, r * 0.18);
+        bg.addColorStop(0, 'rgba(255,124,138,.40)');
+        bg.addColorStop(1, 'rgba(255,96,116,0)');
+        ctx.fillStyle = bg;
+        ctx.beginPath();
+        ctx.ellipse(px, y + r * 0.22, r * 0.18, r * 0.12, 0, 0, TAU);
+        ctx.fill();
+      }
+
+      if (eyeKind === 'happy') {
+        for (i = 0; i < 2; i++) {
+          px = x + (i ? 1 : -1) * ex;
+          ctx.beginPath();
+          ctx.arc(px, y + r * 0.03, r * 0.13, Math.PI * 1.10, Math.PI * 1.90);
+          ctx.strokeStyle = ink;
+          ctx.lineWidth = Math.max(1, r * 0.06);
+          ctx.lineCap = 'round';
+          ctx.stroke();
+        }
+      } else {
+        for (i = 0; i < 2; i++) {
+          px = x + (i ? 1 : -1) * ex;
+          ctx.beginPath();
+          ctx.ellipse(px, y, r * 0.125, r * 0.155, 0, 0, TAU);
+          ctx.fillStyle = ink;
+          ctx.fill();
+          ctx.beginPath();
+          ctx.ellipse(px - r * 0.038, y - r * 0.055, r * 0.05, r * 0.058, -0.25, 0, TAU);
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fill();
+        }
+      }
+
+      // 입
+      ctx.beginPath();
+      ctx.moveTo(x - r * 0.11, y + r * 0.26);
+      ctx.quadraticCurveTo(x, y + r * 0.42, x + r * 0.11, y + r * 0.26);
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = Math.max(1, r * 0.055);
+      ctx.lineCap = 'round';
+      ctx.stroke();
+    }
+
     function cherry(x, y, r) {
       stem(x, y - r * 0.86, r * 0.62, Math.max(1.2, r * 0.06), '#5E3A20', -r * 0.16);
       stem(x, y - r * 0.86, r * 0.54, Math.max(1, r * 0.05), '#6E4627', r * 0.26);
@@ -1326,17 +1378,24 @@
       roundRect(ctx, ix, iy, iw, ih, W * 0.035);
       ctx.clip();
       melon(W * 0.28, H * 0.685, W * 0.125);
+      kface(W * 0.28, H * 0.685 - W * 0.006, W * 0.125, 'happy');
       peach(W * 0.47, H * 0.73, W * 0.105);
+      kface(W * 0.47, H * 0.73 - W * 0.004, W * 0.105);
       watermelon(W * 0.665, H * 0.73, W * 0.175);
+      kface(W * 0.665, H * 0.73 + W * 0.004, W * 0.175);
       tangerine(W * 0.215, H * 0.805, W * 0.077);
+      kface(W * 0.215, H * 0.805 - W * 0.003, W * 0.077, 'happy');
       apple(W * 0.37, H * 0.825, W * 0.095);
+      kface(W * 0.37, H * 0.825, W * 0.095);
       grape(W * 0.795, H * 0.818, W * 0.072);
       strawberry(W * 0.13, H * 0.852, W * 0.062);
+      kface(W * 0.13, H * 0.848, W * 0.058);
       cherry(W * 0.53, H * 0.862, W * 0.05);
       ctx.restore();
 
       // 떨어지는 체리
       cherry(dropX, dropY + bob, W * 0.055);
+      kface(dropX, dropY + bob - W * 0.004, W * 0.052);
 
       // 반짝
       ctx.save();

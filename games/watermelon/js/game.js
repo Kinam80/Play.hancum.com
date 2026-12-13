@@ -49,10 +49,10 @@
 
   /* ------------------------------------------------------------ 과일 뽑기 */
   var bag = [];
+  var SPAWN_POOL = [1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 5];   // 1~5단계만, 작은 과일일수록 자주
   function pickTier() {
     if (!bag.length) {
-      // 작은 과일이 더 자주
-      var pool = [1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 5];
+      var pool = SPAWN_POOL.slice(0);
       for (var i = 0; i < pool.length; i++) bag.push(pool[i]);
       for (var j = bag.length - 1; j > 0; j--) {
         var k = Math.floor(Math.random() * (j + 1));
@@ -272,7 +272,7 @@
     if (!force && !G.dirty) return;
     G.dirty = false;
     WM.store.save({
-      v: 1,
+      v: 2,
       score: G.score,
       best: G.best,
       biggest: G.biggest,

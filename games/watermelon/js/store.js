@@ -10,9 +10,11 @@
 
   var WM = global.WM = global.WM || {};
 
-  var LS_KEY = 'wm.save.v1';
+  var LS_KEY = 'wm.save.v2';        // 과일 크기가 바뀌면 판은 새 키로 (최고 점수는 그대로)
   var LS_BEST = 'wm.best.v1';
   var LS_MUTE = 'wm.muted.v1';
+  var SAVE_V = 2;
+  var LEGACY_BOARD_KEYS = ['wm.save.v1'];
   var DB_NAME = 'wm.db';
   var DB_STORE = 'save';
   var IDB_KEY = 'board';
@@ -76,8 +78,16 @@
 
       try {
         var raw = global.localStorage.getItem(LS_KEY);
-        if (raw) S.memory = JSON.parse(raw);
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          S.memory = (parsed && parsed.v === SAVE_V) ? parsed : null;
+        }
       } catch (e) { S.memory = null; }
+
+      // 예전 판(과일 크기가 다른 시절)은 지운다. 최고 점수는 따로 남아 있다.
+      for (var i = 0; i < LEGACY_BOARD_KEYS.length; i++) {
+        try { global.localStorage.removeItem(LEGACY_BOARD_KEYS[i]); } catch (e2) { /* ignore */ }
+      }
 
       try {
         S.muted = global.localStorage.getItem(LS_MUTE) === '1';
@@ -95,7 +105,7 @@
     recover: function () {
       if (S.memory) return Promise.resolve(S.memory);
       return idbGet().then(function (v) {
-        if (v && typeof v === 'object') {
+        if (v && typeof v === 'object' && v.v === SAVE_V) {
           S.memory = v;
           try { global.localStorage.setItem(LS_KEY, JSON.stringify(v)); } catch (e) { /* ignore */ }
           return v;

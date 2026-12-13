@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23f7efe0'/%3E%3Ccircle cx='50' cy='54' r='32' fill='%232e9e4b'/%3E%3Cpath d='M18 54a32 32 0 0 0 64 0z' fill='%23e2354a'/%3E%3Cpath d='M42 54l3-4 3 4 3-4 3 4 3-4 3 4' fill='none' stroke='%23251c15' stroke-width='2.4'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="styles.css?v=20261213a">
+<link rel="stylesheet" href="styles.css?v=20261213b">
 </head>
 <body>
 
@@ -67,7 +67,6 @@
       </div>
     </div>
 
-    <div class="evo" id="evoStrip" aria-label="합치기 순서: 체리에서 수박까지"></div>
   </header>
 
   <!-- ================================ 판 ================================ -->
@@ -82,8 +81,8 @@
 
   <!-- ================================ 아래 ================================ -->
   <footer class="foot">
-    <p class="foot-hint"><b>같은 과일</b>끼리 닿으면 합쳐져요</p>
-    <p class="foot-range"><span>체리</span>→<span>수박</span></p>
+    <div class="evo" id="evoStrip" aria-label="합치기 순서: 체리에서 수박까지"></div>
+    <p class="foot-hint"><b>같은 과일</b>끼리 닿으면 합쳐져요<span class="foot-range">체리 → 수박</span></p>
   </footer>
 
   <!-- ================================ 게임 오버 ================================ -->
@@ -131,12 +130,12 @@
 
 <noscript><div class="noscript">수박 합치기를 즐기려면 자바스크립트를 켜 주세요.</div></noscript>
 
-<script src="js/fruits.js?v=20261213a" defer></script>
-<script src="js/audio.js?v=20261213a" defer></script>
-<script src="js/store.js?v=20261213a" defer></script>
-<script src="js/physics.js?v=20261213a" defer></script>
-<script src="js/game.js?v=20261213a" defer></script>
-<script src="js/ui.js?v=20261213a" defer></script>
-<script src="js/main.js?v=20261213a" defer></script>
+<script src="js/fruits.js?v=20261213b" defer></script>
+<script src="js/audio.js?v=20261213b" defer></script>
+<script src="js/store.js?v=20261213b" defer></script>
+<script src="js/physics.js?v=20261213b" defer></script>
+<script src="js/game.js?v=20261213b" defer></script>
+<script src="js/ui.js?v=20261213b" defer></script>
+<script src="js/main.js?v=20261213b" defer></script>
 </body>
 </html>

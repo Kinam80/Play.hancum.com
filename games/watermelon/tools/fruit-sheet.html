@@ -1,33 +1,58 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8">
+<title>수박 합치기 — 과일 그림 확인</title>
 <style>
-  body{margin:0;background:#f7efe0;font-family:system-ui,sans-serif}
-  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:10px;width:760px}
+  body{margin:0;background:#f7efe0;font-family:system-ui,sans-serif;color:#5b4227}
+  h2{font-size:13px;margin:14px 10px 4px;letter-spacing:-.02em}
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:0 10px;width:760px}
   .cell{background:#fffaf0;border-radius:12px;padding:6px;text-align:center}
   canvas{width:100%;height:150px;display:block}
   p{margin:2px 0 0;font-size:11px;font-weight:800;color:#5b4227}
   .big{width:760px;padding:10px;display:flex;justify-content:space-between;align-items:flex-end}
   .big canvas{width:230px;height:230px}
+  .sizes{display:flex;gap:10px;flex-wrap:wrap;padding:0 10px;width:760px;align-items:flex-end}
+  .size{background:#FDF1CC;border-radius:10px;padding:6px;text-align:center;font-size:10px;font-weight:800}
+  .size canvas{display:block;margin:0 auto}
 </style></head><body>
+<h2>1) 같은 크기로 그려 보기 (그림 비교용)</h2>
 <div class="grid" id="g"></div>
+<h2>2) 실제 게임 크기 (반지름 그대로)</h2>
+<div class="sizes" id="sizes"></div>
+<h2>3) 큰 그림</h2>
 <div class="big" id="b"></div>
 <script src="../js/fruits.js"></script>
 <script>
-  var g=document.getElementById('g');
-  for(var t=1;t<=11;t++){
-    var c=document.createElement('div');c.className='cell';
-    var cv=document.createElement('canvas');cv.width=300;cv.height=300;
-    var p=document.createElement('p');p.textContent=t+' '+WM.FRUITS[t].name;
-    c.appendChild(cv);c.appendChild(p);g.appendChild(c);
-    var x=cv.getContext('2d');x.fillStyle='#fffaf0';x.fillRect(0,0,300,300);
-    WM.drawSprite(x,t,150,150,110,0);
+  var g = document.getElementById('g');
+  for (var t = 1; t <= 11; t++) {
+    var c = document.createElement('div'); c.className = 'cell';
+    var cv = document.createElement('canvas'); cv.width = 300; cv.height = 300;
+    var p = document.createElement('p'); p.textContent = t + ' ' + WM.FRUITS[t].name;
+    c.appendChild(cv); c.appendChild(p); g.appendChild(c);
+    var x = cv.getContext('2d'); x.fillStyle = '#fffaf0'; x.fillRect(0, 0, 300, 300);
+    WM.drawSprite(x, t, 150, 150, 110, 0);
   }
-  var bb=document.getElementById('b');
-  [1,2,3,5,8,11].forEach(function(t){
-    var cv=document.createElement('canvas');cv.width=340;cv.height=340;
-    var x=cv.getContext('2d');x.fillStyle='#fff8ea';x.fillRect(0,0,340,340);
-    WM.drawSprite(x,t,170,170,125,0);
-    bb.appendChild(cv);
+
+  var sizes = document.getElementById('sizes');
+  for (var t2 = 1; t2 <= 11; t2++) {
+    var r = WM.FRUITS[t2].r;
+    var d = document.createElement('div'); d.className = 'size';
+    var cv2 = document.createElement('canvas');
+    var px = Math.round(r * 2 * WM.FRUIT_PAD);
+    cv2.width = px; cv2.height = px;
+    cv2.style.width = px + 'px'; cv2.style.height = px + 'px';
+    var x2 = cv2.getContext('2d');
+    WM.drawSprite(x2, t2, px / 2, px / 2, r, 0);
+    d.appendChild(cv2);
+    var q = document.createElement('div'); q.textContent = t2 + ' ' + WM.FRUITS[t2].name + ' r' + r;
+    d.appendChild(q); sizes.appendChild(d);
+  }
+
+  var bb = document.getElementById('b');
+  [1, 2, 3, 5, 8, 11].forEach(function (t3) {
+    var cv3 = document.createElement('canvas'); cv3.width = 340; cv3.height = 340;
+    var x3 = cv3.getContext('2d'); x3.fillStyle = '#fff8ea'; x3.fillRect(0, 0, 340, 340);
+    WM.drawSprite(x3, t3, 170, 170, 125, 0);
+    bb.appendChild(cv3);
   });
 </script>
 </body></html>
