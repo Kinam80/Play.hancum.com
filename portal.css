@@ -188,6 +188,15 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-
   .visit-pill .visit-k{margin-right:3px}
 }
 
+/* 방문자 수 + 친구에게 초대하기 (한 줄에 나란히, 좁으면 자연스럽게 줄바꿈) */
+.hero-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:14px}
+.hero-actions .visit-pill{margin:0}
+.hero-actions .invite-btn{padding:9px 15px 9px 13px}
+@media (max-width:520px){
+  .hero-actions{gap:7px;margin-top:12px}
+  .hero-actions .invite-btn{padding:8px 13px 8px 11px;font-size:12px}
+}
+
 /* ------------------------------- 목록 머리 ------------------------------- */
 .catalog{padding-top:clamp(10px,2.6vw,22px)}
 .catalog-head{

@@ -727,3 +727,9 @@ canvas { display: block; }
   .prod-art, .prod-art canvas { width: 34px; height: 34px; }
   .tabbar { height: 50px; }
 }
+
+/* 친구에게 초대하기 버튼이 HUD 오른쪽에 들어와도 좁은 화면에서 넘치지 않도록 여백만 살짝 조인다 */
+@media (max-width: 430px) {
+  .hud { gap: 4px; padding-left: 8px; padding-right: 8px; }
+  .hud-r { gap: 4px; }
+}
