@@ -22,6 +22,7 @@
       n: s.n,
       colors: s.c,
       empties: s.e,
+      add: (typeof s.a === 'number' ? s.a : 2),
       par: s.p,
       bottles: bottles
     };
