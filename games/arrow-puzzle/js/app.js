@@ -12,12 +12,14 @@
   var cv, ctx, wrap;
   var elHudStage, elHudChapter, elHudLeft, elHudMiss, elHudMissWrap;
   var elTip, elFit, elToast, elLive, elPill, elPraise;
-  var btnList, btnHint, btnUndo, btnRestart, btnSound, btnFit;
+  var btnList, btnHint, btnUndo, btnRestart, btnSound, btnFit, hintCount;
   var sheet, sheetScrim, sheetList, chapterStrip, clearCount, btnCloseSheet;
   var clearScrim, clearStage, clearStars, clearRecord, clearShape, clearEyebrow;
   var btnNext, btnClearAgain, btnClearList;
 
   var W = 0, H = 0, dpr = 1, cellBase = 24, paper = null;
+
+  var HINT_MAX = 3;              /* 스테이지마다 쓸 수 있는 힌트 횟수 */
 
   var S = {
     n: 1,
@@ -30,6 +32,7 @@
     nudges: {},           // id -> {t0, dur}
     parts: [],
     hint: { id: -1, until: 0 },
+    hintsLeft: HINT_MAX,
     mistakes: 0,
     taps: 0,
     combo: 1,
@@ -422,6 +425,8 @@
     S.nudges = {};
     S.parts = [];
     S.hint = { id: -1, until: 0 };
+    S.hintsLeft = HINT_MAX;
+    refreshHintButton();
     S.mistakes = 0;
     S.taps = 0;
     S.combo = 1;
@@ -476,6 +481,11 @@
       S.taps = keepRemoved.taps || 0;
       updateHud();
     }
+    /* 판 도중 저장본이면 남은 힌트 횟수도 그대로 이어진다 */
+    if (keepRemoved && keepRemoved.n === S.n && typeof keepRemoved.hintsLeft === 'number') {
+      S.hintsLeft = clamp(keepRemoved.hintsLeft, 0, HINT_MAX);
+      refreshHintButton();
+    }
     fitBoard();
     elTip.classList.toggle('gone', S.removed.length > 0);
     elTip.textContent = S.removed.length ? '' : '화살표를 눌러 앞길이 트인 것부터 빼내세요';
@@ -487,7 +497,8 @@
     var s = APStore.get();
     s.current = S.n;
     s.unlocked = Math.max(s.unlocked || 1, S.n);
-    s.inProgress = { n: S.n, removed: S.removed.slice(), mistakes: S.mistakes, taps: S.taps };
+    s.inProgress = { n: S.n, removed: S.removed.slice(), mistakes: S.mistakes, taps: S.taps,
+                     hintsLeft: S.hintsLeft };
     APStore.save(s);
   }
 
@@ -631,17 +642,37 @@
     announce('스테이지 ' + S.n + ' 다시 시작');
   }
 
+  /* 힌트는 스테이지마다 3번. 같은 화살표를 다시 짚어 주는 것은 횟수를 쓰지 않는다. */
   function useHint() {
-    if (S.cleared) return;
+    if (S.cleared || S.hintsLeft <= 0) return;
     var pick = -1;
     for (var id = 0; id < S.stage.arrows.length; id++) {
       if (S.alive[id] && isFree(id)) { pick = id; break; }
     }
     if (pick < 0) return;
-    S.hint = { id: pick, until: nowMs() + 2600 };
+    var now = nowMs();
+    var again = (S.hint.id === pick && now < S.hint.until);
+    S.hint = { id: pick, until: now + 2600 };
+    if (!again) {
+      S.hintsLeft--;
+      saveProgress();
+      refreshHintButton();
+    }
     if (window.APSfx) APSfx.hint();
-    toast('지금 빠져나갈 수 있는 화살표예요');
+    if (again) toast('같은 화살표예요');
+    else if (S.hintsLeft > 0) toast('지금 빠져나갈 수 있는 화살표예요 · 힌트 ' + S.hintsLeft + '번 남았어요');
+    else toast('힌트를 다 썼어요 (3번)');
     dirty = true;
+  }
+
+  function refreshHintButton() {
+    if (!btnHint) return;
+    var out = S.hintsLeft <= 0;
+    if (hintCount) hintCount.textContent = S.hintsLeft;
+    btnHint.disabled = out;
+    btnHint.classList.toggle('out', out);
+    btnHint.setAttribute('aria-label', out ? '힌트를 모두 썼습니다'
+      : '힌트 — 이 판에서 ' + S.hintsLeft + '번 더 쓸 수 있어요');
   }
 
   /* ---------------------------------------------------------- 스테이지 완료 */
@@ -661,7 +692,7 @@
     s.unlocked = Math.max(s.unlocked || 1, Math.min(APGen.TOTAL, S.n + 1));
     s.current = Math.min(APGen.TOTAL, S.n + 1);
     s.plays = (s.plays || 0) + 1;
-    s.inProgress = { n: s.current, removed: [], mistakes: 0, taps: 0 };
+    s.inProgress = { n: s.current, removed: [], mistakes: 0, taps: 0, hintsLeft: HINT_MAX };
     APStore.save(s);
 
     clearStage.textContent = S.n;
@@ -1038,6 +1069,7 @@
     elHudLeft = $('hudLeft'); elHudMiss = $('hudMiss'); elHudMissWrap = $('hudMissWrap');
     elTip = $('boardTip'); elFit = $('btnFit'); elToast = $('toast'); elLive = $('live');
     btnList = $('btnList'); btnHint = $('btnHint'); btnUndo = $('btnUndo');
+    hintCount = $('hintCount');
     btnRestart = $('btnRestart'); btnSound = $('btnSound'); btnFit = $('btnFit');
     sheet = $('stageSheet'); sheetScrim = $('sheetScrim'); sheetList = $('stageList');
     chapterStrip = $('chapterStrip'); clearCount = $('clearCount'); btnCloseSheet = $('btnCloseSheet');
@@ -1077,7 +1109,7 @@
         n: S.n, w: S.stage.w, h: S.stage.h, shape: S.stage.shape,
         arrows: S.stage.arrows.length, alive: S.alive.slice(),
         remaining: remaining(), mistakes: S.mistakes, taps: S.taps,
-        cleared: S.cleared, zoom: S.zoom
+        cleared: S.cleared, zoom: S.zoom, hintsLeft: S.hintsLeft
       };
     },
     screenPoint: function (x, y) {
