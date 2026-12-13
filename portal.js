@@ -1630,6 +1630,187 @@
     });
   }
 
+  /* ------------------------------------------------------------ 캔버스: 보석 십자수 */
+  function easeOutBack(t) {
+    var c1 = 1.70158, c3 = c1 + 1;
+    return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+  }
+
+  function paintGemThumb(canvas, spec, animate) {
+    if (!canvas || !spec || !spec.grid) return;
+    var rect = canvas.getBoundingClientRect();
+    var W = Math.max(2, Math.round(rect.width));
+    var H = Math.max(2, Math.round(rect.height));
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    var ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    var cell = Math.min(W * 0.78 / spec.w, H * 0.84 / spec.h);
+    var ox = (W - cell * spec.w) / 2, oy = (H - cell * spec.h) / 2;
+    var mx = spec.w / 2, my = spec.h / 2;
+
+    var cells = [], maxDelay = 0;
+    for (var i = 0; i < spec.grid.length; i++) {
+      var code = spec.grid.charCodeAt(i);
+      var num = code >= 48 && code <= 57 ? code - 48 : (code >= 97 && code <= 122 ? code - 87 : 0);
+      if (!num || !spec.colors[num - 1]) continue;
+      var gx = i % spec.w, gy = (i / spec.w) | 0;
+      var dist = Math.hypot(gx - mx, gy - my);
+      var delay = 130 + dist * 32;
+      if (delay > maxDelay) maxDelay = delay;
+      cells.push({ x: gx, y: gy, hex: spec.colors[num - 1], delay: delay });
+    }
+
+    function star(x, y, R, a) {
+      var r = R * 0.15;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.beginPath();
+      ctx.moveTo(0, -R);
+      ctx.quadraticCurveTo(r, -r, R, 0);
+      ctx.quadraticCurveTo(r, r, 0, R);
+      ctx.quadraticCurveTo(-r, r, -R, 0);
+      ctx.quadraticCurveTo(-r, -r, 0, -R);
+      ctx.closePath();
+      var g = ctx.createRadialGradient(0, 0, 0, 0, 0, R);
+      g.addColorStop(0, 'rgba(255,255,255,' + a + ')');
+      g.addColorStop(0.4, 'rgba(236,228,255,' + (a * 0.55) + ')');
+      g.addColorStop(1, 'rgba(220,205,255,0)');
+      ctx.fillStyle = g;
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function gem(px, py, s, hex, sc, alpha) {
+      var cx = px + s / 2, cy = py + s / 2;
+      var r = s * 0.46 * sc;
+      if (r <= 0.2) return;
+
+      // 흰 스파클 칸은 보석 대신 작은 별로 (반짝이는 포인트)
+      if (String(hex).toLowerCase() === '#ffffff') {
+        star(cx, cy, s * 0.42, 0.95 * alpha);
+        return;
+      }
+
+      ctx.beginPath();
+      for (var k = 0; k < 8; k++) {
+        var a = Math.PI / 8 + k * Math.PI / 4;
+        var x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
+        if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      var g = ctx.createRadialGradient(cx - r * 0.34, cy - r * 0.38, r * 0.05, cx, cy, r * 1.06);
+      g.addColorStop(0, shade(hex, 0.62));
+      g.addColorStop(0.44, shade(hex, 0.16));
+      g.addColorStop(1, shade(hex, -0.30));
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = g;
+      ctx.fill();
+      // 여섯 면의 명암 — 작은 크기에서도 보석으로 읽히게
+      if (s > 8 && sc > 0.6) {
+        ctx.save();
+        ctx.clip();
+        for (var f = 0; f < 8; f++) {
+          var a1 = Math.PI / 8 + f * Math.PI / 4, a2 = a1 + Math.PI / 4;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.lineTo(cx + Math.cos(a1) * r, cy + Math.sin(a1) * r);
+          ctx.lineTo(cx + Math.cos(a2) * r, cy + Math.sin(a2) * r);
+          ctx.closePath();
+          ctx.fillStyle = (f % 2) ? 'rgba(255,255,255,.12)' : 'rgba(14,6,36,.10)';
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+      ctx.strokeStyle = 'rgba(8,4,20,.32)';
+      ctx.lineWidth = Math.max(0.6, s * 0.028);
+      ctx.stroke();
+      if (s > 7 && sc > 0.55) {
+        ctx.beginPath();
+        ctx.ellipse(cx - r * 0.27, cy - r * 0.33, r * 0.27, r * 0.10, -0.65, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255,255,255,.85)';
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    var sparkles = [[0.2, 0.22, 1.05], [0.79, 0.18, 0.85], [0.85, 0.62, 0.95], [0.28, 0.8, 0.8], [0.58, 0.44, 0.9], [0.44, 0.12, 0.7]];
+
+    function frame(t) {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+
+      var bg = ctx.createLinearGradient(0, 0, W * 0.4, H);
+      bg.addColorStop(0, '#261c48');
+      bg.addColorStop(0.55, '#1a1334');
+      bg.addColorStop(1, '#110b22');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+
+      var glow = ctx.createRadialGradient(W * 0.5, H * 0.32, 2, W * 0.5, H * 0.32, Math.max(W, H) * 0.62);
+      glow.addColorStop(0, 'rgba(139,92,246,.36)');
+      glow.addColorStop(0.5, 'rgba(139,92,246,.10)');
+      glow.addColorStop(1, 'rgba(139,92,246,0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, W, H);
+
+      for (var b = 0; b < 9; b++) {
+        var bx = ((b * 37 + 11) % 100) / 100 * W;
+        var by = ((b * 61 + 7) % 100) / 100 * H;
+        ctx.beginPath();
+        ctx.arc(bx, by, (b % 4) * 0.55 + 0.7, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(220,205,255,.20)';
+        ctx.fill();
+      }
+
+      ctx.save();
+      ctx.shadowColor = 'rgba(4,2,14,.6)';
+      ctx.shadowBlur = 16;
+      ctx.shadowOffsetY = 7;
+      ctx.fillStyle = 'rgba(10,6,24,.5)';
+      roundRect(ctx, ox - 4, oy - 4, cell * spec.w + 8, cell * spec.h + 8, 12);
+      ctx.fill();
+      ctx.restore();
+
+      for (var k = 0; k < cells.length; k++) {
+        var c = cells[k];
+        var p = clamp((t - c.delay) / 250, 0, 1);
+        if (p <= 0) continue;
+        var e = easeOutBack(clamp(p, 0, 1));
+        var sc = 0.32 + 0.68 * clamp(e, 0, 1.15);
+        if (p < 0.5) {
+          var cx = ox + (c.x + 0.5) * cell, cy = oy + (c.y + 0.5) * cell;
+          ctx.beginPath();
+          ctx.arc(cx, cy, cell * (0.55 + p * 0.7), 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(255,255,255,' + ((1 - p / 0.5) * 0.66) + ')';
+          ctx.lineWidth = 1.1;
+          ctx.stroke();
+        }
+        gem(ox + c.x * cell, oy + c.y * cell, cell, c.hex, sc, Math.min(1, p * 2.4));
+      }
+
+      for (var s2 = 0; s2 < sparkles.length; s2++) {
+        var ph = (t / 900 + s2 * 0.37) * Math.PI * 2;
+        var a2 = 0.18 + 0.62 * Math.abs(Math.sin(ph));
+        star(sparkles[s2][0] * W, sparkles[s2][1] * H,
+          cell * sparkles[s2][2] * (0.72 + 0.28 * Math.abs(Math.sin(ph))), a2);
+      }
+    }
+
+    if (!animate) { frame(1e9); return; }
+    var start = 0;
+    var total = Math.max(maxDelay + 420, 1700);
+    function tick(ts) {
+      if (!start) start = ts;
+      var t = ts - start;
+      frame(t);
+      if (t < total) requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  }
+
   function paintSoonThumb(canvas) {
     if (!canvas) return;
     var rect = canvas.getBoundingClientRect();
@@ -1804,11 +1985,13 @@
     var live = GAMES.filter(function (g) { return g.status === 'live'; });
     var total = { done: 0, active: 0, stitches: 0, pct: 0 };
 
+    var gemGems = 0;
     live.forEach(function (g) {
       var p = readProgress(g);
       total.done += p.done;
       total.active += p.active;
-      total.stitches += p.stitches;
+      if (g.progress && g.progress.unit === 'gem') gemGems += p.stitches;
+      else total.stitches += p.stitches;
     });
 
     var html = '';
@@ -1824,6 +2007,9 @@
       html += '<span class="chip">설치 없이 바로</span>';
       html += '<span class="chip">진행 자동 저장</span>';
       html += '<span class="chip">모바일 OK</span>';
+    }
+    if (gemGems > 0) {
+      html += '<span class="chip accent">💎 박은 보석 <b>' + fmt(gemGems) + '</b></span>';
     }
     var rq = readRuneQuick();
     if (rq && rq.cleared) {
@@ -1845,6 +2031,7 @@
       else if (item.game.preview && item.game.preview.kind === 'merge-kingdom') paintMergeThumb(item.canvas, animate);
       else if (item.game.preview && item.game.preview.kind === 'water-sort') paintWaterThumb(item.canvas, animate);
       else if (item.game.preview && item.game.preview.kind === 'watermelon') paintWatermelonThumb(item.canvas, animate);
+      else if (item.game.preview && item.game.preview.kind === 'gem-stitch') paintGemThumb(item.canvas, item.game.preview, animate);
       else if (item.game.preview && item.game.preview.kind === 'arrow-puzzle') paintArrowThumb(item.canvas, animate);
       else paintStitchThumb(item.canvas, item.game.preview, animate);
     } else {
