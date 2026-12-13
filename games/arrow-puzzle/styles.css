@@ -5,18 +5,19 @@
    ===================================================================== */
 
 :root {
-  --paper: #faf6ee;
-  --paper-2: #f3ecdf;
-  --ink: #3a332c;
-  --ink-2: #6d6357;
-  --ink-3: #9a8f81;
-  --line: rgba(58, 51, 44, .1);
-  --coral: #e68e77;
-  --sage: #87b694;
-  --sky: #86aedc;
-  --butter: #dfbe68;
-  --shadow-1: 0 1px 2px rgba(90, 71, 45, .06), 0 6px 18px rgba(90, 71, 45, .07);
-  --shadow-2: 0 14px 40px rgba(70, 55, 35, .18);
+  --paper: #faf8f2;
+  --paper-2: #f2efe6;
+  --ink: #1e2b2f;
+  --ink-2: #556066;
+  --ink-3: #8c949a;
+  --line: rgba(30, 43, 47, .1);
+  --coral: #e5484d;
+  --emerald: #27b56c;
+  --emerald-deep: #1c8450;
+  --lavender: #6c5ce7;
+  --gold: #d9a441;
+  --shadow-1: 0 1px 2px rgba(30, 43, 47, .05), 0 6px 18px rgba(30, 43, 47, .06);
+  --shadow-2: 0 14px 40px rgba(20, 30, 33, .16);
   --sans: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo",
           "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
 }
@@ -28,7 +29,7 @@ html, body {
   margin: 0;
   padding: 0;
   overflow: hidden;
-  background: #f0e9dc;
+  background: #f1eee5;
 }
 
 body {
@@ -66,21 +67,15 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   margin: 0 auto;
   overflow: hidden;
   background:
-    radial-gradient(120% 55% at 50% -10%, #fffdf7 0%, rgba(255, 253, 247, 0) 62%),
-    radial-gradient(90% 45% at 50% 112%, rgba(232, 200, 160, .18) 0%, rgba(232, 200, 160, 0) 70%),
+    radial-gradient(120% 55% at 50% -12%, #fffdf8 0%, rgba(255, 253, 248, 0) 60%),
     var(--paper);
 }
-.app::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: .5;
-  background-image:
-    radial-gradient(rgba(120, 100, 70, .045) 1px, transparent 1px),
-    radial-gradient(rgba(255, 255, 255, .7) 1px, transparent 1px);
-  background-size: 9px 9px, 13px 13px;
-  background-position: 0 0, 4px 5px;
+
+/* 넓은 화면에서는 가운데 판이 종이 카드처럼 살짝 떠 보이게 */
+@media (min-width: 520px) {
+  .app {
+    box-shadow: 0 0 0 1px rgba(30, 43, 47, .04), 0 18px 60px rgba(20, 30, 33, .06);
+  }
 }
 
 /* ============================== 상단 ============================== */
@@ -102,7 +97,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   border-radius: 13px;
   color: var(--ink-2);
   background: rgba(255, 255, 255, .66);
-  box-shadow: inset 0 0 0 1px rgba(58, 51, 44, .07);
+  box-shadow: inset 0 0 0 1px rgba(30, 43, 47, .07);
   transition: transform .12s, background .15s;
 }
 .hud-btn:active { transform: scale(.94); background: #fff; }
@@ -145,7 +140,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   padding: 4px 8px 5px;
   border-radius: 12px;
   background: rgba(255, 255, 255, .6);
-  box-shadow: inset 0 0 0 1px rgba(58, 51, 44, .06);
+  box-shadow: inset 0 0 0 1px rgba(30, 43, 47, .06);
 }
 .hud-stat span {
   font-size: 9.5px;
@@ -197,13 +192,50 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   font-weight: 600;
   color: var(--ink-3);
   background: rgba(255, 255, 255, .72);
-  box-shadow: 0 1px 2px rgba(90, 71, 45, .05);
+  box-shadow: 0 1px 2px rgba(30, 43, 47, .05);
   white-space: nowrap;
   pointer-events: none;
   opacity: 1;
   transition: opacity .5s ease;
 }
 .board-tip.gone { opacity: 0; }
+
+/* 콤보 · 진행 알약 (참고 영상의 작은 안내 알약) */
+.micro-pill {
+  position: absolute;
+  left: 50%;
+  top: 4px;
+  z-index: 2;
+  transform: translate(-50%, -6px) scale(.95);
+  padding: 6px 13px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: -.01em;
+  white-space: nowrap;
+  color: #4a5459;
+  background: rgba(255, 255, 255, .92);
+  box-shadow: 0 2px 10px rgba(30, 43, 47, .08), inset 0 0 0 1px rgba(30, 43, 47, .05);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .22s ease, transform .28s cubic-bezier(.2, 1.2, .4, 1);
+}
+.micro-pill.show { opacity: 1; transform: translate(-50%, 0) scale(1); }
+.micro-pill.go {
+  color: var(--emerald-deep);
+  background: #eaf8f0;
+  box-shadow: 0 2px 10px rgba(39, 181, 108, .14), inset 0 0 0 1px rgba(39, 181, 108, .16);
+}
+
+/* 축하 꽃가루 — 완료 카드 위로 내린다 */
+.fx-confetti {
+  position: fixed;
+  inset: 0;
+  z-index: 31;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
 
 .zoom-chip {
   position: absolute;
@@ -229,8 +261,8 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   grid-template-columns: repeat(4, 1fr);
   gap: 6px;
   padding: 6px 12px calc(env(safe-area-inset-bottom, 0px) + 10px);
-  border-top: 1px solid rgba(58, 51, 44, .055);
-  background: linear-gradient(to bottom, rgba(250, 246, 238, .2), rgba(250, 246, 238, .92) 40%);
+  border-top: 1px solid rgba(30, 43, 47, .06);
+  background: linear-gradient(to bottom, rgba(250, 248, 242, .2), rgba(250, 248, 242, .92) 40%);
 }
 
 .tool {
@@ -246,11 +278,11 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .tool svg { width: 21px; height: 21px; }
 .tool span { font-size: 10.5px; font-weight: 700; letter-spacing: .01em; }
 .tool:active { transform: scale(.95); background: rgba(255, 255, 255, .8); }
-.tool:disabled { color: #c3b8a9; }
+.tool:disabled { color: #c6cbcd; }
 .tool.sound .i-off { display: none; }
 .tool.sound.muted .i-off { display: block; }
 .tool.sound.muted .i-on { display: none; }
-.tool.sound.muted { color: #b3a798; }
+.tool.sound.muted { color: #b3b9bc; }
 
 .clear-invite {
   margin: 14px auto 0;
@@ -264,7 +296,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   position: fixed;
   inset: 0;
   z-index: 20;
-  background: rgba(48, 39, 28, .28);
+  background: rgba(20, 30, 33, .26);
   backdrop-filter: blur(2px);
   animation: fadeIn .22s ease;
 }
@@ -284,7 +316,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   padding: 16px 16px calc(env(safe-area-inset-bottom, 0px) + 12px);
   border-radius: 22px 22px 0 0;
   background: #fffdf8;
-  box-shadow: 0 -10px 40px rgba(60, 47, 32, .2);
+  box-shadow: 0 -10px 40px rgba(20, 30, 33, .2);
   animation: sheetUp .28s cubic-bezier(.2, .9, .3, 1);
 }
 
@@ -313,7 +345,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   font-weight: 700;
   color: var(--ink-3);
 }
-.sheet-progress b { font-size: 17px; color: var(--coral); }
+.sheet-progress b { font-size: 17px; color: var(--emerald-deep); }
 .sheet-close {
   display: grid;
   place-items: center;
@@ -380,15 +412,15 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   transition: transform .12s, background .15s;
 }
 .stage-btn:active { transform: scale(.95); }
-.stage-btn.cleared { background: #fdf0e6; color: #b9755b; }
+.stage-btn.cleared { background: #eaf8f0; color: var(--emerald-deep); }
 .stage-btn.current {
   color: #fff;
   background: var(--ink);
-  box-shadow: 0 4px 14px rgba(58, 51, 44, .2);
+  box-shadow: 0 4px 14px rgba(30, 43, 47, .2);
 }
 .stage-btn.locked {
-  color: #c9bfb0;
-  background: #f6f1e7;
+  color: #c4c9cb;
+  background: #f4f1e9;
   cursor: default;
 }
 .stage-btn .dots { display: flex; gap: 2px; height: 5px; }
@@ -396,10 +428,10 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   width: 4px;
   height: 4px;
   border-radius: 50%;
-  background: #e8b49c;
+  background: #79cf9f;
 }
-.stage-btn .dots i.off { background: rgba(58, 51, 44, .12); }
-.stage-btn.current .dots i { background: #f4b79c; }
+.stage-btn .dots i.off { background: rgba(30, 43, 47, .12); }
+.stage-btn.current .dots i { background: #8ee0b6; }
 .stage-btn.current .dots i.off { background: rgba(255, 255, 255, .28); }
 
 .sheet-foot {
@@ -418,7 +450,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   display: grid;
   place-items: center;
   padding: 20px;
-  background: rgba(48, 39, 28, .3);
+  background: rgba(20, 30, 33, .3);
   backdrop-filter: blur(3px);
   animation: fadeIn .25s ease;
 }
@@ -447,7 +479,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   width: 240px;
   height: 180px;
   transform: translateX(-50%);
-  background: radial-gradient(circle, rgba(251, 226, 184, .85), rgba(251, 226, 184, 0) 70%);
+  background: radial-gradient(circle, rgba(39, 181, 108, .2), rgba(39, 181, 108, 0) 70%);
   pointer-events: none;
 }
 
@@ -456,7 +488,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   font-size: 9.5px;
   font-weight: 800;
   letter-spacing: .16em;
-  color: #c7a274;
+  color: #a89363;
 }
 .clear-card h2 {
   position: relative;
@@ -465,7 +497,16 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   font-weight: 800;
   letter-spacing: -.02em;
 }
-.clear-card h2 b { color: var(--coral); }
+.clear-card h2 b { color: var(--emerald-deep); }
+
+.clear-praise {
+  position: relative;
+  margin-top: 8px;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: -.02em;
+  color: var(--emerald-deep);
+}
 
 .clear-stars {
   display: flex;
@@ -518,7 +559,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .btn.primary {
   color: #fff;
   background: var(--ink);
-  box-shadow: 0 6px 16px rgba(58, 51, 44, .22);
+  box-shadow: 0 6px 16px rgba(30, 43, 47, .22);
 }
 .btn.ghost {
   color: var(--ink-2);
@@ -539,7 +580,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   font-size: 12px;
   font-weight: 600;
   color: #fffdf8;
-  background: rgba(58, 51, 44, .9);
+  background: rgba(30, 43, 47, .92);
   opacity: 0;
   pointer-events: none;
   transition: opacity .22s, transform .22s;
