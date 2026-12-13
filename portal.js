@@ -2113,6 +2113,9 @@
      CORS(access-control-allow-origin: *)를 열어 두어 정적 페이지에서 바로 부를 수 있습니다.
    · '오늘'은 한국 시간(UTC+9) 자정에 새 키(day-YYYY-MM-DD)로 시작하므로 저절로 초기화됩니다.
    · 같은 브라우저에서 하루에 한 번만 +1 하고, 새로고침은 읽기(get)만 하므로 숫자가 늘지 않습니다.
+   · 자동화·테스트 브라우저(Playwright, 헤드리스 크롬 등)는 절대 +1 하지 않고 읽기(get)만 하며,
+     localStorage 기록도 남기지 않습니다. 주소에 ?notrack=1 · ?qa=1 을 붙여도 마찬가지입니다.
+   · 아직 한 번도 센 적 없는 키는 Abacus 가 404 로 답하는데, 그때는 0명으로 봅니다.
    · 실패하면 조용히 '—' 로 두고 페이지는 그대로 씁니다.
    ===================================================================== */
 (function () {
@@ -2124,6 +2127,20 @@
   var TIMEOUT = 7000;
 
   var elToday = null, elTotal = null, pill = null;
+
+  // 테스트·자동화 브라우저인지 판별한다. 참이면 방문자 수를 절대 올리지 않는다.
+  var isAutomated = (function () {
+    try { if (navigator.webdriver === true) return true; } catch (e) {}
+    try {
+      // 주소에 ?notrack=1 이나 ?qa=1 을 붙인 점검용 방문
+      if (/[?&](?:notrack|qa)=1(?:&|#|$)/.test(String(location.search || ''))) return true;
+    } catch (e) {}
+    try {
+      var ua = String(navigator.userAgent || '');
+      if (/headlesschrome|headless|phantomjs|puppeteer|playwright|selenium|webdriver/i.test(ua)) return true;
+    } catch (e) {}
+    return false;
+  })();
 
   function pad(n) { return n < 10 ? '0' + n : '' + n; }
 
@@ -2148,8 +2165,8 @@
     catch (e) { return String(n); }
   }
 
-  // 짧은 타임아웃을 건 JSON 요청. 실패하면 reject.
-  function request(path) {
+  // 짧은 타임아웃을 건 JSON 요청. 실패하면 reject. missingIsZero 면 404(아직 한 번도 안 센 키)를 0 으로 본다.
+  function request(path, missingIsZero) {
     if (typeof fetch !== 'function') return Promise.reject(new Error('no fetch'));
     var ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
     var timer = null;
@@ -2158,9 +2175,15 @@
     if (ctrl) opts.signal = ctrl.signal;
 
     var req = fetch(API + path, opts).then(function (res) {
+      // Abacus 는 아직 한 번도 센 적 없는 키를 404 {"error":"Key not found"} 로 돌려준다 → 0명
+      if (res.status === 404) {
+        if (missingIsZero) return 0;
+        throw new Error('http 404');
+      }
       if (!res.ok) throw new Error('http ' + res.status);
       return res.json();
     }).then(function (data) {
+      if (typeof data === 'number') return data;
       var v = data && data.value;
       if (typeof v !== 'number' || !isFinite(v)) throw new Error('bad payload');
       return v;
@@ -2182,18 +2205,19 @@
     });
   }
 
-  // 오늘 처음이면 +1(hit), 이미 셌으면 읽기만(get)
+  // 오늘 처음이면 +1(hit), 이미 셌으면 읽기만(get). 자동화 브라우저는 언제나 읽기만 한다.
   function step(key, flagKey, today) {
-    var counted = read(flagKey) === today;
+    var counted = isAutomated || read(flagKey) === today;
     // 같은 순간에 열린 다른 탭이 또 세지 않도록 미리 표시해 두고, 실패하면 되돌린다
-    if (!counted) write(flagKey, today);
+    // (자동화 브라우저는 방문 기록 자체를 남기지 않는다)
+    if (!isAutomated && !counted) write(flagKey, today);
 
     var path = '/' + (counted ? 'get' : 'hit') + '/' + NS + '/' + key;
-    return request(path).catch(function (err) {
-      if (!counted) write(flagKey, '');
+    return request(path, counted).catch(function (err) {
+      if (!isAutomated && !counted) write(flagKey, '');
       // 서버가 응답은 했지만 거절한 경우(429·5xx)만 숫자를 한 번 더 읽어 본다
       if (String((err && err.message) || '').indexOf('http ') === 0) {
-        return request('/get/' + NS + '/' + key);
+        return request('/get/' + NS + '/' + key, true);
       }
       return null;   // 연결 자체가 안 되면 조용히 '—' 로 둔다
     });
