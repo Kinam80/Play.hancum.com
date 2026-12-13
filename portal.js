@@ -1853,10 +1853,13 @@
     if (!counted) write(flagKey, today);
 
     var path = '/' + (counted ? 'get' : 'hit') + '/' + NS + '/' + key;
-    return request(path).catch(function () {
+    return request(path).catch(function (err) {
       if (!counted) write(flagKey, '');
-      // 세기에 실패해도 보여 줄 숫자는 읽어 본다
-      return request('/get/' + NS + '/' + key);
+      // 서버가 응답은 했지만 거절한 경우(429·5xx)만 숫자를 한 번 더 읽어 본다
+      if (String((err && err.message) || '').indexOf('http ') === 0) {
+        return request('/get/' + NS + '/' + key);
+      }
+      return null;   // 연결 자체가 안 되면 조용히 '—' 로 둔다
     });
   }
 
