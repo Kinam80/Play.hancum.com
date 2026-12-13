@@ -8,8 +8,10 @@
   var Relics = {
     list: [],
     map: {},
-    sealColors: ['flame', 'water', 'life', 'lightning', 'magic', 'moon'],
-    baseTypes: ['flame', 'water', 'life', 'lightning', 'magic', 'moon'],
+    sealColors: ['flame', 'water', 'life', 'lightning', 'magic', 'moon',
+                 'sun', 'frost', 'ink', 'rose', 'earth', 'bone'],
+    baseTypes: ['flame', 'water', 'life', 'lightning', 'magic', 'moon',
+                'sun', 'frost', 'ink', 'rose', 'earth', 'bone'],
 
     load: function (data) {
       this.list = data.types || [];
@@ -128,6 +130,115 @@
         ctx.bezierCurveTo(8.6, 8.2, 10.4, 5.4, 14.6, 3.1);
         ctx.closePath();
         ctx.fill();
+        break;
+      case 'sun':
+        // 가운데 원 + 여덟 갈래 빛살
+        ctx.arc(12, 12, 5.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.lineWidth = 2.1;
+        for (var si = 0; si < 8; si++) {
+          var sa = si * Math.PI / 4;
+          ctx.beginPath();
+          ctx.moveTo(12 + Math.cos(sa) * 7.2, 12 + Math.sin(sa) * 7.2);
+          ctx.lineTo(12 + Math.cos(sa) * 10.1, 12 + Math.sin(sa) * 10.1);
+          ctx.stroke();
+        }
+        break;
+      case 'snow':
+        // 눈꽃 — 세 줄기 + 가지
+        ctx.lineWidth = 2.2;
+        for (var fi = 0; fi < 3; fi++) {
+          var fa = fi * Math.PI / 3;
+          var fx = Math.cos(fa), fy = Math.sin(fa);
+          ctx.beginPath();
+          ctx.moveTo(12 - fx * 8.6, 12 - fy * 8.6);
+          ctx.lineTo(12 + fx * 8.6, 12 + fy * 8.6);
+          ctx.stroke();
+          for (var sgn = -1; sgn <= 1; sgn += 2) {
+            var tx = 12 + sgn * fx * 5.2, ty = 12 + sgn * fy * 5.2;
+            ctx.beginPath();
+            ctx.moveTo(tx, ty);
+            ctx.lineTo(tx + Math.cos(fa + 0.9) * 3.4, ty + Math.sin(fa + 0.9) * 3.4);
+            ctx.moveTo(tx, ty);
+            ctx.lineTo(tx + Math.cos(fa - 0.9) * 3.4, ty + Math.sin(fa - 0.9) * 3.4);
+            ctx.stroke();
+          }
+        }
+        break;
+      case 'eye':
+        // 심연을 들여다보는 눈 — 테두리 + 눈동자
+        ctx.lineWidth = 2.2;
+        ctx.moveTo(2.8, 12);
+        ctx.quadraticCurveTo(12, 3.2, 21.2, 12);
+        ctx.quadraticCurveTo(12, 20.8, 2.8, 12);
+        ctx.closePath();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(12, 12, 3.6, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      case 'petal':
+        // 다섯 장미 잎 + 꽃심
+        for (var pi = 0; pi < 5; pi++) {
+          var pa = pi * Math.PI * 2 / 5 - Math.PI / 2;
+          ctx.beginPath();
+          ctx.ellipse(12 + Math.cos(pa) * 5.1, 12 + Math.sin(pa) * 5.1, 3.9, 2.9, pa, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        if (inner) {
+          ctx.beginPath();
+          ctx.arc(12, 12, 2.5, 0, Math.PI * 2);
+          ctx.fillStyle = inner;
+          ctx.fill();
+        }
+        break;
+      case 'mount':
+        // 봉우리 두 개 — 대지
+        ctx.moveTo(1.8, 20);
+        ctx.lineTo(8.8, 7.2);
+        ctx.lineTo(12.6, 13.6);
+        ctx.lineTo(15.2, 9.4);
+        ctx.lineTo(22.2, 20);
+        ctx.closePath();
+        ctx.fill();
+        if (inner) {
+          ctx.save();
+          ctx.globalAlpha = 0.55;
+          ctx.fillStyle = inner;
+          ctx.beginPath();
+          ctx.moveTo(6.9, 10.7);
+          ctx.lineTo(8.8, 7.2);
+          ctx.lineTo(10.7, 10.7);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+        break;
+      case 'skull':
+        // 백골 — 둥근 머리 + 턱 + 눈구멍
+        ctx.moveTo(12, 2.6);
+        ctx.bezierCurveTo(6.4, 2.6, 3.6, 7.2, 4.2, 12.4);
+        ctx.bezierCurveTo(4.6, 15.6, 6.8, 16.8, 7.2, 18.6);
+        ctx.lineTo(7.2, 20.4);
+        ctx.lineTo(16.8, 20.4);
+        ctx.lineTo(16.8, 18.6);
+        ctx.bezierCurveTo(17.2, 16.8, 19.4, 15.6, 19.8, 12.4);
+        ctx.bezierCurveTo(20.4, 7.2, 17.6, 2.6, 12, 2.6);
+        ctx.closePath();
+        ctx.fill();
+        if (inner) {
+          ctx.fillStyle = inner;
+          ctx.beginPath();
+          ctx.arc(9, 11.2, 2.15, 0, Math.PI * 2);
+          ctx.arc(15, 11.2, 2.15, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(12, 14.4);
+          ctx.lineTo(13.3, 16.4);
+          ctx.lineTo(10.7, 16.4);
+          ctx.closePath();
+          ctx.fill();
+        }
         break;
       case 'rainbow':
         ctx.lineWidth = 2.6;

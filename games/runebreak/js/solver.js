@@ -6,8 +6,16 @@
 (function (global) {
   'use strict';
 
-  var BASE = ['flame', 'water', 'life', 'lightning', 'magic', 'moon'];
+  var BASE = ['flame', 'water', 'life', 'lightning', 'magic', 'moon',
+              'sun', 'frost', 'ink', 'rose', 'earth', 'bone'];
+  var NT = BASE.length;
   var SLOT_CAP = 7;
+
+  function slotsOf(inv, wild) {
+    var n = wild || 0;
+    for (var i = 0; i < inv.length; i++) n += inv[i];
+    return n;
+  }
   var BOMB_SPAN = 2;
 
   function nowMs() {
@@ -57,7 +65,7 @@
   function keyOf(P, alive, inv, wild, unlocked, ice, mcnt, types) {
     var s = '';
     for (var i = 0; i < P.n; i++) s += alive[i];
-    s += '|' + inv[0] + inv[1] + inv[2] + inv[3] + inv[4] + inv[5] + '|' + wild + '|' + unlocked;
+    s += '|' + inv.join(',') + '|' + wild + '|' + unlocked;
     for (var k = 0; k < P.n; k++) s += ice[k];
     if (P.hasChest) s += '|' + mcnt;
     if (P.hasTeleport && types) s += '|' + types.join(',');
@@ -106,17 +114,17 @@
     var chains = 0, guard = 0;
     while (guard++ < 24) {
       var k = -1;
-      for (var t = 0; t < 6; t++) if (inv[t] >= 3) { k = t; break; }
+      for (var t = 0; t < NT; t++) if (inv[t] >= 3) { k = t; break; }
       if (k >= 0) { inv[k] -= 3; chains++; continue; }
       if (wild >= 3) { wild -= 3; chains++; continue; }
       if (wild >= 1) {
         k = -1;
-        for (var t2 = 0; t2 < 6; t2++) if (inv[t2] === 2) { k = t2; break; }
+        for (var t2 = 0; t2 < NT; t2++) if (inv[t2] === 2) { k = t2; break; }
         if (k >= 0) { inv[k] = 0; wild -= 1; chains++; continue; }
       }
       if (wild >= 2) {
         k = -1;
-        for (var t3 = 0; t3 < 6; t3++) if (inv[t3] === 1) { k = t3; break; }
+        for (var t3 = 0; t3 < NT; t3++) if (inv[t3] === 1) { k = t3; break; }
         if (k >= 0) { inv[k] = 0; wild -= 2; chains++; continue; }
       }
       break;
@@ -228,7 +236,8 @@
       var ice0 = new Int8Array(P.n);
       for (var i = 0; i < P.n; i++) ice0[i] = state.tiles[i].ice;
 
-      var inv0 = [0, 0, 0, 0, 0, 0], wild0 = 0;
+      var inv0 = new Array(NT), wild0 = 0;
+      for (var q0 = 0; q0 < NT; q0++) inv0[q0] = 0;
       state.inv.forEach(function (it) {
         if (it.type === 'rainbow') wild0++;
         else if (P.cidx[it.type] != null) inv0[P.cidx[it.type]]++;
@@ -247,7 +256,7 @@
 
       function dfs(alive, inv, wild, unlocked, ice, mcnt, types) {
         if (won(P, alive)) return true;
-        var total = inv[0] + inv[1] + inv[2] + inv[3] + inv[4] + inv[5] + wild;
+        var total = slotsOf(inv, wild);
         if (total >= SLOT_CAP) return false;
         nodes++;
         if (nodes > nodeLimit || (nowMs() - t0) > timeLimit) throw { timeout: true };
@@ -264,7 +273,7 @@
           var r = apply(P, alive, inv, wild, unlocked, ice, mcnt, types, idx);
           if (!r) continue;
           if (!won(P, r.alive)) {
-            var t2 = r.inv[0] + r.inv[1] + r.inv[2] + r.inv[3] + r.inv[4] + r.inv[5] + r.wild;
+            var t2 = slotsOf(r.inv, r.wild);
             if (t2 >= SLOT_CAP) continue;
           }
           var key = keyOf(P, r.alive, r.inv, r.wild, r.unlocked, r.ice, r.mcnt, r.types);

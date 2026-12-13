@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "gameId": "runebreak",
   "types": [
     { "id": "flame",     "name": "화염석",   "color": "#ef5a45", "light": "#ff9a7a", "deep": "#9c2418", "emblem": "flame",   "glyph": "🔥" },
@@ -8,6 +8,12 @@
     { "id": "lightning", "name": "번개의 룬", "color": "#f0b53c", "light": "#ffe08c", "deep": "#a26a10", "emblem": "bolt",    "glyph": "⚡" },
     { "id": "magic",     "name": "마력석",   "color": "#9a6ce8", "light": "#cfadff", "deep": "#54279c", "emblem": "star",    "glyph": "✦" },
     { "id": "moon",      "name": "달의 파편", "color": "#c3cfe2", "light": "#ffffff", "deep": "#6f7e9a", "emblem": "crescent","glyph": "🌙" },
+    { "id": "sun",       "name": "태양석",   "color": "#f08a2a", "light": "#ffc07a", "deep": "#a34c07", "emblem": "sun",     "glyph": "☀" },
+    { "id": "frost",     "name": "서리 수정", "color": "#6ecbe0", "light": "#c4f4ff", "deep": "#2a7d94", "emblem": "snow",    "glyph": "❄" },
+    { "id": "ink",       "name": "심연의 룬", "color": "#5a68b8", "light": "#a8b4ff", "deep": "#2c356e", "emblem": "eye",     "glyph": "◉" },
+    { "id": "rose",      "name": "장미석",   "color": "#e0649e", "light": "#ffaed0", "deep": "#8f2f5c", "emblem": "petal",   "glyph": "🌹" },
+    { "id": "earth",     "name": "대지석",   "color": "#a67a45", "light": "#d9ae7d", "deep": "#5d3f1c", "emblem": "mount",   "glyph": "⛰" },
+    { "id": "bone",      "name": "백골 룬",  "color": "#e0d3b2", "light": "#fff2d4", "deep": "#7a6a44", "emblem": "skull",   "glyph": "💀" },
     { "id": "rainbow",   "name": "무지개 수정", "color": "#63d4c4", "light": "#c7fff4", "deep": "#2a8d84", "emblem": "rainbow", "glyph": "🌈", "wild": true },
     { "id": "key",       "name": "열쇠 룬",   "color": "#e8b451", "light": "#ffe3a6", "deep": "#8a5a12", "emblem": "key",     "glyph": "🗝" },
     { "id": "bomb",      "name": "폭발 룬",   "color": "#e8663c", "light": "#ffb08a", "deep": "#7c2410", "emblem": "bomb",    "glyph": "💥" },
@@ -15,5 +21,6 @@
     { "id": "chest",     "name": "저주받은 상자", "color": "#a87548", "light": "#e0b183", "deep": "#4d2c14", "emblem": "chest",   "glyph": "🧰" },
     { "id": "pin",       "name": "금속 핀",   "color": "#93a0b4", "light": "#d8e2f0", "deep": "#48515f", "emblem": "pin",     "glyph": "📌" }
   ],
-  "sealColors": ["flame", "water", "life", "lightning", "magic", "moon"]
+  "sealColors": ["flame", "water", "life", "lightning", "magic", "moon",
+                 "sun", "frost", "ink", "rose", "earth", "bone"]
 }
