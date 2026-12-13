@@ -10,11 +10,11 @@
 
   var WM = global.WM = global.WM || {};
 
-  var LS_KEY = 'wm.save.v2';        // 과일 크기가 바뀌면 판은 새 키로 (최고 점수는 그대로)
+  var LS_KEY = 'wm.save.v3';        // 과일 크기가 바뀌면 판은 새 키로 (최고 점수는 그대로)
   var LS_BEST = 'wm.best.v1';
   var LS_MUTE = 'wm.muted.v1';
-  var SAVE_V = 2;
-  var LEGACY_BOARD_KEYS = ['wm.save.v1'];
+  var SAVE_V = 3;
+  var LEGACY_BOARD_KEYS = ['wm.save.v1', 'wm.save.v2'];
   var DB_NAME = 'wm.db';
   var DB_STORE = 'save';
   var IDB_KEY = 'board';
@@ -149,5 +149,6 @@
     }
   };
 
+  S.saveVersion = SAVE_V;
   WM.store = S;
 })(window);
