@@ -3,7 +3,8 @@
    ---------------------------------------------------------------------
    11단계 과일을 캔버스 벡터로 그려 두고(고해상도 오프스크린 스프라이트)
    게임에서는 확대/축소만 해서 쓴다.
-   · 단계별 크기는 참고 영상 비율 그대로: 체리 13 → 수박 92 (약 7배)
+   · 단계별 크기는 체리 13 → 수박 82. 위쪽 과일일수록 조금 더 아담하게
+   · 실루엣은 모두 물리 반지름 r 과 똑같은 '완전한 원' — 꼭지·잎도 원 안쪽에만
    · 하나같이 귀여운 과일 캐릭터: 반짝이는 눈 · 발그레한 볼 · 표정
    · 진하고 선명한 색 + 갈색 계열 테두리 + 유리알 광택
    ===================================================================== */
@@ -17,15 +18,15 @@
     null,
     { name: '체리',     en: 'Cherry',     r: 13.0 },
     { name: '딸기',     en: 'Strawberry', r: 17.0 },
-    { name: '포도',     en: 'Grape',      r: 22.0 },
-    { name: '귤',       en: 'Tangerine',  r: 27.0 },
-    { name: '감',       en: 'Persimmon',  r: 33.0 },
-    { name: '사과',     en: 'Apple',      r: 41.0 },
-    { name: '배',       en: 'Pear',       r: 49.0 },
-    { name: '복숭아',   en: 'Peach',      r: 58.0 },
-    { name: '파인애플', en: 'Pineapple',  r: 68.0 },
-    { name: '멜론',     en: 'Melon',      r: 79.0 },
-    { name: '수박',     en: 'Watermelon', r: 92.0 }
+    { name: '포도',     en: 'Grape',      r: 21.0 },
+    { name: '귤',       en: 'Tangerine',  r: 26.0 },
+    { name: '감',       en: 'Persimmon',  r: 31.0 },
+    { name: '사과',     en: 'Apple',      r: 38.0 },
+    { name: '배',       en: 'Pear',       r: 45.0 },
+    { name: '복숭아',   en: 'Peach',      r: 52.0 },
+    { name: '파인애플', en: 'Pineapple',  r: 60.0 },
+    { name: '멜론',     en: 'Melon',      r: 70.0 },
+    { name: '수박',     en: 'Watermelon', r: 82.0 }
   ];
 
   var C = {
@@ -130,24 +131,34 @@
     ctx.stroke(path);
   }
 
-  /* 줄기 */
+  /* 줄기 — 밑동은 두껍고 끝은 가는 붓털 모양 (원 안쪽에만 그린다) */
   function stem(ctx, R, x, y, len, w, color, curve) {
     var c1 = color || '#6B4A2A';
-    var lw = Math.max(0.6, R * (w || 0.055));
+    var lw = Math.max(0.7, R * (w || 0.055));
+    var cx = curve ? curve[0] : R * 0.06;
+    var tx = curve ? curve[1] : R * 0.02;
     ctx.save();
     ctx.lineCap = 'round';
-    ctx.strokeStyle = c1;
-    ctx.lineWidth = lw;
+    ctx.lineJoin = 'round';
+
     ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.quadraticCurveTo(x + (curve ? curve[0] : R * 0.06), y - len * 0.55, x + (curve ? curve[1] : R * 0.02), y - len);
+    ctx.moveTo(x - lw * 0.95, y + lw * 0.18);
+    ctx.quadraticCurveTo(x + cx - lw * 0.78, y - len * 0.55, x + tx - lw * 0.34, y - len);
+    ctx.quadraticCurveTo(x + tx, y - len - lw * 0.30, x + tx + lw * 0.34, y - len);
+    ctx.quadraticCurveTo(x + cx + lw * 0.78, y - len * 0.55, x + lw * 0.95, y + lw * 0.18);
+    ctx.closePath();
+    ctx.fillStyle = c1;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(48,26,12,.30)';
+    ctx.lineWidth = Math.max(0.3, lw * 0.16);
     ctx.stroke();
 
-    ctx.strokeStyle = 'rgba(255,255,255,.30)';
-    ctx.lineWidth = lw * 0.34;
+    // 윗면 빛
     ctx.beginPath();
-    ctx.moveTo(x - lw * 0.2, y - R * 0.01);
-    ctx.quadraticCurveTo(x + (curve ? curve[0] : R * 0.06) - lw * 0.24, y - len * 0.55, x + (curve ? curve[1] : R * 0.02) - lw * 0.18, y - len * 0.94);
+    ctx.moveTo(x - lw * 0.34, y - lw * 0.05);
+    ctx.quadraticCurveTo(x + cx - lw * 0.28, y - len * 0.55, x + tx - lw * 0.12, y - len * 0.92);
+    ctx.strokeStyle = 'rgba(255,255,255,.34)';
+    ctx.lineWidth = Math.max(0.35, lw * 0.32);
     ctx.stroke();
     ctx.restore();
   }
@@ -328,92 +339,102 @@
     mouth(ctx, s, 0, my, o.mouth || 'smile');
   }
 
+  /* ---------------------------------------------------------- 공통: 동그란 몸통 */
+  /* 모든 과일은 물리 반지름 R 과 '똑같은' 완전한 원 실루엣을 가진다.
+     꼭지·잎·무늬는 하나도 빠짐없이 이 원 안쪽(clip)에만 그린다.
+     그래서 원 밖으로 삐죽 나오는 픽셀은 0 — 합칠 때 걸리적거리지 않는다. */
+  var SHELL = 0.974;   // 몸통 원은 테두리 두께만큼 살짝 안쪽 — 테두리 바깥선이 정확히 r
+
+  function paintFruit(ctx, R, c, opt, skin, top) {
+    opt = opt || {};
+    var body = circlePath(R * SHELL);
+
+    fillBody(ctx, body, c, { R: R, hot: opt.hot });
+
+    if (skin) {                    // 껍질 무늬
+      ctx.save();
+      ctx.clip(body);
+      skin(ctx, R);
+      ctx.restore();
+    }
+
+    gloss(ctx, body, R, opt.gloss);
+
+    if (top) {                     // 꼭지·잎 — 광택 위에 또렷하게, 역시 원 안쪽
+      ctx.save();
+      ctx.clip(body);
+      top(ctx, R);
+      ctx.restore();
+    }
+
+    outline(ctx, body, R, opt.line);
+    face(ctx, R, opt.face || {});
+  }
+
   /* ---------------------------------------------------------- 1 체리 */
-  function cherry(ctx, R, c) {
-    // 두 갈래 줄기 + 잎
-    stem(ctx, R, R * 0.02, -R * 0.86, R * 0.66, 0.062, '#5E3A20', [-R * 0.16, -R * 0.12]);
-    stem(ctx, R, R * 0.02, -R * 0.86, R * 0.56, 0.052, '#6E4627', [R * 0.30, R * 0.42]);
-    leaf(ctx, R, R * 0.16, -R * 1.40, R * 0.60, R * 0.19, -0.52);
-    leaf(ctx, R, -R * 0.02, -R * 1.26, R * 0.42, R * 0.14, -2.45, '#4CB25C');
-
-    var body = circlePath(R);
-    fillBody(ctx, body, c, { R: R });
-    ctx.save();
-    ctx.clip(body);
-    // 살짝 갈라진 홈
-    ctx.beginPath();
-    ctx.moveTo(R * 0.62, -R * 0.4);
-    ctx.quadraticCurveTo(R * 0.80, 0, R * 0.58, R * 0.62);
-    ctx.strokeStyle = 'rgba(96,6,20,.26)';
-    ctx.lineWidth = R * 0.07;
-    ctx.stroke();
-    ctx.restore();
-
-    gloss(ctx, body, R);
-    outline(ctx, body, R);
-    dimple(ctx, R, 0, -R * 0.9, 0.085);
-
-    face(ctx, R, { ey: 0.0, my: 0.31, mouth: 'smile' });
+  function cherry(ctx, R) {
+    paintFruit(ctx, R, C[1], { gloss: 1.0, face: { ey: 0.04, my: 0.30, mouth: 'smile' } },
+      function (ctx, R) {
+        // 살짝 갈라진 홈
+        ctx.beginPath();
+        ctx.moveTo(R * 0.70, -R * 0.10);
+        ctx.quadraticCurveTo(R * 0.84, R * 0.24, R * 0.60, R * 0.58);
+        ctx.strokeStyle = 'rgba(96,6,20,.26)';
+        ctx.lineWidth = R * 0.07;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+      },
+      function (ctx, R) {
+        // 두 갈래 꼭지 — 원 안쪽 위에 낮게 눕힌다
+        dimple(ctx, R, 0, -R * 0.50, 0.08);
+        stem(ctx, R, -R * 0.03, -R * 0.48, R * 0.32, 0.05, '#5E3A20', [-R * 0.14, -R * 0.16]);
+        stem(ctx, R, -R * 0.03, -R * 0.48, R * 0.30, 0.044, '#71492A', [R * 0.16, R * 0.26]);
+        leaf(ctx, R, R * 0.06, -R * 0.66, R * 0.22, R * 0.075, -0.68, '#3E9E4C');
+      });
   }
 
   /* ---------------------------------------------------------- 2 딸기 */
-  function strawberryPath(R) {
-    var p = new Path2D();
-    p.moveTo(-R * 0.98, -R * 0.14);
-    p.bezierCurveTo(-R * 1.02, R * 0.42, -R * 0.54, R * 0.96, 0, R * 1.02);
-    p.bezierCurveTo(R * 0.54, R * 0.96, R * 1.02, R * 0.42, R * 0.98, -R * 0.14);
-    p.bezierCurveTo(R * 0.94, -R * 0.80, R * 0.54, -R * 0.94, 0, -R * 0.94);
-    p.bezierCurveTo(-R * 0.54, -R * 0.94, -R * 0.94, -R * 0.80, -R * 0.98, -R * 0.14);
-    p.closePath();
-    return p;
-  }
-
-  function strawberry(ctx, R, c) {
-    var body = strawberryPath(R);
-    fillBody(ctx, body, c, { R: R });
-
-    ctx.save();
-    ctx.clip(body);
-    // 씨앗
-    var rows = [
-      { y: -0.62, n: 3, w: 0.40 },
-      { y: -0.40, n: 4, w: 0.58 },
-      { y: 0.62, n: 3, w: 0.42 },
-      { y: 0.84, n: 2, w: 0.22 }
-    ];
-    for (var i = 0; i < rows.length; i++) {
-      var row = rows[i];
-      for (var j = 0; j < row.n; j++) {
-        var x = (row.n === 1 ? 0 : (-row.w + (2 * row.w) * j / (row.n - 1))) * R;
-        var y = row.y * R + (j % 2 ? R * 0.02 : 0);
-        ctx.beginPath();
-        ctx.ellipse(x, y, R * 0.05, R * 0.074, 0.18, 0, Math.PI * 2);
-        ctx.fillStyle = '#FFEDB0';
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(130,16,32,.42)';
-        ctx.lineWidth = Math.max(0.35, R * 0.012);
-        ctx.stroke();
-      }
-    }
-    ctx.restore();
-
-    gloss(ctx, body, R, 0.95);
-    outline(ctx, body, R);
-
-    // 꽃받침
-    for (var k = 0; k < 5; k++) {
-      var ang = -Math.PI / 2 + (k - 2) * 0.52;
-      leaf(ctx, R, Math.cos(ang + Math.PI / 2) * R * 0.06, -R * 0.86 + Math.sin(ang + Math.PI / 2) * R * 0.02,
-        R * 0.44, R * 0.15, ang + Math.PI / 2, '#2F9647');
-    }
-    stem(ctx, R, 0, -R * 0.90, R * 0.24, 0.05, '#4C8A38');
-    dimple(ctx, R, 0, -R * 0.88, 0.07);
-
-    face(ctx, R, { ey: 0.02, my: 0.30, mouth: 'open' });
+  function strawberry(ctx, R) {
+    paintFruit(ctx, R, C[2], { gloss: 0.9, face: { ey: 0.10, my: 0.30, mouth: 'open' } },
+      function (ctx, R) {
+        // 씨앗 — 원 안쪽에 고르게
+        var rows = [
+          { y: -0.62, n: 2, w: 0.24 },
+          { y: -0.38, n: 3, w: 0.44 },
+          { y: -0.10, n: 4, w: 0.58 },
+          { y: 0.20, n: 3, w: 0.52 },
+          { y: 0.48, n: 2, w: 0.32 },
+          { y: 0.70, n: 1, w: 0 }
+        ];
+        for (var i = 0; i < rows.length; i++) {
+          var row = rows[i];
+          for (var j = 0; j < row.n; j++) {
+            var x = (row.n === 1 ? 0 : (-row.w + (2 * row.w) * j / (row.n - 1))) * R;
+            var y = row.y * R + (j % 2 ? R * 0.03 : 0);
+            ctx.beginPath();
+            ctx.ellipse(x, y, R * 0.045, R * 0.066, 0.18, 0, Math.PI * 2);
+            ctx.fillStyle = '#FFEDB0';
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(130,16,32,.42)';
+            ctx.lineWidth = Math.max(0.35, R * 0.012);
+            ctx.stroke();
+          }
+        }
+      },
+      function (ctx, R) {
+        // 꽃받침 다섯 장 — 꼭지 아래로 짧게
+        for (var k = 0; k < 5; k++) {
+          var ang = -Math.PI / 2 + (k - 2) * 0.46;
+          leaf(ctx, R, Math.cos(ang + Math.PI / 2) * R * 0.05, -R * 0.60 + Math.sin(ang + Math.PI / 2) * R * 0.04,
+            R * 0.30, R * 0.10, ang + Math.PI / 2, '#2F9647');
+        }
+        dimple(ctx, R, 0, -R * 0.60, 0.07);
+        stem(ctx, R, 0, -R * 0.62, R * 0.20, 0.045, '#4C8A38');
+      });
   }
 
   /* ---------------------------------------------------------- 3 포도 */
-  function grapeBall(ctx, x, y, r, c, a) {
+  function grapeBall(ctx, x, y, r, c) {
     var g = ctx.createRadialGradient(x - r * 0.40, y - r * 0.45, r * 0.06, x, y, r * 1.14);
     g.addColorStop(0, '#CDA2FA');
     g.addColorStop(0.30, '#8C46D6');
@@ -433,418 +454,355 @@
     ctx.fill();
   }
 
-  function grape(ctx, R, c) {
-    leaf(ctx, R, -R * 0.12, -R * 0.78, R * 0.52, R * 0.2, -0.95, '#389346');
-    stem(ctx, R, 0, -R * 0.84, R * 0.30, 0.05, '#6A4526');
-
-    // 위는 넓고 아래로 좁아지는 송이
-    var ring = [
-      [-0.50, -0.44, 0.30], [0.50, -0.44, 0.30], [0.00, -0.58, 0.30],
-      [-0.60, -0.06, 0.30], [0.60, -0.06, 0.30],
-      [-0.38, 0.38, 0.30], [0.38, 0.38, 0.30],
-      [0.00, 0.66, 0.30]
-    ];
-    for (var i = 0; i < ring.length; i++) {
-      grapeBall(ctx, ring[i][0] * R, ring[i][1] * R, ring[i][2] * R, c);
-    }
-    var cr = R * 0.50;
-    grapeBall(ctx, 0, R * 0.02, cr, c);
-
-    face(ctx, cr, { ey: 0.02, my: 0.32, mouth: 'smile', ex: 0.32 });
+  function grape(ctx, R) {
+    paintFruit(ctx, R, C[3], { gloss: 0.8, face: { ey: 0.0, my: 0.30, mouth: 'smile', ex: 0.30 } },
+      function (ctx, R) {
+        // 송이 질감 — 알 하나하나가 모두 0.86R 안쪽에만 놓인다
+        for (var i = 0; i < 9; i++) {
+          var a = -Math.PI / 2 + Math.PI / 9 + i * (Math.PI * 2 / 9);
+          grapeBall(ctx, Math.cos(a) * R * 0.54, Math.sin(a) * R * 0.54, R * 0.30, C[3]);
+        }
+        grapeBall(ctx, 0, R * 0.02, R * 0.40, C[3]);
+      },
+      function (ctx, R) {
+        dimple(ctx, R, 0, -R * 0.56, 0.06);
+        stem(ctx, R, 0, -R * 0.56, R * 0.30, 0.05, '#6A4526');
+        leaf(ctx, R, -R * 0.02, -R * 0.64, R * 0.24, R * 0.09, -1.05, '#389346');
+      });
   }
 
   /* ---------------------------------------------------------- 4 귤 */
-  function tangerine(ctx, R, c) {
-    var body = circlePath(R);
-    fillBody(ctx, body, c, { R: R, hot: '#FFDC72' });
-
-    ctx.save();
-    ctx.clip(body);
-    var rand = rnd(41);
-    for (var i = 0; i < 110; i++) {
-      var a = rand() * Math.PI * 2, rad = Math.sqrt(rand()) * R * 0.94;
-      var x = Math.cos(a) * rad, y = Math.sin(a) * rad;
-      ctx.beginPath();
-      ctx.arc(x, y, R * (0.012 + rand() * 0.016), 0, Math.PI * 2);
-      ctx.fillStyle = rand() > 0.42 ? 'rgba(150,54,0,.20)' : 'rgba(255,226,150,.28)';
-      ctx.fill();
-    }
-    for (var s2 = 0; s2 < 9; s2++) {
-      var ang = (s2 / 9) * Math.PI * 2;
-      ctx.beginPath();
-      ctx.moveTo(Math.cos(ang) * R * 0.06, -R * 0.9 + Math.sin(ang) * R * 0.05);
-      ctx.quadraticCurveTo(Math.cos(ang) * R * 0.45, -R * 0.9 + Math.sin(ang) * R * 0.55 + R * 0.55,
-        Math.cos(ang) * R * 0.9, R * Math.sin(ang) * 0.9 + R * 0.1);
-      ctx.strokeStyle = 'rgba(160,66,0,.10)';
-      ctx.lineWidth = R * 0.02;
-      ctx.stroke();
-    }
-    ctx.restore();
-
-    gloss(ctx, body, R, 1.05);
-    outline(ctx, body, R);
-
-    stem(ctx, R, 0, -R * 0.9, R * 0.16, 0.05, '#6F6A2A');
-    leaf(ctx, R, R * 0.05, -R * 0.92, R * 0.54, R * 0.19, -0.38, '#2F8F4E');
-    dimple(ctx, R, 0, -R * 0.9, 0.07);
-
-    face(ctx, R, { ey: 0.0, my: 0.31, eye: 'happy', mouth: 'smile' });
+  function tangerine(ctx, R) {
+    paintFruit(ctx, R, C[4], { hot: '#FFDC72', gloss: 1.05, face: { ey: 0.0, my: 0.31, eye: 'happy', mouth: 'smile' } },
+      function (ctx, R) {
+        var rand = rnd(41);
+        for (var i = 0; i < 130; i++) {
+          var a = rand() * Math.PI * 2, rad = Math.sqrt(rand()) * R * 0.97;
+          var x = Math.cos(a) * rad, y = Math.sin(a) * rad;
+          ctx.beginPath();
+          ctx.arc(x, y, R * (0.010 + rand() * 0.016), 0, Math.PI * 2);
+          ctx.fillStyle = rand() > 0.42 ? 'rgba(150,54,0,.18)' : 'rgba(255,226,150,.26)';
+          ctx.fill();
+        }
+        // 껍질 결
+        for (var s2 = 0; s2 < 10; s2++) {
+          var ang = (s2 / 10) * Math.PI * 2 + 0.2;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(ang) * R * 0.10, -R * 0.62 + Math.sin(ang) * R * 0.08);
+          ctx.quadraticCurveTo(Math.cos(ang) * R * 0.55, -R * 0.62 + Math.sin(ang) * R * 0.62 + R * 0.5,
+            Math.cos(ang) * R * 1.05, Math.sin(ang) * R * 1.0 + R * 0.10);
+          ctx.strokeStyle = 'rgba(160,66,0,.10)';
+          ctx.lineWidth = R * 0.022;
+          ctx.stroke();
+        }
+      },
+      function (ctx, R) {
+        leaf(ctx, R, R * 0.04, -R * 0.70, R * 0.26, R * 0.095, -0.45, '#2F8F4E');
+        dimple(ctx, R, 0, -R * 0.60, 0.07);
+        stem(ctx, R, 0, -R * 0.62, R * 0.22, 0.05, '#6F6A2A');
+      });
   }
 
   /* ---------------------------------------------------------- 5 감 */
-  function persimmon(ctx, R, c) {
-    var body = new Path2D();
-    body.ellipse(0, R * 0.02, R * 0.99, R * 0.96, 0, 0, Math.PI * 2);
-    fillBody(ctx, body, c, { R: R, hot: '#FFC46A' });
-
-    ctx.save();
-    ctx.clip(body);
-    for (var i = -2; i <= 2; i++) {
-      ctx.beginPath();
-      ctx.moveTo(i * R * 0.3, -R * 0.6);
-      ctx.quadraticCurveTo(i * R * 0.36, 0, i * R * 0.26, R * 0.8);
-      ctx.strokeStyle = 'rgba(255,206,150,.14)';
-      ctx.lineWidth = R * 0.05;
-      ctx.stroke();
-    }
-    ctx.restore();
-
-    gloss(ctx, body, R, 0.95);
-    outline(ctx, body, R);
-
-    // 꽃받침 네 장
-    ctx.save();
-    ctx.translate(0, -R * 0.66);
-    for (var k = 0; k < 4; k++) {
-      ctx.save();
-      ctx.rotate(k * Math.PI * 0.5 + 0.1);
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.quadraticCurveTo(R * 0.20, -R * 0.22, R * 0.46, -R * 0.02);
-      ctx.quadraticCurveTo(R * 0.20, R * 0.12, 0, R * 0.04);
-      ctx.closePath();
-      var gl = ctx.createLinearGradient(0, 0, R * 0.46, 0);
-      gl.addColorStop(0, '#66722F');
-      gl.addColorStop(1, '#9EAC4C');
-      ctx.fillStyle = gl;
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(46,46,14,.4)';
-      ctx.lineWidth = Math.max(0.4, R * 0.012);
-      ctx.stroke();
-      ctx.restore();
-    }
-    ctx.beginPath();
-    ctx.ellipse(0, 0, R * 0.14, R * 0.1, 0, 0, Math.PI * 2);
-    ctx.fillStyle = '#59632A';
-    ctx.fill();
-    ctx.restore();
-    stem(ctx, R, 0, -R * 0.70, R * 0.2, 0.05, '#4E5924');
-
-    face(ctx, R, { ey: 0.04, my: 0.30, mouth: 'smile' });
+  function persimmon(ctx, R) {
+    paintFruit(ctx, R, C[5], { hot: '#FFC46A', gloss: 0.95, face: { ey: 0.06, my: 0.30, mouth: 'smile' } },
+      function (ctx, R) {
+        for (var i = -2; i <= 2; i++) {
+          ctx.beginPath();
+          ctx.moveTo(i * R * 0.30, -R * 0.70);
+          ctx.quadraticCurveTo(i * R * 0.36, 0, i * R * 0.26, R * 0.86);
+          ctx.strokeStyle = 'rgba(255,206,150,.14)';
+          ctx.lineWidth = R * 0.05;
+          ctx.stroke();
+        }
+      },
+      function (ctx, R) {
+        // 꽃받침 네 장 — 원 안쪽 위
+        ctx.save();
+        ctx.translate(0, -R * 0.56);
+        for (var k = 0; k < 4; k++) {
+          ctx.save();
+          ctx.rotate(k * Math.PI * 0.5 + Math.PI * 0.25 + 0.08);
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.quadraticCurveTo(R * 0.16, -R * 0.15, R * 0.30, -R * 0.02);
+          ctx.quadraticCurveTo(R * 0.16, R * 0.10, 0, R * 0.04);
+          ctx.closePath();
+          var gl = ctx.createLinearGradient(0, 0, R * 0.30, 0);
+          gl.addColorStop(0, '#66722F');
+          gl.addColorStop(1, '#9EAC4C');
+          ctx.fillStyle = gl;
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(46,46,14,.4)';
+          ctx.lineWidth = Math.max(0.4, R * 0.012);
+          ctx.stroke();
+          ctx.restore();
+        }
+        ctx.beginPath();
+        ctx.ellipse(0, 0, R * 0.12, R * 0.085, 0, 0, Math.PI * 2);
+        ctx.fillStyle = '#59632A';
+        ctx.fill();
+        ctx.restore();
+        stem(ctx, R, 0, -R * 0.60, R * 0.18, 0.045, '#4E5924');
+      });
   }
 
   /* ---------------------------------------------------------- 6 사과 */
-  function apple(ctx, R, c) {
-    var body = new Path2D();
-    body.moveTo(0, -R * 0.80);
-    body.bezierCurveTo(-R * 0.34, -R * 1.02, -R * 1.00, -R * 0.84, -R * 0.99, -R * 0.04);
-    body.bezierCurveTo(-R * 0.97, R * 0.70, -R * 0.50, R * 1.00, 0, R * 1.00);
-    body.bezierCurveTo(R * 0.50, R * 1.00, R * 0.97, R * 0.70, R * 0.99, -R * 0.04);
-    body.bezierCurveTo(R * 1.00, -R * 0.84, R * 0.34, -R * 1.02, 0, -R * 0.80);
-    body.closePath();
-
-    fillBody(ctx, body, c, { R: R, hot: '#FF8C72' });
-
-    ctx.save();
-    ctx.clip(body);
-    var yg = ctx.createRadialGradient(R * 0.34, R * 0.42, R * 0.05, R * 0.3, R * 0.4, R * 0.7);
-    yg.addColorStop(0, 'rgba(255,196,90,.34)');
-    yg.addColorStop(1, 'rgba(255,196,90,0)');
-    ctx.fillStyle = yg;
-    ctx.fillRect(-R, -R, R * 2, R * 2);
-
-    for (var i = -1; i <= 1; i++) {
-      ctx.beginPath();
-      ctx.moveTo(-R * 0.22 + i * R * 0.24, -R * 0.7);
-      ctx.quadraticCurveTo(-R * 0.34 + i * R * 0.3, 0, -R * 0.2 + i * R * 0.26, R * 0.6);
-      ctx.strokeStyle = 'rgba(255,255,255,.16)';
-      ctx.lineWidth = R * 0.07;
-      ctx.stroke();
-    }
-    ctx.restore();
-
-    gloss(ctx, body, R, 1.0);
-    outline(ctx, body, R);
-
-    ctx.beginPath();
-    ctx.ellipse(0, -R * 0.84, R * 0.16, R * 0.09, 0, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(70,16,10,.5)';
-    ctx.fill();
-    stem(ctx, R, 0, -R * 0.84, R * 0.28, 0.05, '#6B4526', [R * 0.04, R * 0.1]);
-    leaf(ctx, R, R * 0.06, -R * 1.02, R * 0.46, R * 0.15, -0.5);
-
-    face(ctx, R, { ey: 0.02, my: 0.30, mouth: 'open' });
+  function apple(ctx, R) {
+    paintFruit(ctx, R, C[6], { hot: '#FF8C72', gloss: 1.0, face: { ey: 0.04, my: 0.30, mouth: 'open' } },
+      function (ctx, R) {
+        // 아랫배 노란 기운
+        var yg = ctx.createRadialGradient(R * 0.30, R * 0.44, R * 0.04, R * 0.28, R * 0.42, R * 0.72);
+        yg.addColorStop(0, 'rgba(255,196,90,.32)');
+        yg.addColorStop(1, 'rgba(255,196,90,0)');
+        ctx.fillStyle = yg;
+        ctx.fillRect(-R, -R, R * 2, R * 2);
+        // 세로 결
+        for (var i = -1; i <= 1; i++) {
+          ctx.beginPath();
+          ctx.moveTo(-R * 0.20 + i * R * 0.22, -R * 0.76);
+          ctx.quadraticCurveTo(-R * 0.32 + i * R * 0.28, 0, -R * 0.18 + i * R * 0.24, R * 0.74);
+          ctx.strokeStyle = 'rgba(255,255,255,.16)';
+          ctx.lineWidth = R * 0.07;
+          ctx.stroke();
+        }
+      },
+      function (ctx, R) {
+        dimple(ctx, R, 0, -R * 0.58, 0.08);
+        stem(ctx, R, 0, -R * 0.58, R * 0.30, 0.05, '#6B4526', [R * 0.05, R * 0.12]);
+        leaf(ctx, R, R * 0.06, -R * 0.72, R * 0.24, R * 0.09, -0.52, '#3E9E4C');
+      });
   }
 
   /* ---------------------------------------------------------- 7 배 */
-  function pear(ctx, R, c) {
-    var body = new Path2D();
-    body.moveTo(0, -R * 1.0);
-    body.bezierCurveTo(-R * 0.30, -R * 0.98, -R * 0.40, -R * 0.62, -R * 0.50, -R * 0.26);
-    body.bezierCurveTo(-R * 0.64, R * 0.16, -R * 0.98, R * 0.40, -R * 0.98, R * 0.62);
-    body.bezierCurveTo(-R * 0.98, R * 0.94, -R * 0.55, R * 1.02, 0, R * 1.02);
-    body.bezierCurveTo(R * 0.55, R * 1.02, R * 0.98, R * 0.94, R * 0.98, R * 0.62);
-    body.bezierCurveTo(R * 0.98, R * 0.40, R * 0.64, R * 0.16, R * 0.50, -R * 0.26);
-    body.bezierCurveTo(R * 0.40, -R * 0.62, R * 0.30, -R * 0.98, 0, -R * 1.0);
-    body.closePath();
-
-    fillBody(ctx, body, c, { R: R, hot: '#FAFCA8' });
-
-    ctx.save();
-    ctx.clip(body);
-    var rand = rnd(83);
-    for (var i = 0; i < 70; i++) {
-      var a = rand() * Math.PI * 2, rad = Math.sqrt(rand()) * R;
-      var x = Math.cos(a) * rad, y = Math.sin(a) * rad;
-      ctx.beginPath();
-      ctx.arc(x, y, R * (0.009 + rand() * 0.011), 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(120,132,24,.28)';
-      ctx.fill();
-    }
-    ctx.restore();
-
-    gloss(ctx, body, R, 0.9);
-    outline(ctx, body, R);
-
-    stem(ctx, R, 0, -R * 0.98, R * 0.26, 0.048, '#6B4726', [R * 0.02, R * 0.06]);
-    leaf(ctx, R, R * 0.05, -R * 1.14, R * 0.40, R * 0.13, -0.55);
-    dimple(ctx, R, 0, -R * 0.96, 0.06);
-
-    face(ctx, R, { ey: 0.22, my: 0.26, eye: 'happy', mouth: 'cat' });
+  function pear(ctx, R) {
+    paintFruit(ctx, R, C[7], { hot: '#FAFCA8', gloss: 0.9, face: { ey: 0.20, my: 0.26, eye: 'happy', mouth: 'cat' } },
+      function (ctx, R) {
+        // 주근깨
+        var rand = rnd(83);
+        for (var i = 0; i < 80; i++) {
+          var a = rand() * Math.PI * 2, rad = Math.sqrt(rand()) * R * 0.95;
+          ctx.beginPath();
+          ctx.arc(Math.cos(a) * rad, Math.sin(a) * rad, R * (0.009 + rand() * 0.011), 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(120,132,24,.26)';
+          ctx.fill();
+        }
+      },
+      function (ctx, R) {
+        dimple(ctx, R, 0, -R * 0.56, 0.08);
+        stem(ctx, R, 0, -R * 0.54, R * 0.28, 0.05, '#6B4726', [R * 0.03, R * 0.08]);
+        leaf(ctx, R, -R * 0.02, -R * 0.70, R * 0.26, R * 0.10, -2.35, '#48A85A');
+      });
   }
 
   /* ---------------------------------------------------------- 8 복숭아 */
-  function peach(ctx, R, c) {
-    var body = circlePath(R);
-    fillBody(ctx, body, c, { R: R, hot: '#FFE0CF' });
+  function peach(ctx, R) {
+    paintFruit(ctx, R, C[8], { hot: '#FFE0CF', gloss: 0.9, face: { ey: 0.04, my: 0.31, eye: 'wink', mouth: 'smile', blushK: 1.15 } },
+      function (ctx, R) {
+        // 붉은 볼
+        var bg = ctx.createRadialGradient(R * 0.28, R * 0.22, R * 0.04, R * 0.34, R * 0.30, R * 0.92);
+        bg.addColorStop(0, 'rgba(255,52,96,.50)');
+        bg.addColorStop(0.6, 'rgba(255,90,120,.20)');
+        bg.addColorStop(1, 'rgba(255,120,140,0)');
+        ctx.fillStyle = bg;
+        ctx.fillRect(-R, -R, R * 2, R * 2);
 
-    ctx.save();
-    ctx.clip(body);
+        // 골
+        ctx.beginPath();
+        ctx.moveTo(R * 0.86, -R * 0.40);
+        ctx.bezierCurveTo(R * 0.70, 0, R * 0.90, R * 0.24, R * 0.74, R * 0.62);
+        ctx.strokeStyle = 'rgba(190,50,72,.26)';
+        ctx.lineWidth = R * 0.055;
+        ctx.lineCap = 'round';
+        ctx.stroke();
 
-    // 붉은 볼
-    var bg = ctx.createRadialGradient(R * 0.3, R * 0.2, R * 0.04, R * 0.36, R * 0.3, R * 0.94);
-    bg.addColorStop(0, 'rgba(255,52,96,.50)');
-    bg.addColorStop(0.6, 'rgba(255,90,120,.20)');
-    bg.addColorStop(1, 'rgba(255,120,140,0)');
-    ctx.fillStyle = bg;
-    ctx.fillRect(-R, -R, R * 2, R * 2);
-
-    // 골
-    ctx.beginPath();
-    ctx.moveTo(R * 0.86, -R * 0.34);
-    ctx.bezierCurveTo(R * 0.72, 0, R * 0.92, R * 0.24, R * 0.78, R * 0.58);
-    ctx.strokeStyle = 'rgba(190,50,72,.28)';
-    ctx.lineWidth = R * 0.06;
-    ctx.lineCap = 'round';
-    ctx.stroke();
-
-    // 솜털
-    var rand = rnd(127);
-    for (var i = 0; i < 60; i++) {
-      var a = rand() * Math.PI * 2, rad = Math.sqrt(rand()) * R * 0.95;
-      ctx.beginPath();
-      ctx.arc(Math.cos(a) * rad, Math.sin(a) * rad, R * 0.008, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(255,255,255,.45)';
-      ctx.fill();
-    }
-    ctx.restore();
-
-    gloss(ctx, body, R, 0.9);
-    outline(ctx, body, R);
-
-    dimple(ctx, R, 0, -R * 0.9, 0.06);
-    leaf(ctx, R, -R * 0.03, -R * 0.96, R * 0.46, R * 0.16, -2.45);
-    stem(ctx, R, 0, -R * 0.9, R * 0.14, 0.045, '#6E4A2A');
-
-    face(ctx, R, { ey: 0.02, my: 0.31, eye: 'wink', mouth: 'smile', blushK: 1.15 });
+        // 솜털
+        var rand = rnd(127);
+        for (var i = 0; i < 70; i++) {
+          var a = rand() * Math.PI * 2, rad = Math.sqrt(rand()) * R * 0.95;
+          ctx.beginPath();
+          ctx.arc(Math.cos(a) * rad, Math.sin(a) * rad, R * 0.008, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(255,255,255,.45)';
+          ctx.fill();
+        }
+      },
+      function (ctx, R) {
+        dimple(ctx, R, 0, -R * 0.56, 0.06);
+        stem(ctx, R, 0, -R * 0.56, R * 0.16, 0.04, '#6E4A2A');
+        leaf(ctx, R, -R * 0.04, -R * 0.66, R * 0.24, R * 0.09, -2.42, '#46AA58');
+      });
   }
 
   /* ---------------------------------------------------------- 9 파인애플 */
-  function pineapple(ctx, R, c) {
-    // 왕관
-    var crowns = [
-      [0, -1.44, 0], [-0.24, -1.38, -0.38], [0.23, -1.38, 0.36],
-      [-0.46, -1.24, -0.72], [0.44, -1.24, 0.70],
-      [-0.12, -1.32, -0.12], [0.11, -1.32, 0.12]
-    ];
-    for (var i = 0; i < crowns.length; i++) {
-      var cr = crowns[i];
-      ctx.save();
-      ctx.translate(cr[0] * R, -R * 0.74);
-      ctx.rotate(cr[2]);
-      var g = ctx.createLinearGradient(0, 0, 0, -R * 0.7);
-      g.addColorStop(0, '#237A31');
-      g.addColorStop(0.55, '#43B04C');
-      g.addColorStop(1, '#8FE05B');
-      ctx.beginPath();
-      ctx.moveTo(-R * 0.13, 0);
-      ctx.quadraticCurveTo(-R * 0.06, (cr[1] + 0.74) * R * 0.5, 0, (cr[1] + 0.74) * R);
-      ctx.quadraticCurveTo(R * 0.07, (cr[1] + 0.74) * R * 0.5, R * 0.13, 0);
-      ctx.closePath();
-      ctx.fillStyle = g;
-      ctx.fill();
-      ctx.strokeStyle = INK + '0.34)';
-      ctx.lineWidth = Math.max(0.4, R * 0.016);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // 몸통
-    var body = new Path2D();
-    body.ellipse(0, R * 0.04, R * 0.9, R * 0.96, 0, 0, Math.PI * 2);
-    fillBody(ctx, body, c, { R: R, hot: '#FFEE9A' });
-
+  /* 왕관 잎 한 장 — 끝이 원 밖으로 나가지 않게 안쪽으로만 뻗는다 */
+  function crownLeaf(ctx, R, by, ang, len, dark) {
     ctx.save();
-    ctx.clip(body);
-    var step = R * 0.31;
-    ctx.lineWidth = R * 0.045;
-    for (var s = -3; s <= 3; s++) {
-      ctx.beginPath();
-      ctx.moveTo(-R * 1.1, s * step - R * 1.1);
-      ctx.lineTo(R * 1.1, s * step + R * 1.1);
-      ctx.strokeStyle = 'rgba(168,100,0,.40)';
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(-R * 1.1, s * step + R * 1.1);
-      ctx.lineTo(R * 1.1, s * step - R * 1.1);
-      ctx.strokeStyle = 'rgba(126,74,0,.32)';
-      ctx.stroke();
+    ctx.translate(0, by);
+    ctx.rotate(ang);
+    var g = ctx.createLinearGradient(0, 0, 0, -len);
+    if (dark) {
+      g.addColorStop(0, '#14491F');
+      g.addColorStop(0.55, dark);
+      g.addColorStop(1, '#54B44E');
+    } else {
+      g.addColorStop(0, '#1F6E2C');
+      g.addColorStop(0.5, '#3FA84A');
+      g.addColorStop(1, '#8FE05B');
     }
-    for (var ix = -3; ix <= 3; ix++) {
-      for (var iy = -3; iy <= 3; iy++) {
-        var px = (ix + (iy % 2 ? 0.5 : 0)) * step;
-        var py = iy * step * 0.82;
-        if (px * px / (R * 0.9) + py * py / (R * 0.96) > R * 0.9) continue;
-        ctx.beginPath();
-        ctx.arc(px, py, R * 0.042, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(255,242,164,.72)';
-        ctx.fill();
-      }
-    }
+    ctx.beginPath();
+    ctx.moveTo(-R * 0.075, 0);
+    ctx.quadraticCurveTo(-R * 0.035, -len * 0.55, 0, -len);
+    ctx.quadraticCurveTo(R * 0.038, -len * 0.55, R * 0.075, 0);
+    ctx.closePath();
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.strokeStyle = INK + '0.34)';
+    ctx.lineWidth = Math.max(0.4, R * 0.014);
+    ctx.stroke();
+    // 잎맥
+    ctx.beginPath();
+    ctx.moveTo(0, -len * 0.12);
+    ctx.lineTo(0, -len * 0.9);
+    ctx.strokeStyle = 'rgba(240,255,220,.42)';
+    ctx.lineWidth = Math.max(0.35, R * 0.014);
+    ctx.stroke();
     ctx.restore();
+  }
 
-    gloss(ctx, body, R, 0.95);
-    outline(ctx, body, R);
-
-    face(ctx, R, { ey: 0.12, my: 0.27, mouth: 'grin' });
+  function pineapple(ctx, R) {
+    paintFruit(ctx, R, C[9], { hot: '#FFEE9A', gloss: 0.9, face: { ey: 0.20, my: 0.26, mouth: 'grin' } },
+      function (ctx, R) {
+        // 다이아몬드 껍질 — 원 안쪽
+        var step = R * 0.30;
+        ctx.lineWidth = R * 0.042;
+        for (var s = -4; s <= 4; s++) {
+          ctx.beginPath();
+          ctx.moveTo(-R * 1.2, s * step - R * 1.2);
+          ctx.lineTo(R * 1.2, s * step + R * 1.2);
+          ctx.strokeStyle = 'rgba(168,100,0,.34)';
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(-R * 1.2, s * step + R * 1.2);
+          ctx.lineTo(R * 1.2, s * step - R * 1.2);
+          ctx.strokeStyle = 'rgba(126,74,0,.26)';
+          ctx.stroke();
+        }
+        // 껍질 눈
+        for (var ix = -3; ix <= 3; ix++) {
+          for (var iy = -3; iy <= 3; iy++) {
+            var px = (ix + (iy % 2 ? 0.5 : 0)) * step;
+            var py = R * 0.34 + iy * step * 0.86;
+            if (px * px + py * py > (R * 0.88) * (R * 0.88)) continue;
+            ctx.beginPath();
+            ctx.arc(px, py, R * 0.036, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(255,242,164,.62)';
+            ctx.fill();
+          }
+        }
+      },
+      function (ctx, R) {
+        // 왕관 — 위쪽 원 안에서 부채처럼 펼친다(잎 끝은 0.9R 안쪽)
+        var by = -R * 0.40;
+        var back = [0.21, -0.21, 0.61, -0.61, 0.98, -0.98];
+        var backL = [0.34, 0.34, 0.40, 0.40, 0.44, 0.44];
+        for (var j = 0; j < back.length; j++) {
+          crownLeaf(ctx, R, by, back[j], R * backL[j], '#1B5E28');
+        }
+        var angs = [0, 0.42, -0.42, 0.80, -0.80, 1.16, -1.16];
+        var lens = [0.36, 0.44, 0.44, 0.52, 0.52, 0.58, 0.58];
+        for (var i = 0; i < angs.length; i++) {
+          crownLeaf(ctx, R, by, angs[i], R * lens[i]);
+        }
+        // 왕관 밑동
+        ctx.beginPath();
+        ctx.ellipse(0, by, R * 0.22, R * 0.10, 0, 0, Math.PI * 2);
+        ctx.fillStyle = '#2C8B3A';
+        ctx.fill();
+      });
   }
 
   /* ---------------------------------------------------------- 10 멜론 */
-  function melon(ctx, R, c) {
-    var body = circlePath(R);
-    fillBody(ctx, body, c, { R: R, hot: '#B9F8C9' });
+  function melon(ctx, R) {
+    paintFruit(ctx, R, C[10], { hot: '#B9F8C9', gloss: 1.0, face: { ey: 0.02, my: 0.31, mouth: 'open' } },
+      function (ctx, R) {
+        for (var i = -3; i <= 3; i++) {
+          ctx.beginPath();
+          ctx.moveTo(i * R * 0.24, -R);
+          ctx.quadraticCurveTo(i * R * 0.30, 0, i * R * 0.22, R);
+          ctx.strokeStyle = 'rgba(16,110,50,.12)';
+          ctx.lineWidth = R * 0.09;
+          ctx.stroke();
+        }
 
-    ctx.save();
-    ctx.clip(body);
-    for (var i = -3; i <= 3; i++) {
-      ctx.beginPath();
-      ctx.moveTo(i * R * 0.24, -R);
-      ctx.quadraticCurveTo(i * R * 0.30, 0, i * R * 0.22, R);
-      ctx.strokeStyle = 'rgba(16,110,50,.14)';
-      ctx.lineWidth = R * 0.09;
-      ctx.stroke();
-    }
-
-    ctx.strokeStyle = 'rgba(240,255,222,.68)';
-    ctx.lineWidth = Math.max(0.45, R * 0.019);
-    ctx.lineCap = 'round';
-    var rand = rnd(311);
-    for (var k = 0; k < 13; k++) {
-      var y0 = -R + (k / 13) * R * 2;
-      var amp = R * (0.16 + rand() * 0.12);
-      var sgn = k % 2 ? 1 : -1;
-      ctx.beginPath();
-      ctx.moveTo(-R, y0);
-      ctx.bezierCurveTo(-R * 0.4, y0 + amp * sgn, R * 0.4, y0 - amp * sgn, R, y0 + amp * 0.3 * sgn);
-      ctx.stroke();
-    }
-    for (var k2 = 0; k2 < 9; k2++) {
-      var x0 = -R + ((k2 + 0.5) / 9) * R * 2;
-      ctx.beginPath();
-      ctx.moveTo(x0, -R);
-      ctx.bezierCurveTo(x0 + R * 0.18, -R * 0.4, x0 - R * 0.18, R * 0.4, x0 + R * 0.05, R);
-      ctx.strokeStyle = 'rgba(240,255,222,.42)';
-      ctx.lineWidth = Math.max(0.4, R * 0.014);
-      ctx.stroke();
-    }
-    ctx.restore();
-
-    gloss(ctx, body, R, 1.0);
-    outline(ctx, body, R);
-
-    ctx.beginPath();
-    ctx.ellipse(0, -R * 0.92, R * 0.12, R * 0.07, 0, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(30,90,40,.5)';
-    ctx.fill();
-    stem(ctx, R, 0, -R * 0.92, R * 0.2, 0.055, '#6B5A2A', [R * 0.1, R * 0.16]);
-    leaf(ctx, R, R * 0.04, -R * 1.02, R * 0.42, R * 0.15, -0.4, '#2E8C46');
-
-    face(ctx, R, { ey: 0.0, my: 0.31, mouth: 'open' });
+        ctx.strokeStyle = 'rgba(240,255,222,.68)';
+        ctx.lineWidth = Math.max(0.45, R * 0.019);
+        ctx.lineCap = 'round';
+        var rand = rnd(311);
+        for (var k = 0; k < 13; k++) {
+          var y0 = -R + (k / 13) * R * 2;
+          var amp = R * (0.16 + rand() * 0.12);
+          var sgn = k % 2 ? 1 : -1;
+          ctx.beginPath();
+          ctx.moveTo(-R, y0);
+          ctx.bezierCurveTo(-R * 0.4, y0 + amp * sgn, R * 0.4, y0 - amp * sgn, R, y0 + amp * 0.3 * sgn);
+          ctx.stroke();
+        }
+        for (var k2 = 0; k2 < 9; k2++) {
+          var x0 = -R + ((k2 + 0.5) / 9) * R * 2;
+          ctx.beginPath();
+          ctx.moveTo(x0, -R);
+          ctx.bezierCurveTo(x0 + R * 0.18, -R * 0.4, x0 - R * 0.18, R * 0.4, x0 + R * 0.05, R);
+          ctx.strokeStyle = 'rgba(240,255,222,.42)';
+          ctx.lineWidth = Math.max(0.4, R * 0.014);
+          ctx.stroke();
+        }
+      },
+      function (ctx, R) {
+        leaf(ctx, R, R * 0.05, -R * 0.70, R * 0.24, R * 0.09, -0.42, '#2E8C46');
+        dimple(ctx, R, 0, -R * 0.58, 0.075);
+        stem(ctx, R, 0, -R * 0.56, R * 0.22, 0.055, '#6B5A2A', [R * 0.05, R * 0.10]);
+      });
   }
 
   /* ---------------------------------------------------------- 11 수박 */
-  function watermelon(ctx, R, c) {
-    var body = circlePath(R);
-    fillBody(ctx, body, c, { R: R, hot: '#8AEAA4' });
+  function watermelon(ctx, R) {
+    paintFruit(ctx, R, C[11], { hot: '#8AEAA4', gloss: 0.95, line: 0.045, face: { ey: 0.02, my: 0.30, mouth: 'grin', blush: false } },
+      function (ctx, R) {
+        var bands = [-0.86, -0.60, -0.33, -0.07, 0.20, 0.47, 0.73, 0.95];
+        for (var i = 0; i < bands.length; i++) {
+          var bx = bands[i] * R;
+          ctx.beginPath();
+          ctx.moveTo(bx - R * 0.06, -R * 1.05);
+          ctx.bezierCurveTo(bx + R * 0.16, -R * 0.55, bx - R * 0.14, -R * 0.1, bx + R * 0.08, R * 0.35);
+          ctx.bezierCurveTo(bx + R * 0.2, R * 0.7, bx - R * 0.06, R * 0.9, bx - R * 0.02, R * 1.06);
+          ctx.strokeStyle = 'rgba(6,60,26,.90)';
+          ctx.lineWidth = R * (0.10 + (i % 2 ? 0.035 : 0.05));
+          ctx.lineCap = 'round';
+          ctx.stroke();
+        }
+        for (var j = 0; j < bands.length; j++) {
+          var lx = bands[j] * R + R * 0.04;
+          ctx.beginPath();
+          ctx.moveTo(lx, -R * 0.95);
+          ctx.quadraticCurveTo(lx + R * 0.08, 0, lx - R * 0.02, R * 0.95);
+          ctx.strokeStyle = 'rgba(150,240,170,.18)';
+          ctx.lineWidth = R * 0.03;
+          ctx.stroke();
+        }
 
-    ctx.save();
-    ctx.clip(body);
-
-    var bands = [-0.86, -0.60, -0.33, -0.07, 0.20, 0.47, 0.73, 0.95];
-    for (var i = 0; i < bands.length; i++) {
-      var bx = bands[i] * R;
-      ctx.beginPath();
-      ctx.moveTo(bx - R * 0.06, -R * 1.05);
-      ctx.bezierCurveTo(bx + R * 0.16, -R * 0.55, bx - R * 0.14, -R * 0.1, bx + R * 0.08, R * 0.35);
-      ctx.bezierCurveTo(bx + R * 0.2, R * 0.7, bx - R * 0.06, R * 0.9, bx - R * 0.02, R * 1.06);
-      ctx.strokeStyle = 'rgba(6,60,26,.90)';
-      ctx.lineWidth = R * (0.10 + (i % 2 ? 0.035 : 0.05));
-      ctx.lineCap = 'round';
-      ctx.stroke();
-    }
-    for (var j = 0; j < bands.length; j++) {
-      var lx = bands[j] * R + R * 0.04;
-      ctx.beginPath();
-      ctx.moveTo(lx, -R * 0.95);
-      ctx.quadraticCurveTo(lx + R * 0.08, 0, lx - R * 0.02, R * 0.95);
-      ctx.strokeStyle = 'rgba(150,240,170,.18)';
-      ctx.lineWidth = R * 0.03;
-      ctx.stroke();
-    }
-
-    var vg = ctx.createRadialGradient(0, 0, R * 0.55, 0, 0, R * 1.02);
-    vg.addColorStop(0, 'rgba(0,40,12,0)');
-    vg.addColorStop(1, 'rgba(0,40,12,.42)');
-    ctx.fillStyle = vg;
-    ctx.beginPath();
-    ctx.arc(0, 0, R, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    gloss(ctx, body, R, 0.95);
-    outline(ctx, body, R, 0.045);
-
-    // 꼬인 줄기
-    ctx.beginPath();
-    ctx.moveTo(0, -R * 0.94);
-    ctx.bezierCurveTo(R * 0.16, -R * 1.06, R * 0.1, -R * 1.2, -R * 0.02, -R * 1.16);
-    ctx.strokeStyle = '#6E5A2A';
-    ctx.lineWidth = Math.max(0.7, R * 0.045);
-    ctx.lineCap = 'round';
-    ctx.stroke();
-    dimple(ctx, R, 0, -R * 0.9, 0.08);
-
-    face(ctx, R, { ey: 0.02, my: 0.30, mouth: 'grin', blush: false });
+        var vg = ctx.createRadialGradient(0, 0, R * 0.55, 0, 0, R * 1.02);
+        vg.addColorStop(0, 'rgba(0,40,12,0)');
+        vg.addColorStop(1, 'rgba(0,40,12,.42)');
+        ctx.fillStyle = vg;
+        ctx.beginPath();
+        ctx.arc(0, 0, R, 0, Math.PI * 2);
+        ctx.fill();
+      },
+      function (ctx, R) {
+        // 낮게 앉은 꼭지 — 원 안쪽에서만
+        dimple(ctx, R, 0, -R * 0.58, 0.085);
+        stem(ctx, R, 0, -R * 0.56, R * 0.26, 0.06, '#6E5A2A', [R * 0.06, R * 0.14]);
+      });
   }
 
   var PAINTERS = {
@@ -853,7 +811,7 @@
   };
 
   /* ---------------------------------------------------------- 스프라이트 */
-  var PAD = 1.56;          // 스프라이트 여백(잎·줄기까지)
+  var PAD = 1.56;          // 스프라이트 여백(회전·확대해도 테두리가 뭉개지지 않게 넉넉히)
   var PX_CAP = 900;        // 스프라이트 최대 변(px)
   var DPR_CAP = 2.6;       // 화면 배율 상한
   var cache = {};

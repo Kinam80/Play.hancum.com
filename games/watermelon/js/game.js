@@ -272,7 +272,7 @@
     if (!force && !G.dirty) return;
     G.dirty = false;
     WM.store.save({
-      v: 2,
+      v: (WM.store.saveVersion || 3),
       score: G.score,
       best: G.best,
       biggest: G.biggest,
