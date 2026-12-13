@@ -296,10 +296,22 @@
         if (loop.length > 2) loops.push(loop);
       }
     }
-    /* 모서리 다듬기 */
-    for (var i = 0; i < loops.length; i++) loops[i] = chaikin(chaikin(loops[i]));
+    /* 모서리 다듬기 + 칸을 덮도록 살짝 바깥으로 */
+    for (var i = 0; i < loops.length; i++) loops[i] = inflate(chaikin(chaikin(loops[i])), 0.19);
     boundaryCache = { key: key, loops: loops };
     return loops;
+  }
+
+  /* 닫힌 점선을 바깥(오른쪽) 법선 방향으로 살짝 밀어 낸다 */
+  function inflate(pts, d) {
+    var out = [], n = pts.length;
+    for (var i = 0; i < n; i++) {
+      var a = pts[(i - 1 + n) % n], b = pts[(i + 1) % n];
+      var tx = b[0] - a[0], ty = b[1] - a[1];
+      var l = Math.hypot(tx, ty) || 1;
+      out.push([pts[i][0] + (ty / l) * d, pts[i][1] - (tx / l) * d]);
+    }
+    return out;
   }
 
   function chaikin(pts) {
@@ -346,16 +358,12 @@
     ctx.lineWidth = 0.54;
     ctx.stroke(path);
 
-    /* 바탕 */
-    ctx.strokeStyle = '#fffdf8';
-    ctx.lineWidth = 0.44;
-    ctx.stroke(path);
+    /* 바탕 — 칸 네모 대신 다듬은 곡선으로만 채워 가장자리를 매끈하게 */
     ctx.fillStyle = '#fffdf8';
-    for (y = 0; y < h; y++) {
-      for (x = 0; x < w; x++) {
-        if (mask[y * w + x]) ctx.fillRect(x, y, 1, 1);
-      }
-    }
+    ctx.fill(path, 'evenodd');
+    ctx.strokeStyle = '#fffdf8';
+    ctx.lineWidth = 0.40;
+    ctx.stroke(path);
   }
 
   function strokePath(pts, width, color, dash) {
@@ -408,9 +416,9 @@
 
     /* 힌트 빛 */
     if (S.hint.id === id && t < S.hint.until) {
-      var pulse = 0.5 + 0.5 * Math.sin((t - (S.hint.until - 2600)) / 260);
-      ctx.globalAlpha *= 1;
-      strokePath(pts, RIBBON + 0.20 + pulse * 0.10, 'rgba(233,178,96,' + (0.16 + pulse * 0.18) + ')');
+      var pulse = 0.5 + 0.5 * Math.sin((t - (S.hint.until - 2600)) / 220);
+      strokePath(pts, RIBBON + 0.46 + pulse * 0.16, 'rgba(232,176,94,' + (0.20 + pulse * 0.20) + ')');
+      strokePath(pts, RIBBON + 0.20 + pulse * 0.06, 'rgba(255,240,205,' + (0.35 + pulse * 0.30) + ')');
     }
 
     /* 몸통 */
@@ -934,6 +942,7 @@
       if (S.nudges[id2]) delete S.nudges[id2];
     }
     if (S.hint.id >= 0 && t < S.hint.until) return true;
+    if (S.hint.id >= 0) { S.hint.id = -1; dirty = true; }
     if (S.cleared && S.clearAt) return true;
     return false;
   }

@@ -536,7 +536,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .toast {
   position: fixed;
   left: 50%;
-  bottom: 92px;
+  bottom: 116px;
   z-index: 40;
   transform: translate(-50%, 8px);
   max-width: 84vw;
