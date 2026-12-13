@@ -82,6 +82,86 @@
     return toHex([lerp(L, c[0], 1.08), lerp(L, c[1], 1.08), lerp(L, c[2], 1.08)]);
   }
 
+  /* 박힌 보석마다 자리가 다른 미세 반짝임 — 칸 번호로 정해지는 고정 난수 */
+  function gemHash(n) {
+    var x = Math.imul((n | 0) + 1, 2654435761) >>> 0;
+    x ^= x >>> 15; x = Math.imul(x, 2246822519) >>> 0;
+    x ^= x >>> 13;
+    return (x >>> 0) / 4294967296;
+  }
+
+  /* 네 갈래 별 반짝임 — 진짜 보석 위에 맺히는 빛 */
+  function starGlint(c, x, y, R, alpha) {
+    var r = Math.max(0.6, R * 0.11);
+    c.save();
+    c.translate(x, y);
+    c.beginPath();
+    c.moveTo(0, -R);
+    c.quadraticCurveTo(r, -r, R, 0);
+    c.quadraticCurveTo(r, r, 0, R);
+    c.quadraticCurveTo(-r, r, -R, 0);
+    c.quadraticCurveTo(-r, -r, 0, -R);
+    c.closePath();
+    var g = c.createRadialGradient(0, 0, 0, 0, 0, R);
+    g.addColorStop(0, 'rgba(255,255,255,' + alpha + ')');
+    g.addColorStop(0.42, 'rgba(255,252,255,' + (alpha * 0.45) + ')');
+    g.addColorStop(1, 'rgba(255,240,255,0)');
+    c.fillStyle = g;
+    c.fill();
+    c.restore();
+  }
+
+  /* 보석 안쪽에서 타오르는 불꽃빛 — 색의 반대편을 살짝 섞어 밝게 */
+  function fireHex(hex) {
+    var c = hexToRgb(hex);
+    return toHex([lerp(255, 255 - c[0], 0.28), lerp(255, 255 - c[1], 0.28), lerp(255, 255 - c[2], 0.28)]);
+  }
+  /* 두 색을 t 비율로 섞은 hex */
+  function mixHex(a, b, t) {
+    var A = hexToRgb(a), B = hexToRgb(b);
+    return toHex([lerp(A[0], B[0], t), lerp(A[1], B[1], t), lerp(A[2], B[2], t)]);
+  }
+  function rgbToHsl(r, g, b) {
+    var max = Math.max(r, g, b), min = Math.min(r, g, b);
+    var h = 0, s = 0, l = (max + min) / 2, d = max - min;
+    if (d > 0.0001) {
+      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+      else if (max === g) h = (b - r) / d + 2;
+      else h = (r - g) / d + 4;
+      h /= 6;
+    }
+    return [h, s, l];
+  }
+  function hslToHex(h, s, l) {
+    var r, g, b;
+    function hue(t) {
+      if (t < 0) t += 1;
+      if (t > 1) t -= 1;
+      if (t < 1 / 6) return p + (q - p) * 6 * t;
+      if (t < 1 / 2) return q;
+      if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+      return p;
+    }
+    if (s <= 0) { r = g = b = l; }
+    else {
+      var q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+      var p = 2 * l - q;
+      r = hue(h + 1 / 3); g = hue(h); b = hue(h - 1 / 3);
+    }
+    return toHex([r * 255, g * 255, b * 255]);
+  }
+  /* 보석 등급으로 올린 색 — 채도를 높이고, 어두운 색은 검은 돌이 아니라
+     연기 어린 보석이 되도록 밝기를 들어 올린다 */
+  function jewelGrade(hex) {
+    var c = hexToRgb(hex), hsl = rgbToHsl(c[0] / 255, c[1] / 255, c[2] / 255);
+    var h = hsl[0], s = clamp(hsl[1] * 1.24 + 0.10, 0, 1), l = hsl[2];
+    if (l < 0.34) l = 0.28 + l * 0.45;
+    else if (l < 0.70) l = l + 0.06;
+    else l = Math.min(0.90, l + 0.02);
+    return hslToHex(h, s, l);
+  }
+
   /* ------------------------------------------------------------ 저장소 */
   var S = {
     progress: {},
@@ -456,23 +536,27 @@
     var f = layers.sctx, w = G.w * CELL, h = G.h * CELL, i, x, y, c, hex, lum;
     f.setTransform(1, 0, 0, 1, 0, 0);
     f.clearRect(0, 0, w, h);
-    f.fillStyle = f.createPattern(sheetPattern, 'repeat');
+    // 다 박은 작품은 바탕을 담백한 회보라로 — 보석 사이 틈이 보석을 돋보이게
+    var done = !!(G && G.completed);
+    f.fillStyle = done ? '#e7e3f4' : f.createPattern(sheetPattern, 'repeat');
     for (i = 0; i < G.grid.length; i++) {
       if (!G.grid[i]) continue;
       x = (i % G.w) * CELL; y = ((i / G.w) | 0) * CELL;
       f.fillRect(x, y, CELL, CELL);
     }
     // 칸마다 보석 색을 옅게 — 멀리서 보면 완성 그림이 파스텔로 보인다
+    // (다 박은 뒤에는 보석이 주인공이 되도록 바탕색을 한결 담백하게)
+    var tint = (G && G.completed) ? 0.35 : 1;
     for (i = 0; i < G.grid.length; i++) {
       c = G.grid[i];
       if (!c) continue;
       hex = G.palette[c - 1].hex;
       lum = luminance(hex);
-      f.fillStyle = rgba(hex, lum > 0.9 ? 0.12 : (lum > 0.6 ? 0.15 : 0.19));
+      f.fillStyle = rgba(hex, (lum > 0.9 ? 0.12 : (lum > 0.6 ? 0.15 : 0.19)) * tint);
       f.fillRect((i % G.w) * CELL, ((i / G.w) | 0) * CELL, CELL, CELL);
     }
     // 차트의 미세한 결을 다시 살짝 올린다
-    f.globalAlpha = 0.18;
+    f.globalAlpha = 0.18 * tint;
     f.fillStyle = f.createPattern(sheetPattern, 'repeat');
     for (i = 0; i < G.grid.length; i++) {
       if (!G.grid[i]) continue;
@@ -596,94 +680,210 @@
 
   function drawGemCell(idx) {
     var x = idx % G.w, y = (idx / G.w) | 0;
-    paintGem(layers.gctx, x * CELL, y * CELL, G.palette[G.grid[idx] - 1].hex);
+    layers.gctx.drawImage(gemSprite(G.palette[G.grid[idx] - 1].hex, idx & 3),
+      x * CELL - GEM_PAD, y * CELL - GEM_PAD);
   }
 
-  /* 한 칸의 보석 — 여덟 면으로 갈라진 브릴리언트 컷. 위에서 비추는 빛이
-     왼쪽 위 면에 맺히고, 오른쪽 아래 면은 그늘진다. */
-  function paintGem(c, px, py, hex) {
+  /* 같은 색·같은 반짝임 결의 보석은 한 번만 그려 두고 찍어 쓴다 —
+     다 박은 도안을 다시 열 때 수백 개를 다시 그리지 않게 */
+  var GEM_PAD = 5;
+  var gemSprites = {};
+  function gemSprite(hex, v) {
+    var key = hex + '|' + v;
+    var cv = gemSprites[key];
+    if (cv) return cv;
+    if (gemSpriteN > 160) { gemSprites = {}; gemSpriteN = 0; }
+    cv = document.createElement('canvas');
+    cv.width = CELL + GEM_PAD * 2;
+    cv.height = CELL + GEM_PAD * 2;
+    paintGem(cv.getContext('2d'), GEM_PAD, GEM_PAD, hex, v * 977 + 13);
+    gemSprites[key] = cv;
+    gemSpriteN++;
+    return cv;
+  }
+  var gemSpriteN = 0;
+
+  /* 한 칸의 보석 — 위에서 빛을 받은 라운드 브릴리언트 컷.
+     채도 높은 보석 몸통 위에 여덟 결정면과 테두리의 작은 면을 저마다 다른
+     밝기로 얹고, 가운데 테이블은 작게 빛난다. 어두운 색도 검은 돌이 아니라
+     연기 어린 루비·사파이어처럼 속이 타오르고, 테두리는 두꺼운 돌 테 대신
+     얇고 밝은 베벨이다. */
+  function paintGem(c, px, py, hex, seed) {
     var S = CELL, cx = px + S / 2, cy = py + S / 2;
     var lum = luminance(hex);
-    var base = jewelHex(hex);
-    var light = softHex(base, lum < 0.30 ? 0.46 : 0.40);
-    var hi = softHex(base, lum > 0.82 ? 0.14 : (lum < 0.30 ? 0.30 : 0.20));
-    var dark = darkHex(base, 0.32);
-    var r = S * 0.462;
+    var clear = lum > 0.88;                  // 흰 다이아몬드
+    var base = clear ? '#f4f2ff' : jewelGrade(hex);
+    var deep = clear ? '#b9b2d8' : darkHex(base, 0.38);
+    var r = S * 0.502;
+    var r2 = r * 0.44;
     var a0 = Math.PI / 8;
-    var i, a, b;
+    var LIGHT = Math.PI * 1.25;              // 왼쪽 위에서 비추는 빛
+    var k;
 
-    // 바탕에 눌린 그림자 — 보석이 판에 박혀 보이게
-    c.beginPath();
-    c.arc(cx + S * 0.015, cy + S * 0.05, r * 0.98, 0, Math.PI * 2);
-    c.fillStyle = 'rgba(8,3,22,.26)';
-    c.fill();
-
-    c.beginPath();
-    for (i = 0; i < 8; i++) {
-      a = a0 + i * Math.PI / 4;
-      var vx = cx + Math.cos(a) * r, vy = cy + Math.sin(a) * r;
-      if (i === 0) c.moveTo(vx, vy); else c.lineTo(vx, vy);
+    function ring(rad) {
+      c.beginPath();
+      for (var n = 0; n < 8; n++) {
+        var an = a0 + n * Math.PI / 4;
+        var x = cx + Math.cos(an) * rad, y = cy + Math.sin(an) * rad;
+        if (n === 0) c.moveTo(x, y); else c.lineTo(x, y);
+      }
+      c.closePath();
     }
-    c.closePath();
+    function P(rad, i) {
+      var an = a0 + i * Math.PI / 4;
+      return [cx + Math.cos(an) * rad, cy + Math.sin(an) * rad];
+    }
+    function quad(p1, p2, p3, p4) {
+      c.beginPath();
+      c.moveTo(p1[0], p1[1]); c.lineTo(p2[0], p2[1]);
+      c.lineTo(p3[0], p3[1]); c.lineTo(p4[0], p4[1]);
+      c.closePath();
+    }
 
-    var g = c.createRadialGradient(cx - S * 0.16, cy - S * 0.19, S * 0.02, cx, cy, r * 1.06);
-    g.addColorStop(0, light);
-    g.addColorStop(0.40, hi);
-    g.addColorStop(0.82, base);
-    g.addColorStop(1, dark);
-    c.fillStyle = g;
+    // 1) 판에 눌린 그림자 · 보석 뒤로 번지는 빛
+    c.beginPath();
+    c.ellipse(cx + S * 0.006, cy + S * 0.040, r * 0.99, r * 0.95, 0, 0, Math.PI * 2);
+    c.fillStyle = 'rgba(6,2,16,.22)';
+    c.fill();
+    var halo = c.createRadialGradient(cx, cy, r * 0.72, cx, cy, r);
+    halo.addColorStop(0, rgba(softHex(base, 0.20), clear ? 0.10 : 0.24));
+    halo.addColorStop(1, rgba(base, 0));
+    c.beginPath();
+    c.arc(cx, cy, r, 0, Math.PI * 2);
+    c.fillStyle = halo;
     c.fill();
 
-    // 여덟 면의 명암
+    // 2) 몸통 — 왼쪽 위에서 오른쪽 아래로 기우는 채도 높은 보석빛
+    ring(r);
+    var bg = c.createRadialGradient(cx - r * 0.25, cy - r * 0.30, r * 0.06, cx, cy, r * 1.02);
+    bg.addColorStop(0, softHex(base, clear ? 0.20 : 0.34));
+    bg.addColorStop(0.34, softHex(base, clear ? 0.08 : 0.12));
+    bg.addColorStop(0.72, base);
+    bg.addColorStop(1, deep);
+    c.fillStyle = bg;
+    c.fill();
+
     c.save();
     c.clip();
-    for (i = 0; i < 8; i++) {
-      a = a0 + i * Math.PI / 4;
-      b = a + Math.PI / 4;
-      c.beginPath();
-      c.moveTo(cx, cy);
-      c.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
-      c.lineTo(cx + Math.cos(b) * r, cy + Math.sin(b) * r);
-      c.closePath();
-      c.fillStyle = (i % 2) ? 'rgba(255,255,255,.13)' : 'rgba(18,8,46,.11)';
+
+    // 3) 여덟 결정면 — 빛 받는 면은 희게, 반대 면은 깊게
+    for (k = 0; k < 8; k++) {
+      var f = (Math.cos(a0 + (k + 0.5) * Math.PI / 4 - LIGHT) + 1) / 2;
+      c.fillStyle = f >= 0.5
+        ? 'rgba(255,255,255,' + (0.03 + 0.28 * (f - 0.5) * 2).toFixed(3) + ')'
+        : 'rgba(11,4,24,' + (0.03 + 0.24 * (0.5 - f) * 2).toFixed(3) + ')';
+      quad(P(r, k), P(r, k + 1), P(r2, k + 1), P(r2, k));
       c.fill();
     }
-    // 가운데 테이블 면
-    var r2 = r * 0.50;
+
+    // 오른쪽 아래 면에 맺히는 굴절광 — 보석 안쪽에서 밝게 번진다
+    var fire = clear ? '#eef8ff' : fireHex(base);
+    for (k = 0; k < 8; k++) {
+      var d = (Math.cos(a0 + (k + 0.5) * Math.PI / 4 - Math.PI * 0.25) + 1) / 2;
+      if (d < 0.66) continue;
+      quad(P(r * 0.97, k), P(r * 0.97, k + 1), P(r2, k + 1), P(r2, k));
+      c.fillStyle = rgba(fire, 0.10 + 0.22 * (d - 0.66) / 0.34);
+      c.fill();
+    }
+
+    // 테두리의 작은 면 — 빛이 부서지는 크라운
+    for (k = 0; k < 16; k++) {
+      var e0 = a0 + k * Math.PI / 8, e1 = e0 + Math.PI / 8, rr = r * 0.90;
+      var lt = (Math.cos((e0 + e1) / 2 - LIGHT) + 1) / 2;
+      c.beginPath();
+      c.moveTo(cx + Math.cos(e0) * rr, cy + Math.sin(e0) * rr);
+      c.lineTo(cx + Math.cos(e0) * r, cy + Math.sin(e0) * r);
+      c.lineTo(cx + Math.cos(e1) * r, cy + Math.sin(e1) * r);
+      c.lineTo(cx + Math.cos(e1) * rr, cy + Math.sin(e1) * rr);
+      c.closePath();
+      c.fillStyle = (k % 2)
+        ? 'rgba(255,255,255,' + (0.05 + 0.22 * lt).toFixed(3) + ')'
+        : 'rgba(12,4,28,' + (0.05 + 0.12 * (1 - lt)).toFixed(3) + ')';
+      c.fill();
+    }
+
+    // 4) 보석 안쪽 심 — 테이블 뒤에서 은은하게 타오르는 빛
+    var core = c.createRadialGradient(cx - r * 0.22, cy - r * 0.26, r * 0.02, cx - r * 0.15, cy - r * 0.18, r * 0.60);
+    core.addColorStop(0, rgba(clear ? '#ffffff' : mixHex(base, '#ffffff', 0.62), 0.40));
+    core.addColorStop(0.42, rgba(softHex(base, 0.50), 0.12));
+    core.addColorStop(1, rgba(base, 0));
+    c.fillStyle = core;
+    c.fill();
+    c.restore();
+
+    // 5) 테이블 — 가운데 작은 팔각 면, 그 안에 유리 같은 반사
+    ring(r2);
+    var tg = c.createLinearGradient(cx - r2, cy - r2, cx + r2, cy + r2);
+    tg.addColorStop(0, softHex(base, clear ? 0.30 : 0.32));
+    tg.addColorStop(0.5, softHex(base, clear ? 0.16 : 0.10));
+    tg.addColorStop(1, mixHex(base, deep, 0.35));
+    c.fillStyle = tg;
+    c.fill();
     c.beginPath();
-    for (i = 0; i < 8; i++) {
-      a = a0 + i * Math.PI / 4;
-      var tx = cx + Math.cos(a) * r2, ty = cy + Math.sin(a) * r2;
-      if (i === 0) c.moveTo(tx, ty); else c.lineTo(tx, ty);
+    for (k = 0; k < 8; k++) {
+      var ta = a0 + k * Math.PI / 4;
+      var tx = cx + Math.cos(ta) * r2 * 0.52, ty = cy + Math.sin(ta) * r2 * 0.52;
+      if (k === 0) c.moveTo(tx, ty); else c.lineTo(tx, ty);
     }
     c.closePath();
-    var g2 = c.createRadialGradient(cx - S * 0.11, cy - S * 0.13, S * 0.01, cx, cy, r2);
-    g2.addColorStop(0, 'rgba(255,255,255,.34)');
-    g2.addColorStop(0.62, 'rgba(255,255,255,.06)');
-    g2.addColorStop(1, 'rgba(255,255,255,0)');
-    c.fillStyle = g2;
+    var ig = c.createLinearGradient(cx - r2 * 0.5, cy - r2 * 0.5, cx + r2 * 0.5, cy + r2 * 0.5);
+    ig.addColorStop(0, 'rgba(255,255,255,.58)');
+    ig.addColorStop(0.60, 'rgba(255,255,255,.10)');
+    ig.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = ig;
     c.fill();
-    c.restore();
-
-    // 테
-    c.lineWidth = Math.max(1, S * 0.024);
-    c.strokeStyle = rgba(dark, 0.92);
+    c.strokeStyle = 'rgba(255,255,255,.40)';
+    c.lineWidth = Math.max(0.6, S * 0.011);
     c.stroke();
 
-    // 왼쪽 위 광택 — 보석이 반짝이는 이유
-    c.save();
-    c.translate(cx - S * 0.135, cy - S * 0.165);
-    c.rotate(-0.66);
+    // 6) 스타 컷 — 테이블 꼭짓점에서 girdle 로 뻗는 결정면 선
+    c.strokeStyle = 'rgba(255,255,255,.22)';
+    c.lineWidth = Math.max(0.5, S * 0.008);
     c.beginPath();
-    c.ellipse(0, 0, S * 0.125, S * 0.047, 0, 0, Math.PI * 2);
-    c.fillStyle = 'rgba(255,255,255,.86)';
+    for (k = 0; k < 8; k++) {
+      var A = P(r2, k), B = P(r, k);
+      c.moveTo(A[0], A[1]);
+      c.lineTo(B[0], B[1]);
+    }
+    c.stroke();
+
+    // 7) 베벨 — 굵은 검은 테 대신 얇고 밝은 보석 테
+    ring(r * 0.90);
+    c.lineWidth = Math.max(0.6, S * 0.008);
+    c.strokeStyle = rgba(darkHex(base, 0.60), 0.30);
+    c.stroke();
+    ring(r);
+    c.lineWidth = Math.max(0.8, S * 0.010);
+    c.strokeStyle = clear ? 'rgba(136,126,168,.55)' : rgba(darkHex(base, 0.60), 0.50);
+    c.stroke();
+    ring(r * 0.962);
+    c.lineWidth = Math.max(0.7, S * 0.014);
+    c.strokeStyle = clear ? 'rgba(255,255,255,.95)' : rgba(softHex(base, 0.75), 0.85);
+    c.stroke();
+
+    // 8) 왼쪽 위의 또렷한 스펙큘러 — 면처럼 각진 마름모
+    c.save();
+    c.translate(cx - r * 0.42, cy - r * 0.48);
+    c.rotate(-0.50);
+    c.beginPath();
+    c.moveTo(-S * 0.115, 0);
+    c.lineTo(-S * 0.010, -S * 0.036);
+    c.lineTo(S * 0.105, 0);
+    c.lineTo(-S * 0.010, S * 0.036);
+    c.closePath();
+    c.fillStyle = 'rgba(255,255,255,.94)';
     c.fill();
     c.restore();
+
+    // 박힌 보석 위 미세 별 반짝임 — 칸마다 자리가 달라 밋밋하지 않다
+    var h = gemHash(seed);
+    if (h < 0.34) starGlint(c, cx - r * 0.30, cy - r * 0.40, S * 0.13, 0.85);
+    else if (h > 0.84) starGlint(c, cx + r * 0.30, cy + r * 0.42, S * 0.10, 0.60);
 
     // 오른쪽 아래 작은 반사
     c.beginPath();
-    c.arc(cx + S * 0.17, cy + S * 0.19, S * 0.028, 0, Math.PI * 2);
-    c.fillStyle = 'rgba(255,255,255,.34)';
+    c.arc(cx + r * 0.30, cy + r * 0.42, Math.max(0.6, S * 0.018), 0, Math.PI * 2);
+    c.fillStyle = 'rgba(255,255,255,.50)';
     c.fill();
   }
 
@@ -724,6 +924,17 @@
       var padX2 = SHADOW_PAD * view.zoom;
       ctx.drawImage(layers.shadow, view.panX - padX2, view.panY - padX2,
         bw + padX2 * 2, bh + padX2 * 2);
+    }
+
+    // 다 박은 작품 — 보석들이 함께 빛을 내듯 은은한 광휘를 둘렀다 대비
+    if (G.completed) {
+      var hcx = view.panX + bw / 2, hcy = view.panY + bh / 2;
+      var halo = ctx.createRadialGradient(hcx, hcy, Math.min(bw, bh) * 0.10, hcx, hcy, Math.max(bw, bh) * 0.70);
+      halo.addColorStop(0, 'rgba(255,250,240,.22)');
+      halo.addColorStop(0.52, 'rgba(214,196,255,.10)');
+      halo.addColorStop(1, 'rgba(180,160,255,0)');
+      ctx.fillStyle = halo;
+      ctx.fillRect(0, 0, board.cssW, board.cssH);
     }
 
     ctx.setTransform(dpr * view.zoom, 0, 0, dpr * view.zoom,
@@ -1126,40 +1337,70 @@
     ctx.restore();
   }
 
-  /* 은은한 주기적 반짝임 — 박힌 보석 위로 별이 아른거린다 */
+  /* 은은한 주기적 반짝임 — 박힌 보석 위로 별이 아른거린다.
+     다 박은 작품은 더 자주·더 크게 반짝여 완성한 보석 모자이크가 살아 있게. */
   var twinkleTimer = null;
+  function pushTwinkle(lively) {
+    if (!G || !G.stitchedList.length) return false;
+    var r = el.board.getBoundingClientRect();
+    for (var tries = 0; tries < 14; tries++) {
+      var idx = G.stitchedList[(Math.random() * G.stitchedList.length) | 0];
+      var pos = cellScreenPos(idx);
+      if (pos.x > r.left + 6 && pos.x < r.right - 6 && pos.y > r.top + 6 && pos.y < r.bottom - 6) {
+        var c = G.grid[idx];
+        fx.twinkles.push({
+          x: pos.x, y: pos.y, s: CELL * view.zoom,
+          t0: now() + (lively ? Math.random() * 160 : 0),
+          life: lively ? (950 + Math.random() * 620) : (760 + Math.random() * 520),
+          hex: c ? G.palette[c - 1].hex : '#ffffff'
+        });
+        startFx();
+        return true;
+      }
+    }
+    return false;
+  }
   function scheduleTwinkle() {
     if (twinkleTimer) return;
+    var done = !!(G && G.completed);
     twinkleTimer = setTimeout(function () {
       twinkleTimer = null;
-      if (!G || G.completed || !el.game || el.game.classList.contains('hidden')) return;
+      if (!G || !el.game || el.game.classList.contains('hidden')) return;
       if (document.visibilityState === 'visible' && G.stitchedList.length) {
-        for (var tries = 0; tries < 14; tries++) {
-          var idx = G.stitchedList[(Math.random() * G.stitchedList.length) | 0];
-          var pos = cellScreenPos(idx);
-          var r = el.board.getBoundingClientRect();
-          if (pos.x > r.left + 10 && pos.x < r.right - 10 && pos.y > r.top + 10 && pos.y < r.bottom - 10) {
-            fx.twinkles.push({
-              x: pos.x, y: pos.y, s: CELL * view.zoom,
-              t0: now(), life: 820 + Math.random() * 520
-            });
-            startFx();
-            break;
-          }
-        }
+        pushTwinkle(done);
+        if (done) pushTwinkle(true);
       }
       scheduleTwinkle();
-    }, 340 + Math.random() * 380);
+    }, done ? (140 + Math.random() * 210) : (300 + Math.random() * 360));
   }
   function stopTwinkle() {
     if (twinkleTimer) { clearTimeout(twinkleTimer); twinkleTimer = null; }
   }
 
+  /* 완성한 순간 — 작품 전체에 별빛이 잇달아 터진다 */
+  function sparkleShower() {
+    if (!G || !G.stitchedList.length) return;
+    var r = el.board.getBoundingClientRect();
+    for (var i = 0; i < 30; i++) {
+      var idx = G.stitchedList[(Math.random() * G.stitchedList.length) | 0];
+      var pos = cellScreenPos(idx);
+      if (pos.x < r.left || pos.x > r.right || pos.y < r.top || pos.y > r.bottom) continue;
+      var c = G.grid[idx];
+      fx.twinkles.push({
+        x: pos.x, y: pos.y, s: CELL * view.zoom,
+        t0: now() + 300 + i * 52 + Math.random() * 80,
+        life: 1050 + Math.random() * 750,
+        hex: c ? G.palette[c - 1].hex : '#ffffff'
+      });
+    }
+    startFx();
+  }
+
   function drawTwinkle(ctx, tw, t) {
     var p = clamp((t - tw.t0) / tw.life, 0, 1);
-    if (p >= 1) return;
+    if (p >= 1 || p <= 0) return;
     var a = Math.sin(Math.PI * p);
-    var R = tw.s * 0.30 * (0.7 + 0.45 * Math.sin(Math.PI * p));
+    var R = tw.s * 0.34 * (0.7 + 0.45 * Math.sin(Math.PI * p));
     var r = R * 0.14;
     ctx.save();
     ctx.translate(tw.x, tw.y);
@@ -1170,10 +1411,11 @@
     ctx.quadraticCurveTo(-r, r, -R, 0);
     ctx.quadraticCurveTo(-r, -r, 0, -R);
     ctx.closePath();
+    var tint = tw.hex ? softHex(tw.hex, 0.58) : '#ece4ff';
     var rg = ctx.createRadialGradient(0, 0, 0, 0, 0, R);
     rg.addColorStop(0, 'rgba(255,255,255,' + (0.95 * a) + ')');
-    rg.addColorStop(0.4, 'rgba(236,228,255,' + (0.55 * a) + ')');
-    rg.addColorStop(1, 'rgba(220,205,255,0)');
+    rg.addColorStop(0.38, rgba(tint, 0.62 * a));
+    rg.addColorStop(1, rgba(tint, 0));
     ctx.fillStyle = rg;
     ctx.fill();
     ctx.restore();
@@ -1745,21 +1987,32 @@
 
     if (!p.grid) return;
 
-    // 박은 칸 — 또렷한 보석 색 + 작은 광택
+    // 박은 칸 — 판에 박은 보석과 같은 결의 작은 보석을 얹는다
     for (var i = 0; i < p.grid.length; i++) {
       var num = cellNum(p.grid, i);
       if (!num) continue;
       if (!(entry && entry.bits[i])) continue;
       var px = ox + (i % p.w) * cellPx, py = oy + ((i / p.w) | 0) * cellPx;
-      var w = Math.ceil(cellPx), h = Math.ceil(cellPx);
       var hex = p.colors[num - 1].hex;
-      ctx.fillStyle = jewelHex(hex);
-      ctx.fillRect(px, py, w + 0.4, h + 0.4);
-      ctx.fillStyle = 'rgba(255,255,255,.42)';
-      ctx.fillRect(px + cellPx * 0.12, py + cellPx * 0.12, Math.max(1, cellPx * 0.30), Math.max(1, cellPx * 0.18));
-      ctx.fillStyle = 'rgba(20,10,40,.16)';
-      ctx.fillRect(px, py + cellPx * 0.80, w + 0.4, Math.max(1, cellPx * 0.2));
+      var spr = thumbGemSprite(hex);
+      var pad = cellPx * 0.03;
+      ctx.drawImage(spr, px - pad, py - pad, cellPx + pad * 2, cellPx + pad * 2);
     }
+  }
+
+  /* 카드 썸네일용 보석 스프라이트 — 색마다 한 번만 그려 캐시 */
+  var thumbGemSprites = {};
+  var thumbGemCount = 0;
+  function thumbGemSprite(hex) {
+    var s = thumbGemSprites[hex];
+    if (s) return s;
+    if (thumbGemCount > 180) { thumbGemSprites = {}; thumbGemCount = 0; }
+    var cv = document.createElement('canvas');
+    cv.width = CELL; cv.height = CELL;
+    paintGem(cv.getContext('2d'), 0, 0, hex, 0);
+    thumbGemSprites[hex] = cv;
+    thumbGemCount++;
+    return cv;
   }
 
   /* ------------------------------------------------------------ 도안 열기 */
@@ -1806,6 +2059,8 @@
       handMode: false,
       winShown: false,
       doneColors: {},
+      pendingNext: 0,
+      pendingFrom: 0,
       previewOn: false,
       previewT0: 0
     };
@@ -1907,23 +2162,57 @@
   }
 
   /* ------------------------------------------------------------ 보석 팔레트 */
+  /* 팔레트의 보석 — 판에 박히는 보석과 같은 결의 작은 브릴리언트 컷 */
   function gemChipSvg(hex, n) {
-    var light = softHex(jewelHex(hex), 0.66);
-    var mid = jewelHex(hex);
-    var dark = darkHex(jewelHex(hex), 0.30);
+    var lum = luminance(hex);
+    var clear = lum > 0.88;
+    var base = clear ? '#f4f2ff' : jewelGrade(hex);
+    var deep = clear ? '#b9b2d8' : darkHex(base, 0.38);
     var id = 'gg' + n;
+    var C = 20, R = 17.2, R2 = R * 0.44;
+    function poly(rad) {
+      var a0 = Math.PI / 8, pts = [];
+      for (var i = 0; i < 8; i++) {
+        var a = a0 + i * Math.PI / 4;
+        pts.push((C + Math.cos(a) * rad).toFixed(2) + ' ' + (C + Math.sin(a) * rad).toFixed(2));
+      }
+      return pts.join(' ');
+    }
+    var lines = '';
+    for (var k = 0; k < 8; k++) {
+      var ka = Math.PI / 8 + k * Math.PI / 4;
+      lines += '<line x1="' + (C + Math.cos(ka) * R2).toFixed(2) + '" y1="' + (C + Math.sin(ka) * R2).toFixed(2) +
+        '" x2="' + (C + Math.cos(ka) * R).toFixed(2) + '" y2="' + (C + Math.sin(ka) * R).toFixed(2) + '"/>';
+    }
     return '<svg class="gem-art" viewBox="0 0 40 40" aria-hidden="true">' +
-      '<defs><radialGradient id="' + id + '" cx="32%" cy="24%" r="80%">' +
-      '<stop offset="0" stop-color="' + light + '"/>' +
-      '<stop offset="0.46" stop-color="' + softHex(jewelHex(hex), 0.30) + '"/>' +
-      '<stop offset="1" stop-color="' + dark + '"/>' +
-      '</radialGradient></defs>' +
-      '<ellipse cx="20" cy="35" rx="11.5" ry="3" fill="rgba(6,2,18,.42)"/>' +
-      '<path class="gem-stone" d="M20 3.6 L33.2 12.6 L33.2 27.4 L20 36.4 L6.8 27.4 L6.8 12.6 Z" fill="url(#' + id + ')" stroke="' + dark + '" stroke-width="1"/>' +
-      '<path d="M20 3.6 L33.2 12.6 L33.2 27.4 L20 36.4 Z" fill="rgba(255,255,255,.10)"/>' +
-      '<path d="M20 8.6 L28.8 14.4 L28.8 25.6 L20 31.4 L11.2 25.6 L11.2 14.4 Z" fill="none" stroke="rgba(255,255,255,.30)" stroke-width="0.8"/>' +
-      '<ellipse cx="15.4" cy="11.6" rx="3.5" ry="1.6" fill="rgba(255,255,255,.82)" transform="rotate(-30 15.4 11.6)"/>' +
-      '<circle cx="25.4" cy="27.2" r="1.1" fill="rgba(255,255,255,.36)"/>' +
+      '<defs>' +
+      '<radialGradient id="' + id + '" cx="32%" cy="24%" r="86%">' +
+      '<stop offset="0" stop-color="' + softHex(base, clear ? 0.20 : 0.34) + '"/>' +
+      '<stop offset="0.34" stop-color="' + softHex(base, clear ? 0.08 : 0.12) + '"/>' +
+      '<stop offset="0.72" stop-color="' + base + '"/>' +
+      '<stop offset="1" stop-color="' + deep + '"/>' +
+      '</radialGradient>' +
+      '<linearGradient id="' + id + 't" x1="0" y1="0" x2="1" y2="1">' +
+      '<stop offset="0" stop-color="' + softHex(base, clear ? 0.30 : 0.32) + '"/>' +
+      '<stop offset="0.55" stop-color="' + softHex(base, clear ? 0.16 : 0.10) + '"/>' +
+      '<stop offset="1" stop-color="' + mixHex(base, deep, 0.35) + '"/>' +
+      '</linearGradient>' +
+      '<linearGradient id="' + id + 'r" x1="0" y1="0" x2="1" y2="1">' +
+      '<stop offset="0" stop-color="#ffffff" stop-opacity=".62"/>' +
+      '<stop offset=".6" stop-color="#ffffff" stop-opacity=".06"/>' +
+      '<stop offset="1" stop-color="#ffffff" stop-opacity="0"/>' +
+      '</linearGradient>' +
+      '</defs>' +
+      '<ellipse cx="20" cy="34.6" rx="10.6" ry="2.6" fill="rgba(6,2,18,.34)"/>' +
+      '<polygon class="gem-stone" points="' + poly(R) + '" fill="url(#' + id + ')"/>' +
+      '<polygon points="' + poly(R2) + '" fill="url(#' + id + 't)"/>' +
+      '<polygon points="' + poly(R2 * 0.52) + '" fill="url(#' + id + 'r)" stroke="rgba(255,255,255,.42)" stroke-width="0.6"/>' +
+      '<g stroke="rgba(255,255,255,.26)" stroke-width="0.55">' + lines + '</g>' +
+      '<polygon points="' + poly(R * 0.962) + '" fill="none" stroke="' + (clear ? 'rgba(255,255,255,.95)' : rgba(softHex(base, 0.75), 0.85)) + '" stroke-width="1.0"/>' +
+      '<polygon points="' + poly(R) + '" fill="none" stroke="' + (clear ? 'rgba(136,126,168,.55)' : rgba(darkHex(base, 0.6), 0.5)) + '" stroke-width="0.7"/>' +
+      '<polygon points="12.6 8.1 14.3 10.6 12.6 13.1 10.9 10.6" fill="rgba(255,255,255,.95)"/>' +
+      '<path d="M7.6 13.6 l.55 1.52 1.52.55 -1.52.55 -.55 1.52 -.55 -1.52 -1.52 -.55 1.52 -.55 z" fill="rgba(255,255,255,.82)"/>' +
+      '<circle cx="24.6" cy="26.2" r="0.9" fill="rgba(255,255,255,.5)"/>' +
       '</svg>';
   }
 
@@ -1997,6 +2286,8 @@
       return;
     }
     G.sel = n;
+    G.pendingNext = 0;
+    G.pendingFrom = 0;
     updateTrayStates();
     composite();
     if (byUser) playPop();
@@ -2069,7 +2360,7 @@
       g.globalAlpha = alpha;
       g.translate(x + CELL / 2, y + CELL / 2);
       g.scale(sc, sc);
-      paintGem(g, -CELL / 2, -CELL / 2, G.palette[c - 1].hex);
+      paintGem(g, -CELL / 2, -CELL / 2, G.palette[c - 1].hex, a.idx);
       g.restore();
     }
   }
@@ -2120,8 +2411,8 @@
     if (!c || c !== G.sel || G.stitched[idx]) return;
 
     var t = now();
-    var at = clamp(Math.max(0, stitchQueueAt - t), 0, 90);
-    stitchQueueAt = t + at + 1;
+    var at = clamp(Math.max(0, stitchQueueAt - t), 0, 110);
+    stitchQueueAt = t + at + 9;
 
     var token = fillWaveToken;
     fillTimers.push(setTimeout(function () {
@@ -2131,9 +2422,9 @@
     }, at));
   }
 
-  /* ------------------------------------------------ 이어진 같은 번호 채우기
-     숫자를 누르면 그 칸에서 8방향으로 이어진 같은 번호의 빈 칸을 모두 찾아
-     누른 칸부터 물결처럼 보석을 박는다. 덩어리가 크면 2~3곳에서 동시에 박는다. */
+  /* ------------------------------------------------ 보석 박는 대기열
+     손가락이 지나간 칸을 차례대로(9ms 간격) 박는다. 이어서 문지를 때
+     줄줄이 따라 박히도록 타이머로 조금씩 늦춰 놓는다. */
   var fillTimers = [];
   var fillWaveToken = 0;
   var stitchQueueAt = 0;
@@ -2183,71 +2474,24 @@
     return { cells: order, depth: depth, maxDepth: maxDepth };
   }
 
-  function fillWave(startIdx) {
+  /* 한 칸에 보석 하나 — 누른 그 칸만 땅! 박는다.
+     (예전처럼 이어진 같은 번호를 한꺼번에 채우지 않는다) */
+  var lastTapSfx = 0;
+  function tapSound(force) {
+    if (!S.settings.sound) return;
+    var t = now();
+    if (!force && t - lastTapSfx < 45) return;
+    lastTapSfx = t;
+    playTap();
+  }
+
+  function placeOneGem(idx) {
     if (!G || G.completed) return 0;
-    if (fillTimers.length > 700) fillTimers = fillTimers.slice(-300);
-    var color = G.grid[startIdx];
-    if (!color || color !== G.sel || G.stitched[startIdx]) return 0;
-
-    var found = connectedCells(startIdx, color);
-    var cells = found.cells;
-    var n = cells.length;
-    if (!n) return 0;
-
-    // 덩어리 크기에 따라 1~3곳에서 동시에 박는다
-    var k = n >= 130 ? 3 : (n >= 42 ? 2 : 1);
-    var queues = [], q, i, i2;
-    if (k === 1) {
-      queues.push(cells);
-    } else {
-      var per = Math.ceil(n / k);
-      for (q = 0; q < k; q++) {
-        var part = cells.slice(q * per, Math.min(n, (q + 1) * per));
-        if (part.length) queues.push(part);
-      }
-    }
-
-    var maxLen = 0;
-    for (i = 0; i < queues.length; i++) if (queues[i].length > maxLen) maxLen = queues[i].length;
-
-    // 작은 덩어리는 한 칸에 46~52ms, 큰 덩어리는 전체 2.4초 안으로
-    var targetMs = n <= 12 ? Math.max(120, n * 52) : (n <= 60 ? n * 46 : 2400);
-    var stepMs = maxLen <= 1 ? 0 : clamp((targetMs - 70) / (maxLen - 1), 18, 52);
-    var token = fillWaveToken;
-    var started = now();
-    var lastAt = started + 40;
-
-    if (navigator.vibrate) { try { navigator.vibrate(n > 1 ? 12 : 8); } catch (e) { } }
-
-    for (q = 0; q < queues.length; q++) {
-      var qj = queues[q];
-      var qStart = started + q * Math.min(70, stepMs * 1.6) + 20;
-      for (i2 = 0; i2 < qj.length; i2++) {
-        var at = Math.max(0, qStart + i2 * stepMs - started);
-        var ix = qj[i2];
-        if (qStart + i2 * stepMs > lastAt) lastAt = qStart + i2 * stepMs;
-        fillTimers.push((function (cellIdx, first) {
-          return setTimeout(function () {
-            if (token !== fillWaveToken || !G || G.completed) return;
-            landGem(cellIdx, color, first);
-          }, at);
-        })(ix, q === 0 && i2 === 0));
-      }
-    }
-
-    var dur = Math.max(0.12, (lastAt - started) / 1000);
-    var ac = S.settings.sound ? ensureAudio() : null;
-    if (ac) playWaveSound(ac.currentTime + 0.03, dur, n);
-
-    if (wavesLog.length > 40) wavesLog.shift();
-    wavesLog.push({ start: startIdx, n: n, color: color, at: Math.round(started), sel: G.sel });
-    fx.lastWave = {
-      n: n, start: startIdx, streams: queues.length,
-      groups: queues.map(function (x) { return x.length; }),
-      step: Math.round(stepMs), total: Math.round(lastAt - started),
-      sound: Math.round(dur * 1000)
-    };
-    return n;
+    var c = G.grid[idx];
+    if (!c || c !== G.sel || G.stitched[idx]) return 0;
+    tapSound(true);
+    landGem(idx, c, true);
+    return 1;
   }
 
   // 손가락이 빠르게 지나가도 사이 칸을 놓치지 않게 채운다
@@ -2268,6 +2512,26 @@
     }
   }
 
+  /* 다음 색으로 넘어간다 — 보석을 문지르는 중이면 손을 뗄 때까지 미룬다 */
+  function switchColorTo(next, from) {
+    if (!G || G.completed || G.left[next] <= 0) return false;
+    if (from != null && G.sel !== from) return false;   // 그사이 다른 색을 골랐다
+    G.sel = next;
+    G.pendingNext = 0;
+    G.pendingFrom = 0;
+    updateTrayStates();
+    composite();
+    scrollTrayToActive();
+    var t = firstUnstitchedOf(next);
+    if (t >= 0) {
+      var pos = cellScreenPos(t);
+      var r = el.board.getBoundingClientRect();
+      var lx = pos.x - r.left, ly = pos.y - r.top;
+      if (lx < 0 || ly < 0 || lx > board.cssW || ly > board.cssH) centerOnCell(t, 30, true);
+    }
+    return true;
+  }
+
   function onColorComplete(c) {
     if (!G || G.left[c] > 0) return;
     var next = -1;
@@ -2280,20 +2544,9 @@
     if (next > 0) {
       toast('🎉 ' + c + '번 완성!  → ' + next + '번 보석');
       playChime();
+      if (mode === 'paint') { G.pendingNext = next; G.pendingFrom = c; return; }
       setTimeout(function () {
-        if (!G || G.completed) return;
-        if (G.left[next] <= 0) return;
-        G.sel = next;
-        updateTrayStates();
-        composite();
-        scrollTrayToActive();
-        var t = firstUnstitchedOf(next);
-        if (t >= 0) {
-          var pos = cellScreenPos(t);
-          var r = el.board.getBoundingClientRect();
-          var lx = pos.x - r.left, ly = pos.y - r.top;
-          if (lx < 0 || ly < 0 || lx > board.cssW || ly > board.cssH) centerOnCell(t, 30, true);
-        }
+        switchColorTo(next);
       }, 420);
     } else {
       toast('🎉 ' + c + '번 보석 완성!');
@@ -2324,6 +2577,7 @@
     setTimeout(function () {
       confettiBurst(colors, 130);
       playChime();
+      sparkleShower();
       el.winOverlay.classList.remove('hidden');
       renderGallery();
     }, 420);
@@ -2422,12 +2676,15 @@
 
     var sp = stagePos(e.clientX, e.clientY);
     var cell = cellAt(sp.x, sp.y);
-    var canFill = !G.handMode && cell >= 0 && G.grid[cell] === G.sel && !G.stitched[cell];
+    var canPaint = !G.handMode && cell >= 0 && G.grid[cell] === G.sel && !G.stitched[cell];
 
-    if (canFill) {
-      mode = 'fill';
+    if (canPaint) {
+      // 누른 그 칸 하나만 — 땅!
+      mode = 'paint';
       lastCell = cell;
-      fillWave(cell);
+      stitchQueueAt = 0;
+      tapSound(true);
+      landGem(cell, G.grid[cell], true);
     } else {
       mode = 'pan';
       panStart = { x: e.clientX, y: e.clientY, px: view.panX, py: view.panY };
@@ -2457,12 +2714,13 @@
       return;
     }
 
-    if (mode === 'fill') {
+    if (mode === 'paint') {
       var sp = stagePos(e.clientX, e.clientY);
       var cell = cellAt(sp.x, sp.y);
-      if (cell >= 0 && cell !== lastCell) {
+      if (cell < 0) { lastCell = -1; return; }   // 도안 밖으로 나가면 선을 잇지 않는다
+      if (cell !== lastCell) {
         if (lastCell >= 0) stitchLine(lastCell, cell);
-        else if (G.grid[cell] === G.sel && !G.stitched[cell]) stitchCell(cell, false);
+        else stitchCell(cell, false);
         lastCell = cell;
       }
       return;
@@ -2479,10 +2737,15 @@
   function onUp(e) {
     pointers.delete(e.pointerId);
     if (pointers.size === 0) {
+      var wasPaint = mode === 'paint';
       mode = null;
       panStart = null;
       pinch = null;
       lastCell = -1;
+      // 문지르던 중 색이 완성됐으면 이제 다음 색으로
+      if (wasPaint && G && G.pendingNext) {
+        switchColorTo(G.pendingNext, G.pendingFrom);
+      }
     } else if (pointers.size === 1) {
       var p = Array.from(pointers.values())[0];
       mode = 'pan';
@@ -2710,6 +2973,7 @@
         return G ? {
           id: G.p.id, sel: G.sel, stitched: G.stitchedCount, total: G.total,
           left: G.left.slice(), completed: G.completed, zoom: view.zoom,
+          panX: view.panX, panY: view.panY,
           hints: S.settings.hints, sound: S.settings.sound,
           audio: audio.ctx ? audio.ctx.state : 'none',
           twinkles: fx.twinkles.length, flashes: fx.flashes.length
@@ -2729,7 +2993,22 @@
         if (p) openPattern(p);
         return !!p;
       },
-      tap: function (idx) { return fillWave(idx); },
+      tap: function (idx) { return placeOneGem(idx); },
+      cellInfo: function (idx) {
+        if (!G || idx < 0 || idx >= G.grid.length) return null;
+        return { c: G.grid[idx], s: G.stitched[idx], x: idx % G.w, y: (idx / G.w) | 0 };
+      },
+      focus: function (idx, px) {
+        if (!G) return null;
+        centerOnCell(idx, px || 110, false);
+        return cellScreenPos(idx);
+      },
+      selectedCells: function () {
+        if (!G) return [];
+        var out = [];
+        for (var i = 0; i < G.grid.length; i++) if (G.grid[i] === G.sel && !G.stitched[i]) out.push(i);
+        return out;
+      },
       hit: function (x, y) {
         if (!G) return null;
         var sp = stagePos(x, y), idx = cellAt(sp.x, sp.y);

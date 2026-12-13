@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>보석 십자수 — 반짝이는 보석으로 그리는 그림</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23241a44'/%3E%3Cpath d='M50 18 L76 40 L50 84 L24 40 Z' fill='%23a78bfa'/%3E%3Cpath d='M50 18 L62 40 L50 84 L38 40 Z' fill='%23e9d5ff'/%3E%3Cpath d='M24 40 L76 40' stroke='%238b5cf6' stroke-width='3'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="styles.css?v=20261213d">
+<link rel="stylesheet" href="styles.css?v=20261213e">
 </head>
 <body>
 
@@ -61,7 +61,7 @@
   <section class="pattern-grid" id="patternGrid" aria-label="도안 목록"></section>
 
   <footer class="gallery-foot">
-    <p>숫자를 누르면 이어진 같은 번호에 보석이 <b>땅땅땅</b> 박혀요.<br>한 색을 다 채우면 다음 보석으로 저절로 넘어갑니다.</p>
+    <p>번호 칸을 누르면 그 칸에 보석이 <b>똑</b> 박혀요. 손가락으로 쓱 문지르면 지나간 칸에 하나씩 차례로 박힙니다.<br>한 색을 다 채우면 다음 보석으로 저절로 넘어갑니다.</p>
   </footer>
 
   <div id="galleryToast" class="g-toast" role="status" aria-live="polite"></div>
@@ -85,7 +85,7 @@
   </header>
 
   <div class="stage" id="stage">
-    <canvas id="board" role="application" aria-label="보석 십자수 도안 — 강조된 숫자 칸을 누르면 보석이 박힙니다"></canvas>
+    <canvas id="board" role="application" aria-label="보석 십자수 도안 — 강조된 숫자 칸을 누르거나 문지르면 그 칸에 보석이 하나씩 박힙니다"></canvas>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
   </div>
 
@@ -137,7 +137,7 @@
 <!-- 공유 안내 -->
 <div id="shareToast" class="share-toast" role="status" aria-live="polite"></div>
 
-<script src="patterns.js?v=20261213d"></script>
-<script src="app.js?v=20261213d"></script>
+<script src="patterns.js?v=20261213e"></script>
+<script src="app.js?v=20261213e"></script>
 </body>
 </html>
