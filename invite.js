@@ -43,6 +43,11 @@
       title: '컬러 워터 소트 — 색을 정리하는 물감 퍼즐',
       text: '병에 섞인 색을 같은 색끼리 모으는 힐링 퍼즐, 300 스테이지 같이 풀어 봐요!'
     },
+    'arrow-puzzle': {
+      path: '/games/arrow-puzzle/',
+      title: '화살표 퍼즐 — 꼬불꼬불 화살표를 빼내는 퍼즐',
+      text: '판에 얽힌 화살표를 눌러 스르르 빼내는 힐링 퍼즐, 240 스테이지 같이 풀어 봐요!'
+    },
     watermelon: {
       path: '/games/watermelon/',
       title: '수박 합치기 — 과일을 합쳐 수박 만들기',
