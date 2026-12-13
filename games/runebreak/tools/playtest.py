@@ -289,9 +289,9 @@ def main():
         check(page.evaluate("RB.Engine.rs.tiles.filter(t=>t.type==='key').length") >= 1, "normal-16 열쇠 룬")
         check(page.evaluate("RB.Engine.rs.tiles.filter(t=>t.seal).length") >= 2, "normal-16 색상 봉인")
 
-        page.evaluate("RB.UI.openStageAt('normal', 21)")
+        page.evaluate("RB.UI.openStageAt('easy', 11)")
         page.wait_for_timeout(400)
-        check(page.evaluate("RB.Engine.rs.tiles.filter(t=>t.type==='rainbow').length") >= 1, "normal-21 무지개 수정")
+        check(page.evaluate("RB.Engine.rs.tiles.filter(t=>t.type==='rainbow').length") >= 1, "easy-11 무지개 수정")
         shot(page, "10-rainbow.png")
 
         page.evaluate("RB.UI.openStageAt('normal', 46)")
@@ -302,26 +302,22 @@ def main():
         }""")
         check(tp is not None, "normal-46 순간이동 룬")
         if tp:
-            # 덮여 있으면 드러날 때까지 푼다 (순간이동 룬은 중반에 배치된다)
-            guard = 0
-            while tp and not tp["avail"] and guard < 40:
-                guard += 1
-                step = page.evaluate("""() => {
-                    const st = RB.Engine.rs;
-                    const r = RB.Solver.solve(st, {nodeLimit: 120000, timeLimit: 2500});
-                    if (!r.solved || !r.path.length) return null;
-                    const t = st.tiles[r.path[0]];
-                    return { id: t.id, x: t.c, y: t.r };
-                }""")
-                if not step:
+            # 저장된 해답 순서대로 순간이동 룬 앞까지만 둔다 → 실제로 자리가 바뀌는지 확인
+            sol = page.evaluate("(RB.UI.stage.solution || [])")
+            prefix = sol[:sol.index(tp["id"])] if tp["id"] in sol else []
+            for tid in prefix[:60]:
+                st = page.evaluate("RB.Engine.state")
+                if st == "WIN" or st == "FAIL":
                     break
-                pt = tile_center(page, step["id"])
+                if st != "PLAYING":
+                    wait_playing(page)
+                pt = tile_center(page, tid)
                 page.mouse.click(pt["x"], pt["y"])
                 wait_playing(page)
-                tp = page.evaluate("""() => {
-                    const t = RB.Engine.rs.tiles.find(t => t.type === 'teleport');
-                    return t ? {id: t.id, swap: t.swap, avail: RB.Rules.isAvailable(RB.Engine.rs, t)} : null;
-                }""")
+            tp = page.evaluate("""() => {
+                const t = RB.Engine.rs.tiles.find(t => t.type === 'teleport');
+                return t ? {id: t.id, swap: t.swap, avail: RB.Rules.isAvailable(RB.Engine.rs, t)} : null;
+            }""")
             check(tp is None or tp["avail"], "normal-46 순간이동 룬 선택 가능")
             inv_before = page.evaluate("RB.Engine.rs.inv.length")
             types_before = page.evaluate("(p) => [RB.Engine.rs.tiles[p[0]].type, RB.Engine.rs.tiles[p[1]].type]", tp["swap"])

@@ -6,7 +6,8 @@
 (function (global) {
   'use strict';
 
-  var BASE = ['flame', 'water', 'life', 'lightning', 'magic', 'moon'];
+  var BASE = ['flame', 'water', 'life', 'lightning', 'magic', 'moon',
+              'sun', 'frost', 'ink', 'rose', 'earth', 'bone'];
   var SLOT_CAP = 7;
   var BOMB_SPAN = 2; // 반칸 단위
   var OBSTACLES = { chest: 1, pin: 1 };
