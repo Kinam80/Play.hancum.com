@@ -27,6 +27,9 @@
   var TOTAL = 300;
   var MAX_ADD = 2;
   var UNDO_MAX = 3;   // 스테이지마다 되돌리기는 3번까지
+  var SEL_LIFT = 16;    // 선택한 병이 떠오르는 높이(px)
+  var SEL_RISE = 0.15;  // 떠오르는 데 걸리는 시간(초)
+  var SEL_FALL = 0.19;  // 내려앉는 데 걸리는 시간(초)
   var STAGES_META = global.WS_STAGES || {};
 
   var W = 0, H = 0, dpr = 1;
@@ -41,6 +44,7 @@
     undoLeft: 3,
     maxAdd: 2,
     selected: -1,
+    selP: {},
     unlocked: 1,
     cleared: {},
     muted: false,
@@ -182,6 +186,7 @@
     S.stage = data;
     S.maxAdd = stageAdd(data);
     S.selected = -1;
+    S.selP = {};
     S.anim = null;
     S.hintUntil = 0;
     S.particles.length = 0;
@@ -336,7 +341,7 @@
       cols = bestCols.cc;
     }
     var rows = Math.ceil(n / cols);
-    var padX = 14, padTop = 16, padBottom = 18;
+    var padX = 14, padTop = 26, padBottom = 18;
     var gapX = cols >= 5 ? 8 : 12;
     var gapY = Math.max(16, Math.min(30, H * 0.035));
     var bw = Math.min(70, (W - padX * 2 - gapX * (cols - 1)) / cols);
@@ -433,7 +438,8 @@
   function hitBottle(p) {
     for (var i = S.geom.length - 1; i >= 0; i--) {
       var g = S.geom[i];
-      if (p.x >= g.x - 7 && p.x <= g.x + g.w + 7 && p.y >= g.y - 14 && p.y <= g.y + g.h + 12) return i;
+      // 떠오른 병(위로 SEL_LIFT 만큼)도 그대로 짧을 수 있게 위쪽 여유를 둔다
+      if (p.x >= g.x - 7 && p.x <= g.x + g.w + 7 && p.y >= g.y - 24 && p.y <= g.y + g.h + 12) return i;
     }
     return -1;
   }
@@ -477,6 +483,42 @@
 
   function shake(i) {
     S.shakes[i] = now();
+  }
+
+  /* ============================== 선택 표시 ============================== */
+
+  /* 선택한 병을 천천히 떠오르게 하고, 선택을 풀면 천천히 내려앉힌다.
+     selP[i] 는 0(제자리)~1(다 올라옴) 진행값으로 프레임마다 갱신된다. */
+  function stepSelection(dt) {
+    if (S.selected >= 0 && S.selP[S.selected] == null) S.selP[S.selected] = 0;
+    for (var key in S.selP) {
+      var i = +key;
+      var p = S.selP[i];
+      var up = (S.selected === i);
+      if (up) p = Math.min(1, p + dt / SEL_RISE);
+      else p = Math.max(0, p - dt / SEL_FALL);
+      if (!up && p <= 0) delete S.selP[i];
+      else S.selP[i] = p;
+    }
+  }
+
+  /* 0→1 을 부드럽게 (시작과 끝이 둔하지 않게) */
+  function selEase(i) {
+    var p = S.selP[i] || 0;
+    if (p <= 0) return 0;
+    if (p >= 1) return 1;
+    return p * p * (3 - 2 * p);
+  }
+
+  /* 병이 실제로 떠오른 높이 — 캔버스 위끝을 넘지 않게 제한하고, 다 뜨면 아주 작게 숨쉬다 */
+  function selLift(i) {
+    var e = selEase(i);
+    if (e <= 0) return 0;
+    var g = S.geom[i];
+    var room = g ? Math.max(0, g.y - 6) : SEL_LIFT;
+    var base = Math.min(SEL_LIFT, room);
+    var bob = e >= 1 ? Math.sin((S.time || 0) * 3.2) * 1.2 : 0;
+    return (base + bob) * e;
   }
 
   /* ============================== 붓기 ============================== */
@@ -523,6 +565,7 @@
       preDst: preDst, preSrc: preSrc,
       dstLen: dstLen,
       rot: rot, tx: tx, ty: ty,
+      lift0: selLift(from),
       t0: now(),
       moveDur: 260, pourDur: pourDur, backDur: 230,
       splashAt: 0,
@@ -542,7 +585,8 @@
     if (el < a.moveDur) {
       var p = easeOut(el / a.moveDur);
       a.mx = a.tx * p;
-      a.my = a.ty * p - Math.sin(p * Math.PI) * 12;
+      // 떠 있던 병이 제자리에서 시작해 붓는 자리로 날아가도록 시작 높이를 이어 준다
+      a.my = a.ty * p - Math.sin(p * Math.PI) * 12 - (a.lift0 || 0) * (1 - p);
       a.rotNow = a.rot * p;
       a.poured = 0;
       a.phase = 'move';
@@ -720,7 +764,8 @@
     // 그림자
     for (var i = 0; i < S.geom.length; i++) {
       if (anim && i === anim.from) continue;
-      var lift = (S.selected === i) ? 5 + Math.sin(t * 3.2) * 1.6 : 0;
+      var lift = selLift(i);
+      if (lift > 0.4) ART.drawLiftShadow(ctx, S.geom[i], lift);
       ART.drawShadow(ctx, S.geom[i], lift);
     }
 
@@ -794,7 +839,13 @@
     var g = S.geom[i];
     var units = S.bottles[i];
     var opt = { t: t, seed: i, cork: S.corks[i] || 0 };
-    if (S.selected === i) { opt.selected = true; opt.lift = 5 + Math.sin(t * 3.2) * 1.6; }
+    var glow = selEase(i);
+    if (glow > 0.002) {
+      // 테두리는 선택이 풀려도 같이 부드럽게 사라진다
+      opt.selected = S.selected === i;
+      opt.selGlow = glow;
+      opt.lift = selLift(i);
+    }
     if (S.shakes[i] && now() - S.shakes[i] < 320) {
       var k = 1 - (now() - S.shakes[i]) / 320;
       opt.shake = k;
@@ -824,6 +875,7 @@
     if (!S.ready) return;
 
     if (S.anim) updateAnim(now());
+    stepSelection(dt);
     stepParticles(dt);
     checkStageClear();
 
@@ -897,6 +949,7 @@
     S.history = [];
     S.undoLeft = UNDO_MAX;
     S.selected = -1;
+    S.selP = {};
     S.corks = {};
     S.shakes = {};
     S.particles.length = 0;
@@ -1147,6 +1200,8 @@
     state: S,
     _pour: function (a, b) { startPour(a, b, E.canPour(S.bottles, a, b)); },
     _layout: layout,
-    _save: saveCurrent
+    _save: saveCurrent,
+    _selLift: selLift,
+    _selEase: selEase
   };
 })(window);

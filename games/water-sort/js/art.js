@@ -46,9 +46,8 @@
   function light(i, t) { return mix(COLORS[i % COLORS.length], '#ffffff', t); }
   function dark(i, t) { return mix(COLORS[i % COLORS.length], '#20242e', t); }
 
-  function roundRect(ctx, x, y, w, h, r) {
+  function traceRoundRect(ctx, x, y, w, h, r) {
     r = Math.max(0, Math.min(r, w / 2, h / 2));
-    ctx.beginPath();
     ctx.moveTo(x + r, y);
     ctx.lineTo(x + w - r, y);
     ctx.quadraticCurveTo(x + w, y, x + w, y + r);
@@ -61,15 +60,19 @@
     ctx.closePath();
   }
 
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    traceRoundRect(ctx, x, y, w, h, r);
+  }
+
   /* ---------------------------------------------------------------- 병 모양 */
-  function silhouette(ctx, g) {
+  function traceSilhouette(ctx, g) {
     var x = g.x, w = g.w, y = g.y, h = g.h;
     var nx = x + (w - g.neckW) / 2;
     var by = y + g.neckH;
     var r = g.r;
     var top = y + g.lipH;
     var shoulder = Math.min(g.neckH * 0.9, 13);
-    ctx.beginPath();
     ctx.moveTo(nx, top);
     ctx.lineTo(nx, by - shoulder);
     ctx.bezierCurveTo(nx, by - 1, x, by, x, by + r);
@@ -80,6 +83,54 @@
     ctx.lineTo(x + w, by + r);
     ctx.bezierCurveTo(x + w, by, nx + g.neckW, by - 1, nx + g.neckW, by - shoulder);
     ctx.lineTo(nx + g.neckW, top);
+  }
+
+  function silhouette(ctx, g) {
+    ctx.beginPath();
+    traceSilhouette(ctx, g);
+    ctx.closePath();
+  }
+
+  /* 입구 테(목보다 조금 넓은 띠)의 외곽선 */
+  function lipGeom(g) {
+    var lipW = g.neckW + 8;
+    return { x: g.x + (g.w - lipW) / 2, y: g.y, w: lipW, h: g.lipH + 3, r: 3.2 };
+  }
+
+  /* 병 전체(유리 몸통 + 입구 테)의 겉테두리 한 경로 — 목과 입구 테가 겹치는 곳에
+     가로줄이 생기지 않도록 두 모양을 합친 하나의 윤곽으로 긋는다 */
+  function contourPath(ctx, g) {
+    var x = g.x, w = g.w, y = g.y, h = g.h;
+    var nx = x + (w - g.neckW) / 2;
+    var by = y + g.neckH;
+    var r = g.r;
+    var shoulder = Math.min(g.neckH * 0.9, 13);
+    var lp = lipGeom(g);
+    var lb = lp.y + lp.h;              // 입구 테 아래 끝
+    var rr = Math.max(0, Math.min(lp.r, lp.h / 2));
+    ctx.beginPath();
+    // 입구 테 위기 (왼쪽 위 → 오른쪽 위)
+    ctx.moveTo(lp.x + rr, lp.y);
+    ctx.lineTo(lp.x + lp.w - rr, lp.y);
+    ctx.quadraticCurveTo(lp.x + lp.w, lp.y, lp.x + lp.w, lp.y + rr);
+    ctx.lineTo(lp.x + lp.w, lb - rr);
+    ctx.quadraticCurveTo(lp.x + lp.w, lb, lp.x + lp.w - rr, lb);
+    // 입구 테 아래 → 목 오른쪽
+    ctx.lineTo(nx + g.neckW, lb);
+    ctx.lineTo(nx + g.neckW, by - shoulder);
+    ctx.bezierCurveTo(nx + g.neckW, by - 1, x + w, by, x + w, by + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, by + r);
+    ctx.bezierCurveTo(x, by, nx, by - 1, nx, by - shoulder);
+    ctx.lineTo(nx, lb);
+    // 목 왼쪽 → 입구 테 아래 끝 → 왼쪽 위
+    ctx.lineTo(lp.x + rr, lb);
+    ctx.quadraticCurveTo(lp.x, lb, lp.x, lb - rr);
+    ctx.lineTo(lp.x, lp.y + rr);
+    ctx.quadraticCurveTo(lp.x, lp.y, lp.x + rr, lp.y);
     ctx.closePath();
   }
 
@@ -285,14 +336,16 @@
       ctx.translate(-cx, -cy);
     }
 
-    // 선택 halo
-    if (sel) {
+    // 선택 halo — 선택이 풀려도 부드럽게 사라지도록 진행값(glow)을 곱한다
+    var glow = opt.selGlow == null ? (sel ? 1 : 0) : opt.selGlow;
+    if (sel && glow <= 0.002) glow = 0.002;
+    if (glow > 0.002) {
       var pulse = 0.55 + Math.sin(t * 3.4) * 0.12;
       var gr = ctx.createRadialGradient(g.x + g.w / 2, g.y + g.h * .55, g.w * .2,
         g.x + g.w / 2, g.y + g.h * .55, g.w * 1.15);
-      gr.addColorStop(0, 'rgba(120,190,235,' + (0.24 * pulse) + ')');
-      gr.addColorStop(.6, 'rgba(120,190,235,' + (0.10 * pulse) + ')');
-      gr.addColorStop(1, 'rgba(120,190,235,0)');
+      gr.addColorStop(0, 'rgba(255,198,92,' + (0.26 * pulse * glow) + ')');
+      gr.addColorStop(.6, 'rgba(255,208,120,' + (0.11 * pulse * glow) + ')');
+      gr.addColorStop(1, 'rgba(255,214,140,0)');
       ctx.fillStyle = gr;
       ctx.beginPath();
       ctx.ellipse(g.x + g.w / 2, g.y + g.h * .55, g.w * 1.2, g.h * .62, 0, 0, Math.PI * 2);
@@ -416,6 +469,9 @@
       }
     }
 
+    // 선택 표시 — 병 겉테두리를 따라 또렷한 금빛 테 + 바깥 번짐
+    if (glow > 0.002) drawSelectedOutline(ctx, g, glow, t);
+
     // 거절 흔들림
     if (opt.shake) {
       ctx.save();
@@ -426,6 +482,56 @@
       ctx.restore();
     }
 
+    ctx.restore();
+  }
+
+  /* 선택한 병의 겉테두리 — 또렷한 금빛 테(2.8px) + 안쪽 크림빛 실선 + 바깥 번짐 */
+  function drawSelectedOutline(ctx, g, p, t) {
+    var pulse = 0.9 + Math.sin((t || 0) * 3.4) * 0.1;
+    var a = Math.max(0, Math.min(1, p)) * pulse;
+    if (a <= 0.002) return;
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    // 바깥 번짐 — 넓고 옅게 겹쳐 빛이 번지는 느낌
+    var glow = [[13, 0.055], [9, 0.095], [6, 0.16], [4.2, 0.26]];
+    for (var i = 0; i < glow.length; i++) {
+      contourPath(ctx, g);
+      ctx.lineWidth = glow[i][0];
+      ctx.strokeStyle = 'rgba(255,196,72,' + (glow[i][1] * a) + ')';
+      ctx.stroke();
+    }
+    // 또렷한 금빛 테
+    contourPath(ctx, g);
+    ctx.lineWidth = 2.8;
+    ctx.strokeStyle = 'rgba(255,186,44,' + (0.96 * a) + ')';
+    ctx.stroke();
+    // 테 안쪽의 밝은 크림빛 실선 — 어두운 물감 위에서도 테가 살아 있다
+    contourPath(ctx, g);
+    ctx.lineWidth = 1.15;
+    ctx.strokeStyle = 'rgba(255,250,232,' + (0.92 * a) + ')';
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /* 떠오른 병 아래 바닥 그림자 — 병이 높이 뜰수록 넓고 옅게 번진다 */
+  function drawLiftShadow(ctx, g, lift) {
+    var k = Math.max(0, Math.min(1, (lift || 0) / 16));
+    if (k <= 0.001) return;
+    var w = g.w * (0.86 + 0.34 * k);
+    var h = Math.max(3.4, g.w * (0.14 + 0.085 * k));
+    var cy = g.y + g.h + 4.5;
+    ctx.save();
+    ctx.translate(g.x + g.w / 2, cy);
+    ctx.scale(1, h / (w / 2));
+    var gr = ctx.createRadialGradient(0, 0, 0.5, 0, 0, w / 2);
+    gr.addColorStop(0, 'rgba(48,58,78,' + (0.21 - 0.055 * k) + ')');
+    gr.addColorStop(.55, 'rgba(48,58,78,' + (0.10 - 0.03 * k) + ')');
+    gr.addColorStop(1, 'rgba(48,58,78,0)');
+    ctx.beginPath();
+    ctx.arc(0, 0, w / 2, 0, Math.PI * 2);
+    ctx.fillStyle = gr;
+    ctx.fill();
     ctx.restore();
   }
 
@@ -502,6 +608,8 @@
     innerRect: innerRect,
     drawBottle: drawBottle,
     drawShadow: drawShadow,
+    drawLiftShadow: drawLiftShadow,
+    drawSelectedOutline: drawSelectedOutline,
     drawStream: drawStream,
     mouth: mouth
   };
