@@ -126,7 +126,7 @@ body{
   color:var(--muted);
 }
 .stat-value{
-  font-size:20px;
+  font-size:22px;
   line-height:1.14;
   font-weight:900;
   letter-spacing:-.03em;
@@ -163,7 +163,7 @@ body{
   padding-top:2px;
 }
 #nextCanvas{
-  width:32px;height:32px;
+  width:36px;height:36px;
   display:block;
 }
 .next-name{
@@ -181,36 +181,46 @@ body{
   100%{transform:scale(1)}
 }
 
-/* 합치기 순서 */
+/* 합치기 순서 — 나무 바닥 아래 (참고 영상과 같은 자리) */
 .evo{
   display:flex;
   align-items:center;
   justify-content:space-between;
   gap:1px;
-  margin-top:7px;
-  padding:3px 4px 4px;
-  border-radius:12px;
-  background:rgba(255,255,255,.42);
-  border:1px solid rgba(120,85,50,.08);
+  padding:5px 7px;
+  border-radius:15px;
+  background:linear-gradient(180deg,rgba(255,255,255,.94),rgba(255,250,238,.76));
+  border:1px solid rgba(120,85,50,.13);
+  box-shadow:0 1px 0 rgba(255,255,255,.95) inset, 0 4px 12px rgba(120,85,50,.07);
 }
 .evo-i{
+  position:relative;
   flex:1 1 0;
-  max-width:30px;
+  max-width:31px;
   aspect-ratio:1;
   display:grid;
   place-items:center;
-  opacity:.40;
-  filter:grayscale(.5) contrast(.95);
-  transition:opacity .25s ease, filter .25s ease, transform .25s ease;
+  opacity:.92;
+  filter:saturate(.9);
+  transition:opacity .3s ease, filter .3s ease, transform .3s ease;
 }
 .evo-i.on{opacity:1;filter:none}
 .evo-i.next{
-  opacity:.9;
+  opacity:1;
   filter:none;
-  transform:scale(1.06);
+  transform:scale(1.08);
 }
-.evo-i.next canvas{
-  filter:drop-shadow(0 0 4px rgba(233,168,52,.6));
+.evo-i.next::after{
+  content:'';
+  position:absolute;
+  inset:-3px;
+  border-radius:50%;
+  box-shadow:0 0 0 2px rgba(233,168,52,.42), 0 0 10px rgba(233,168,52,.45);
+  animation:evoGlow 1.5s ease-in-out infinite;
+}
+@keyframes evoGlow{
+  0%,100%{opacity:.55}
+  50%{opacity:1}
 }
 .evo-i canvas{width:100%;height:100%;display:block}
 
@@ -219,8 +229,8 @@ body{
   position:relative;
   flex:1 1 auto;
   min-height:0;
-  max-height:560px;
-  margin:7px 14px 0;
+  max-height:580px;
+  margin:8px 14px 10px;
 }
 #board{
   display:block;
@@ -228,8 +238,8 @@ body{
   height:100%;
   border-radius:18px;
   touch-action:none;
-  box-shadow:0 14px 30px rgba(96,60,26,.18), 0 2px 0 rgba(255,255,255,.5) inset;
-  background:#f8edd8;
+  box-shadow:0 12px 26px rgba(96,60,26,.16), 0 2px 0 rgba(255,255,255,.5) inset;
+  background:#FDF1CC;
   cursor:grab;
 }
 #board:active{cursor:grabbing}
@@ -268,34 +278,29 @@ body{
 /* ------------------------------------------------------------- 아래 */
 .foot{
   flex:none;
+  padding:8px 14px calc(8px + env(safe-area-inset-bottom));
+}
+.foot-hint{
   display:flex;
   align-items:center;
   justify-content:space-between;
-  gap:10px;
-  padding:9px 18px calc(9px + env(safe-area-inset-bottom));
-}
-.foot-hint{
-  margin:0;
-  font-size:10.5px;
+  gap:8px;
+  margin:6px 2px 0;
+  font-size:10px;
   line-height:1.35;
   font-weight:600;
   letter-spacing:-.03em;
-  color:#8b7052;
+  color:#a08867;
 }
 .foot-hint b{color:#c2412f;font-weight:800}
 .foot-range{
   flex:none;
-  display:flex;
-  align-items:center;
-  gap:3px;
-  margin:0;
   font-size:9.5px;
   font-weight:800;
-  color:#b08d64;
+  color:#bd9a70;
   letter-spacing:-.02em;
   white-space:nowrap;
 }
-.foot-range span:last-child{color:#8a6a45}
 
 /* ------------------------------------------------------------- 오버레이 공통 */
 .over-scrim,.ask-scrim{
@@ -473,7 +478,7 @@ body{
 .toast{
   position:fixed;
   left:50%;
-  bottom:calc(72px + env(safe-area-inset-bottom));
+  bottom:calc(112px + env(safe-area-inset-bottom));
   transform:translate(-50%,10px);
   z-index:60;
   padding:9px 15px;
@@ -545,8 +550,8 @@ body{
   .hud-title h1{font-size:16px}
   .stat{min-height:46px}
   .stat-value{font-size:18px}
-  .evo{margin-top:5px}
   .foot{padding-top:6px;padding-bottom:calc(6px + env(safe-area-inset-bottom))}
+  .foot-hint{margin-top:4px}
 }
 
 @media (prefers-reduced-motion:reduce){
