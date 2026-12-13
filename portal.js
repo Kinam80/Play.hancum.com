@@ -1781,7 +1781,7 @@
    ===================================================================== */
 (function () {
   var API = 'https://abacus.jasoncameron.dev';
-  var NS = 'play.hancum.com';          // 사이트 도메인을 네임스페이스로 (다른 사이트와 충돌 방지)
+  var NS = 'play-hancum';              // 이 사이트 전용 네임스페이스 (다른 사이트와 충돌 방지)
   var K_TOTAL = 'total';
   var F_TOTAL = 'ph.visit.total.v1';   // 마지막으로 누적을 센 날짜
   var F_DAY = 'ph.visit.day.v1';       // 마지막으로 오늘을 센 날짜
