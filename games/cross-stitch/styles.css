@@ -67,18 +67,6 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
 .gallery-head{max-width:960px;width:100%;margin:0 auto 14px}
 .brand-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
 .brand{display:flex;align-items:center;gap:12px;min-width:0;flex:1}
-.home-btn{
-  flex:none;display:inline-flex;align-items:center;gap:5px;margin-top:4px;
-  padding:7px 12px;border-radius:99px;text-decoration:none;
-  background:rgba(255,255,255,.94);border:0;
-  box-shadow:0 4px 12px rgba(64,104,160,.14);
-  font-size:11.5px;font-weight:800;letter-spacing:-.2px;color:var(--navy-soft);
-  white-space:nowrap;transition:transform .12s ease,box-shadow .16s ease,color .12s ease;
-}
-.home-btn svg{width:13px;height:13px;flex:none;display:block;opacity:.8}
-.home-btn:hover{color:var(--navy);box-shadow:0 6px 16px rgba(64,104,160,.2)}
-.home-btn:active{transform:scale(.95)}
-@media (max-width:380px){.home-btn span{display:none}.home-btn{padding:8px;border-radius:50%}}
 .brand-mark{
   font-size:30px;line-height:1;
   filter:drop-shadow(0 3px 4px rgba(70,110,170,.25));

@@ -91,6 +91,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round
   gap: 8px;
   padding: calc(env(safe-area-inset-top, 0px) + 10px) 12px 6px;
 }
+.portal-bar + .hud { padding-top: 6px; }
 
 .hud-btn {
   display: grid;

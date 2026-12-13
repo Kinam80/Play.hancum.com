@@ -73,19 +73,6 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
 .share-btn:hover{filter:brightness(1.12)}
 .share-btn:active{transform:scale(.95)}
 @media (max-width:412px){.share-btn span{display:none}.share-btn{padding:8px;border-radius:50%}}
-.home-btn{
-  flex:none;display:inline-flex;align-items:center;gap:5px;
-  padding:7px 12px;border-radius:99px;text-decoration:none;
-  background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);
-  box-shadow:0 4px 14px rgba(5,2,16,.35);
-  font-size:11.5px;font-weight:800;letter-spacing:-.2px;color:var(--ink-soft);
-  white-space:nowrap;transition:transform .12s ease,background .16s ease,color .12s ease;
-  backdrop-filter:blur(8px);
-}
-.home-btn svg{width:13px;height:13px;flex:none;display:block;opacity:.85}
-.home-btn:hover{color:var(--ink);background:rgba(255,255,255,.11)}
-.home-btn:active{transform:scale(.95)}
-@media (max-width:380px){.home-btn span{display:none}.home-btn{padding:8px;border-radius:50%}}
 .brand-mark{
   font-size:30px;line-height:1;
   filter:drop-shadow(0 4px 10px rgba(167,139,250,.55));
