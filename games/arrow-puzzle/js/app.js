@@ -12,7 +12,7 @@
   var cv, ctx, wrap;
   var elHudStage, elHudChapter, elHudLeft, elHudMiss, elHudMissWrap;
   var elTip, elFit, elToast, elLive;
-  var btnList, btnHint, btnUndo, btnRestart, btnSound, btnFit, btnShare, btnClearShare;
+  var btnList, btnHint, btnUndo, btnRestart, btnSound, btnFit;
   var sheet, sheetScrim, sheetList, chapterStrip, clearCount, btnCloseSheet;
   var clearScrim, clearStage, clearStars, clearRecord, clearShape, clearEyebrow;
   var btnNext, btnClearAgain, btnClearList;
@@ -53,46 +53,6 @@
   function lerp(a, b, t) { return a + (b - a) * t; }
   function easeInOut(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
   function easeOut(t) { return 1 - Math.pow(1 - t, 3); }
-
-  var SHARE_URL = 'https://play.hancum.com/games/arrow-puzzle/';
-  var SHARE_TITLE = '화살표 퍼즐 — 꼬불꼬불 화살표를 빼내는 힐링 퍼즐';
-  var SHARE_TEXT = '판에 얽힌 화살표를 눌러 스르르 빼내는 퍼즐, 한 판 해 볼래?';
-
-  function copyText(text) {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      return navigator.clipboard.writeText(text).catch(function () { return legacyCopy(text); });
-    }
-    return legacyCopy(text);
-  }
-  function legacyCopy(text) {
-    return new Promise(function (res) {
-      try {
-        var ta = document.createElement('textarea');
-        ta.value = text;
-        ta.setAttribute('readonly', '');
-        ta.style.position = 'fixed';
-        ta.style.top = '-1000px';
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand('copy');
-        document.body.removeChild(ta);
-      } catch (e) {}
-      res();
-    });
-  }
-
-  function shareGame() {
-    if (window.APSfx) { APSfx.unlock(); APSfx.tick(); }
-    var data = { title: SHARE_TITLE, text: SHARE_TEXT, url: SHARE_URL };
-    if (navigator.share) {
-      navigator.share(data).catch(function (err) {
-        if (err && err.name === 'AbortError') return;
-        copyText(SHARE_URL).then(function () { toast('링크가 복사되었어요!'); });
-      });
-      return;
-    }
-    copyText(SHARE_URL).then(function () { toast('링크가 복사되었어요!'); });
-  }
 
   function toast(msg) {
     elToast.textContent = msg;
@@ -337,8 +297,7 @@
   }
 
   function drawBoard() {
-    var st = S.stage, w = st.w, h = st.h, x, y;
-    var mask = st.mask;
+    var st = S.stage;
     if (!st._bpath) st._bpath = boundaryPath(st);
     var path = st._bpath;
 
@@ -967,8 +926,6 @@
     cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
     btnList.addEventListener('click', openSheet);
-    btnShare.addEventListener('click', shareGame);
-    btnClearShare.addEventListener('click', shareGame);
     btnCloseSheet.addEventListener('click', closeSheet);
     sheetScrim.addEventListener('click', closeSheet);
     btnHint.addEventListener('click', useHint);
@@ -1014,7 +971,6 @@
     elTip = $('boardTip'); elFit = $('btnFit'); elToast = $('toast'); elLive = $('live');
     btnList = $('btnList'); btnHint = $('btnHint'); btnUndo = $('btnUndo');
     btnRestart = $('btnRestart'); btnSound = $('btnSound'); btnFit = $('btnFit');
-    btnShare = $('btnShare'); btnClearShare = $('btnClearShare');
     sheet = $('stageSheet'); sheetScrim = $('sheetScrim'); sheetList = $('stageList');
     chapterStrip = $('chapterStrip'); clearCount = $('clearCount'); btnCloseSheet = $('btnCloseSheet');
     clearScrim = $('clearScrim'); clearStage = $('clearStage'); clearStars = $('clearStars');

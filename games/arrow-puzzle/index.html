@@ -10,7 +10,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23faf6ee'/%3E%3Cpath d='M22 62h24l-10-10' fill='none' stroke='%23e68e77' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M36 52h30' fill='none' stroke='%2386aedc' stroke-width='9' stroke-linecap='round'/%3E%3Cpath d='M62 40l14 12-14 12z' fill='%2386aedc'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="styles.css?v=20261213a">
+<link rel="stylesheet" href="styles.css?v=20261213b">
+<link rel="stylesheet" href="../../invite.css?v=20261213a">
 </head>
 <body>
 
@@ -34,8 +35,9 @@
       <div class="hud-stat miss" id="hudMissWrap" aria-label="부딪힌 횟수">
         <span>부딪힘</span><b id="hudMiss">0</b>
       </div>
-      <button class="hud-btn share" id="btnShare" aria-label="친구에게 공유하기" title="친구에게 공유하기">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4"/><path d="m8 7.5 4-3.5 4 3.5"/><path d="M5.5 13.5V19a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5v-5.5"/></svg>
+      <button class="invite-btn is-icon" data-invite="arrow-puzzle" data-tone="cream" aria-label="친구에게 초대하기" title="친구에게 초대하기">
+        <span class="invite-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.6 13.4a4.5 4.5 0 0 0 6.4 0l2.2-2.2a4.5 4.5 0 0 0-6.4-6.4L11.6 6"/><path d="M13.4 10.6a4.5 4.5 0 0 0-6.4 0l-2.2 2.2a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/></svg></span>
+        <span class="invite-label">친구에게 초대하기</span>
       </button>
     </div>
   </header>
@@ -103,7 +105,10 @@
     <div class="clear-stars" id="clearStars" aria-label="별점"></div>
     <p class="clear-record" id="clearRecord">화살표 12개 · 부딪힘 0</p>
     <p class="clear-shape" id="clearShape"></p>
-    <button class="clear-share" id="btnClearShare">친구에게 공유하기</button>
+    <button class="invite-btn clear-invite" data-invite="arrow-puzzle" data-tone="cream">
+      <span class="invite-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.6 13.4a4.5 4.5 0 0 0 6.4 0l2.2-2.2a4.5 4.5 0 0 0-6.4-6.4L11.6 6"/><path d="M13.4 10.6a4.5 4.5 0 0 0-6.4 0l-2.2 2.2a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/></svg></span>
+      <span class="invite-label">친구에게 공유하기</span>
+    </button>
     <div class="clear-actions">
       <button class="btn ghost" id="btnClearList">목록</button>
       <button class="btn ghost" id="btnClearAgain">다시하기</button>
@@ -117,6 +122,7 @@
 <script src="js/gen.js?v=20261213a" defer></script>
 <script src="js/audio.js?v=20261213a" defer></script>
 <script src="js/store.js?v=20261213a" defer></script>
-<script src="js/app.js?v=20261213a" defer></script>
+<script src="js/app.js?v=20261213b" defer></script>
+<script src="../../invite.js?v=20261213a" defer></script>
 </body>
 </html>
