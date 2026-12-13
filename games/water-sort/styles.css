@@ -257,6 +257,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round
 .tool:active:not(:disabled) { transform: scale(.95); background: #fff; }
 .tool:disabled { opacity: .38; }
 .tool.empty-add i { background: var(--ink-3); }
+.tool.empty-undo i { background: var(--ink-3); }
 .tool.muted { color: var(--ink-3); }
 .tool.muted .i-on { display: none; }
 .tool:not(.muted) .i-off { display: none; }

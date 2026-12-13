@@ -26,6 +26,7 @@
   ];
   var TOTAL = 300;
   var MAX_ADD = 2;
+  var UNDO_MAX = 3;   // 스테이지마다 되돌리기는 3번까지
   var STAGES_META = global.WS_STAGES || {};
 
   var W = 0, H = 0, dpr = 1;
@@ -37,6 +38,7 @@
     history: [],
     moves: 0,
     added: 0,
+    undoLeft: 3,
     maxAdd: 2,
     selected: -1,
     unlocked: 1,
@@ -201,11 +203,15 @@
       S.history = Array.isArray(cur.history) ? cur.history.slice(-80).map(function (h) {
         return { bottles: h.bottles.map(function (b) { return b.slice(); }), moves: h.moves | 0 };
       }) : [];
+      // 되돌리기 남은 횟수도 같이 되살린다 (예전 저장에는 없으니 3번부터)
+      S.undoLeft = (typeof cur.undoLeft === 'number')
+        ? clamp(cur.undoLeft | 0, 0, UNDO_MAX) : UNDO_MAX;
     } else {
       S.bottles = E.clone(data.bottles);
       S.moves = 0;
       S.added = 0;
       S.history = [];
+      S.undoLeft = UNDO_MAX;
     }
 
     S.corks = {};
@@ -222,7 +228,7 @@
       S.hintUntil = now() + 5200;
       showHint(data.n === 1
         ? '색이 든 병을 누르고, 같은 색 병을 누르면 부어져요'
-        : '병을 두 번 누르면 되돌리기 · +빈 병은 두 번까지');
+        : '되돌리기는 스테이지마다 3번까지 · +빈 병은 두 번까지');
     }
     // 색 수나 빈 병 보너스가 바뀌는 지점에서 난이도가 올랐음을 알린다
     if (!restore && data.n > 1 && bandOf(data.n) !== prevBand) {
@@ -271,7 +277,16 @@
     var addBtn = $('#btnAdd');
     addBtn.disabled = left <= 0;
     addBtn.classList.toggle('empty-add', left <= 0);
-    $('#btnUndo').disabled = !S.history.length || S.locked;
+
+    var undoBtn = $('#btnUndo');
+    var undoLeft = Math.max(0, S.undoLeft | 0);
+    var undoBadge = $('#undoCount');
+    if (undoBadge) undoBadge.textContent = undoLeft;
+    undoBtn.disabled = undoLeft <= 0 || !S.history.length || S.locked;
+    undoBtn.classList.toggle('empty-undo', undoLeft <= 0);
+    undoBtn.setAttribute('aria-label', undoLeft > 0
+      ? '되돌리기 · 이 스테이지에서 ' + undoLeft + '번 남음'
+      : '되돌리기 · 이 스테이지 몫을 다 썼어요');
   }
 
   function saveCurrent() {
@@ -285,6 +300,7 @@
         bottles: S.bottles,
         moves: S.moves,
         added: S.added,
+        undoLeft: S.undoLeft,
         history: S.history.slice(-60)
       }
     });
@@ -830,8 +846,16 @@
   /* ============================== 도구 ============================== */
 
   function undo() {
-    if (S.locked || !S.history.length) return;
+    if (S.locked) return;
+    // 한 스테이지에 3번까지만 — 다 쓰면 버튼이 잠긴다
+    if (S.undoLeft <= 0) {
+      toast('되돌리기는 스테이지마다 ' + UNDO_MAX + '번까지 쓸 수 있어요');
+      AUD.deny();
+      return;
+    }
+    if (!S.history.length) return;
     var h = S.history.pop();
+    S.undoLeft -= 1;
     S.bottles = h.bottles.map(function (b) { return b.slice(); });
     S.moves = h.moves;
     S.selected = -1;
@@ -841,7 +865,7 @@
     updateHud();
     saveCurrent();
     AUD.soft();
-    live('한 수 되돌렸습니다');
+    live('한 수 되돌렸습니다 · 되돌리기 ' + S.undoLeft + '번 남음');
   }
 
   function addBottle() {
@@ -871,6 +895,7 @@
     S.moves = 0;
     S.added = 0;
     S.history = [];
+    S.undoLeft = UNDO_MAX;
     S.selected = -1;
     S.corks = {};
     S.shakes = {};
