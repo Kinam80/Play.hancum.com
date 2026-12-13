@@ -157,6 +157,36 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-
 }
 .chip svg{width:12px;height:12px;opacity:.8}
 
+/* 방문자 수 */
+.visit-pill{
+  display:inline-flex;align-items:center;gap:7px;
+  width:max-content;max-width:100%;
+  margin:14px 0 0;padding:6px 12px 6px 10px;
+  border-radius:99px;
+  background:rgba(255,253,248,.62);
+  border:1px solid rgba(231,220,199,.92);
+  font-size:11.5px;font-weight:700;letter-spacing:-.15px;
+  color:var(--ink-faint);
+  box-shadow:0 1px 2px rgba(90,68,48,.035);
+  transition:opacity .35s ease;
+  opacity:.94;
+}
+.visit-pill:hover{opacity:1}
+.visit-pill .visit-icon{width:13px;height:13px;flex:none;opacity:.5}
+.visit-pill .visit-item{display:inline-flex;align-items:baseline;gap:4px;white-space:nowrap}
+.visit-pill .visit-k{font-weight:750;color:var(--ink-faint)}
+.visit-pill .visit-u{opacity:.75}
+.visit-pill b{
+  font-weight:850;color:var(--ink-soft);
+  font-variant-numeric:tabular-nums;
+  transition:color .3s ease;
+}
+.visit-pill.is-live b{color:var(--accent-dark)}
+.visit-pill .visit-sep{width:1px;height:9px;flex:none;border-radius:1px;background:var(--line-2);opacity:.85}
+@media (max-width:520px){
+  .visit-pill{font-size:11px;gap:6px;padding:6px 10px 6px 9px;margin-top:12px}
+}
+
 /* ------------------------------- 목록 머리 ------------------------------- */
 .catalog{padding-top:clamp(10px,2.6vw,22px)}
 .catalog-head{

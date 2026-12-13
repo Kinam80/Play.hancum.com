@@ -11,7 +11,7 @@
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23c2453f'/%3E%3Cpath d='M38 30 L72 50 L38 70 Z' fill='%23fff6ec'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="portal.css">
+<link rel="stylesheet" href="portal.css?v=20261213d">
 <!-- Google AdSense: 사이트 소유권 확인 + 심사용 로더 (광고 슬롯은 아래 .ad-inner 주석 참고) -->
 <meta name="google-adsense-account" content="ca-pub-6398827381664797">
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6398827381664797" crossorigin="anonymous"></script>
@@ -45,6 +45,14 @@
       병에 섞인 색을 정리하는 물감 퍼즐, 과일을 합쳐 수박을 만드는 수박 합치기까지. 설치도 가입도 없이 브라우저에서 바로 즐기고, 하던 곳은 조용히 기억해 둡니다.
     </p>
     <div class="chips" id="heroChips" aria-label="플레이 안내"></div>
+
+    <!-- 방문자 수 (한국 시간 자정에 오늘 방문자가 새로 시작) -->
+    <p class="visit-pill" id="visitorStats" aria-label="방문자 수">
+      <svg class="visit-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.6 19.4v-1.8a3.6 3.6 0 0 0-3.6-3.6H6.6A3.6 3.6 0 0 0 3 17.6v1.8"/><circle cx="9.3" cy="7.6" r="3.3"/><path d="M21 19.4v-1.8a3.6 3.6 0 0 0-2.7-3.5"/><path d="M15.4 4.5a3.3 3.3 0 0 1 0 6.3"/></svg>
+      <span class="visit-item"><span class="visit-k">오늘</span><b id="visitToday">—</b><span class="visit-u">명</span></span>
+      <span class="visit-sep" aria-hidden="true"></span>
+      <span class="visit-item"><span class="visit-k">누적</span><b id="visitTotal">—</b><span class="visit-u">명</span></span>
+    </p>
 
     <!-- 자수 hoop 장식 (데스크톱) -->
     <svg class="hero-art" viewBox="0 0 300 300" aria-hidden="true">
@@ -125,6 +133,6 @@
 </noscript>
 
 <script src="games.js" defer></script>
-<script src="portal.js?v=20261213c" defer></script>
+<script src="portal.js?v=20261213d" defer></script>
 </body>
 </html>

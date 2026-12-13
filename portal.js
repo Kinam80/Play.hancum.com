@@ -1769,3 +1769,124 @@
     init();
   }
 })();
+
+/* =====================================================================
+   방문자 수 — 오늘 · 누적
+   ---------------------------------------------------------------------
+   · 집계는 무료 카운터 API(Abacus)를 씁니다. 서버가 없어도 동작하고,
+     CORS(access-control-allow-origin: *)를 열어 두어 정적 페이지에서 바로 부를 수 있습니다.
+   · '오늘'은 한국 시간(UTC+9) 자정에 새 키(day-YYYY-MM-DD)로 시작하므로 저절로 초기화됩니다.
+   · 같은 브라우저에서 하루에 한 번만 +1 하고, 새로고침은 읽기(get)만 하므로 숫자가 늘지 않습니다.
+   · 실패하면 조용히 '—' 로 두고 페이지는 그대로 씁니다.
+   ===================================================================== */
+(function () {
+  var API = 'https://abacus.jasoncameron.dev';
+  var NS = 'play.hancum.com';          // 사이트 도메인을 네임스페이스로 (다른 사이트와 충돌 방지)
+  var K_TOTAL = 'total';
+  var F_TOTAL = 'ph.visit.total.v1';   // 마지막으로 누적을 센 날짜
+  var F_DAY = 'ph.visit.day.v1';       // 마지막으로 오늘을 센 날짜
+  var TIMEOUT = 7000;
+
+  var elToday = null, elTotal = null, pill = null;
+
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+
+  // 한국 시간 기준 오늘 (한국은 서머타임이 없어 UTC+9 고정)
+  function kstToday() {
+    var d = new Date(Date.now() + 9 * 3600 * 1000);
+    return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate());
+  }
+
+  function read(key) {
+    try { return localStorage.getItem(key); } catch (e) { return null; }
+  }
+  function write(key, val) {
+    try {
+      if (val) localStorage.setItem(key, val);
+      else localStorage.removeItem(key);
+    } catch (e) { /* 저장이 막힌 브라우저는 그냥 넘어간다 */ }
+  }
+
+  function fmtNum(n) {
+    try { return Number(n).toLocaleString('ko-KR'); }
+    catch (e) { return String(n); }
+  }
+
+  // 짧은 타임아웃을 건 JSON 요청. 실패하면 reject.
+  function request(path) {
+    if (typeof fetch !== 'function') return Promise.reject(new Error('no fetch'));
+    var ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
+    var timer = null;
+
+    var opts = { cache: 'no-store', credentials: 'omit', mode: 'cors' };
+    if (ctrl) opts.signal = ctrl.signal;
+
+    var req = fetch(API + path, opts).then(function (res) {
+      if (!res.ok) throw new Error('http ' + res.status);
+      return res.json();
+    }).then(function (data) {
+      var v = data && data.value;
+      if (typeof v !== 'number' || !isFinite(v)) throw new Error('bad payload');
+      return v;
+    });
+
+    var timeout = new Promise(function (_, reject) {
+      timer = setTimeout(function () {
+        if (ctrl) { try { ctrl.abort(); } catch (e) {} }
+        reject(new Error('timeout'));
+      }, TIMEOUT);
+    });
+
+    return Promise.race([req, timeout]).then(function (v) {
+      clearTimeout(timer);
+      return v;
+    }, function (err) {
+      clearTimeout(timer);
+      throw err;
+    });
+  }
+
+  // 오늘 처음이면 +1(hit), 이미 셌으면 읽기만(get)
+  function step(key, flagKey, today) {
+    var counted = read(flagKey) === today;
+    // 같은 순간에 열린 다른 탭이 또 세지 않도록 미리 표시해 두고, 실패하면 되돌린다
+    if (!counted) write(flagKey, today);
+
+    var path = '/' + (counted ? 'get' : 'hit') + '/' + NS + '/' + key;
+    return request(path).catch(function () {
+      if (!counted) write(flagKey, '');
+      // 세기에 실패해도 보여 줄 숫자는 읽어 본다
+      return request('/get/' + NS + '/' + key);
+    });
+  }
+
+  function paint(day, total) {
+    if (elToday) elToday.textContent = (day === null || day === undefined) ? '—' : fmtNum(day);
+    if (elTotal) elTotal.textContent = (total === null || total === undefined) ? '—' : fmtNum(total);
+    if (pill && day !== null && total !== null) pill.classList.add('is-live');
+  }
+
+  function start() {
+    elToday = document.getElementById('visitToday');
+    elTotal = document.getElementById('visitTotal');
+    pill = document.getElementById('visitorStats');
+    if (!elToday || !elTotal) return;
+
+    var today = kstToday();
+
+    var dayP = step('day-' + today, F_DAY, today).then(null, function () { return null; });
+    var totalP = step(K_TOTAL, F_TOTAL, today).then(null, function () { return null; });
+
+    Promise.all([dayP, totalP]).then(function (vals) {
+      paint(vals[0], vals[1]);
+    }, function () {
+      paint(null, null);
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', start);
+  } else {
+    start();
+  }
+})();
