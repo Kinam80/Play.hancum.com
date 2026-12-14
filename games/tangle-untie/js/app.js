@@ -413,26 +413,30 @@
 
   function drawCrossMarks(g, t) {
     if (!S.pts || !S.pts.length) return;
-    for (var i = 0; i < S.pts.length; i++) {
+    /* 교차가 아주 많으면 표시를 조금 작게 — 판이 빨간 점으로 덮이지 않게 */
+    var n = S.pts.length;
+    var s = n > 55 ? 0.66 : (n > 36 ? 0.78 : (n > 20 ? 0.9 : 1));
+    var halo = 27 * s, mid = 17 * s, ring = 9.4 * s, core = 4.4 * s;
+    for (var i = 0; i < n; i++) {
       var p = S.pts[i];
       var pulse = 0.7 + 0.3 * Math.sin(t / 620 + i * 1.7);
-      g.beginPath(); g.arc(p.x, p.y, 27, 0, TAU);
+      g.beginPath(); g.arc(p.x, p.y, halo, 0, TAU);
       g.fillStyle = 'rgba(228,104,92,' + (0.09 * pulse) + ')';
       g.fill();
-      g.beginPath(); g.arc(p.x, p.y, 17, 0, TAU);
+      g.beginPath(); g.arc(p.x, p.y, mid, 0, TAU);
       g.fillStyle = 'rgba(228,104,92,' + (0.15 * pulse) + ')';
       g.fill();
-      g.beginPath(); g.arc(p.x, p.y, 9.4, 0, TAU);
+      g.beginPath(); g.arc(p.x, p.y, ring, 0, TAU);
       g.fillStyle = 'rgba(226,88,78,' + (0.30 * pulse) + ')';
       g.fill();
-      g.beginPath(); g.arc(p.x, p.y, 9.4, 0, TAU);
+      g.beginPath(); g.arc(p.x, p.y, ring, 0, TAU);
       g.strokeStyle = 'rgba(214,74,64,' + (0.34 * pulse) + ')';
-      g.lineWidth = 1.6;
+      g.lineWidth = 1.6 * s;
       g.stroke();
-      g.beginPath(); g.arc(p.x, p.y, 4.4, 0, TAU);
+      g.beginPath(); g.arc(p.x, p.y, core, 0, TAU);
       g.fillStyle = 'rgba(236,110,98,' + (0.75 * pulse) + ')';
       g.fill();
-      g.beginPath(); g.arc(p.x - 0.8, p.y - 0.9, 1.7, 0, TAU);
+      g.beginPath(); g.arc(p.x - 0.8 * s, p.y - 0.9 * s, 1.7 * s, 0, TAU);
       g.fillStyle = 'rgba(255,244,238,' + (0.95 * pulse) + ')';
       g.fill();
     }
