@@ -1380,8 +1380,10 @@
   function benchCtx(spec) {
     var arrows = Math.max(4, spec.arrows | 0);
     var free = Math.max(1, Math.min(arrows - 1, spec.free | 0));
+    var ratio = spec.freeMaxRatio === undefined ? 0.12 : spec.freeMaxRatio;
     return {
       arrows: arrows, free: free, freeRatio: free / arrows,
+      freeMax: Math.max(free, Math.min(arrows - 1, Math.round(arrows * ratio))),
       depth: Math.max(2, spec.depth | 0),
       bent: spec.bent === undefined ? 0.72 : spec.bent,
       size: Math.max(9, spec.size | 0)
@@ -1397,9 +1399,9 @@
     };
   }
 
-  /* 사슬을 한 줄씩 끝까지 빼는 대신, 여러 사슬을 번갈아 조금씩 늘린다.
-     화살표가 60~80개인 기준 판은 사슬 하나가 판을 독차지하면 나머지 사슬이
-     설 자리를 잃으므로, 모든 사슬이 판 전체를 나눠 쓰게 한다. */
+  /* 기준 판 하나를 빚는다.
+       spec.plain = true  → 예전 사슬 빌더(buildStage)로 빚는다 (비교용)
+       그 밖에는 빽빽한 채우기(buildDenseBoard)로 목표 개수를 정확히 맞춘다 */
   function buildBenchmark(spec, attempt) {
     attempt = attempt | 0;
     var seed = spec.seed === undefined ? 7001 : (spec.seed | 0);
@@ -1407,103 +1409,382 @@
     var tier = benchTier(spec);
     var rng = makeRng(((seed * 7919 + attempt * 104729 + 17) >>> 0));
 
-    if (spec.plain) {
-      /* 사슬을 하나씩 끝까지 빌드하는 기존 방식 (화살표를 많이 넣기 좋다) */
-      var sp = buildStage(seed, attempt, ctx, tier);
-      repairFree(rng, sp, ctx);
-      trimToFree(sp, ctx);
-      attachRayKeys(sp);
-      sp.attempt = attempt; sp.stats = metrics(sp);
-      sp.bentRatio = sp.arrows.length ? sp.bentCount / sp.arrows.length : 0;
-      sp.ok = solvable(sp); sp.n = 0; sp.target = ctx; sp.seed = seed; sp.deficit = 0;
-      if (sp.ok) assignColors(sp, makeRng(((seed * 131 + attempt * 17 + 5) >>> 0)));
-      return sp;
-    }
+    if (!spec.plain) return buildDenseBoard(spec, attempt, ctx, tier, rng);
 
-    var w = ctx.size, h = ctx.size;
-    var shapes = tier.shapes;
-    var shapeName = shapes[((seed + Math.floor(attempt / 3)) % shapes.length + shapes.length) % shapes.length];
-    var mk = maskOf(shapeName, w, h);
-    if (mk.list.length < ctx.arrows * 6.6) {
-      var alt = ['crown', 'square', 'hexagon', 'round', 'house'];
-      for (var ai = 0; ai < alt.length; ai++) {
-        var m2 = maskOf(alt[ai], w, h);
-        if (m2.list.length > mk.list.length) { shapeName = alt[ai]; mk = m2; }
+    /* 사슬을 하나씩 끝까지 빌드하는 예전 방식 — 지금은 비교용으로만 남겨 둔다
+       (기준 판 네 개는 위의 빽빽한 채우기로 빚는다). */
+    var sp = buildStage(seed, attempt, ctx, tier);
+    repairFree(rng, sp, ctx);
+    trimToFree(sp, ctx);
+    attachRayKeys(sp);
+    sp.attempt = attempt; sp.stats = metrics(sp);
+    sp.bentRatio = sp.arrows.length ? sp.bentCount / sp.arrows.length : 0;
+    sp.ok = solvable(sp); sp.n = 0; sp.target = ctx; sp.seed = seed; sp.deficit = 0;
+    if (sp.ok) assignColors(sp, makeRng(((seed * 131 + attempt * 17 + 5) >>> 0)));
+    return sp;
+  }
+
+  /* ==================================================================
+     빽빽한 기준 판 — 40·60·80·100개를 정확히 채우는 방식
+     ------------------------------------------------------------------
+     화살표는 앞길(머리에서 판 끝까지)이 지금 비어 있는 자리에만 놓을 수 있고,
+     나중에 놓인 화살표가 앞서 놓인 화살표의 앞길을 가로지르면 그 화살표를 막는다.
+     그래서 놓은 순서의 역순으로 빼면 언제나 전부 빠진다(판이 반드시 풀린다).
+       · 처음 놓는 화살표 F개 = 처음 열린 화살표 F개 = 사슬 F개
+       · 새 화살표가 '열린 화살표 하나만' 막으면 열린 수는 그대로이고 그 사슬만
+         한 칸 깊어진다 → 열린 수를 흔들지 않고 목표 개수까지 채울 수 있다
+       · 매번 판 전체를 훑어 그런 자리를 모두 찾는다(무작위 표본이 아니라).
+         사슬 하나를 끝까지 늘리는 대신 가장 얕은 사슬부터 고르게 늘리므로
+         화살표가 많아도 사슬이 판을 나눠 쓰고, 깊이는 화살표 수 / 사슬 수에
+         저절로 맞는다 (100개·사슬 4개 → 깊이 25).
+     ================================================================== */
+  var BDIR = [[1, 0], [0, -1], [-1, 0], [0, 1]];
+
+  /* 머리(hx,hy)에서 dir 쪽으로 나가는 화살표의 몸통 후보를 모두 만든다.
+     마지막 한 걸음의 방향이 곧 화살표가 향하는 방향이므로, 몸통은 머리에서
+     뒤로 걸어 만든다(곧게 이어 가거나 왼쪽·오른쪽으로 꺾는다). */
+  function collectBodies(st, hx, hy, d, maxLen, out) {
+    var w = st.w, h = st.h, mask = st.mask, occ = st.occ;
+    var cells = [[hx, hy]], seen = {};
+    seen[hy * w + hx] = 1;
+
+    function walkBack(prevDir) {
+      var n = cells.length;
+      if (n >= 2) out.push({ cells: cells.slice(), dir: BDIR[d] });
+      if (n >= maxLen) return;
+      var cur = cells[n - 1];
+      for (var t = 0; t < 3; t++) {
+        if (n === 1 && t > 0) break;          /* 첫 걸음은 반드시 마지막 걸음의 반대쪽 */
+        var nd = t === 0 ? prevDir : turn(prevDir, t === 1 ? 1 : -1);
+        var nx = cur[0] - BDIR[nd][0], ny = cur[1] - BDIR[nd][1];
+        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+        var idx = ny * w + nx;
+        if (!mask[idx] || occ[idx] >= 0 || seen[idx]) continue;
+        seen[idx] = 1;
+        cells.push([nx, ny]);
+        walkBack(nd);
+        cells.pop();
+        seen[idx] = 0;
       }
     }
+    walkBack(d);
+  }
 
-    var occ = new Int16Array(w * h); occ.fill(-1);
-    var kinds = [];
-    Object.keys(tier.kinds).forEach(function (k) {
-      for (var i = 0; i < tier.kinds[k]; i++) kinds.push(k);
-    });
-    var st = {
-      n: 0, w: w, h: h, shape: shapeName, mask: mk.mask, mk: mk, occ: occ, arrows: [], tier: tier,
-      kindNames: kinds, freeSet: [], freeCount: 0, depthMax: 0, bentCount: 0
+  /* 몸통 후보 하나를 실제로 놓을 수 있는지 보고, 놓았을 때의 값을 잰다 */
+  function evalDenseBody(st, cells, d, rayMap) {
+    var w = st.w, h = st.h, occ = st.occ;
+    var i, head = cells[cells.length - 1];
+
+    /* 앞길이 비어 있어야 한다 (이미 놓인 화살표도, 내 몸도 지나면 안 된다) */
+    var own = {};
+    for (i = 0; i < cells.length; i++) own[cells[i][1] * w + cells[i][0]] = 1;
+    var x = head[0] + d[0], y = head[1] + d[1], rayLen = 0;
+    while (x >= 0 && y >= 0 && x < w && y < h) {
+      if (occ[y * w + x] >= 0 || own[y * w + x]) return null;
+      rayLen++;
+      x += d[0]; y += d[1];
+    }
+
+    /* 내 몸이 가로지르는 앞길의 주인 = 내가 막는 화살표 */
+    var blocks = [], hit = {};
+    for (i = 0; i < cells.length; i++) {
+      var lst = rayMap[cells[i][1] * w + cells[i][0]];
+      if (!lst) continue;
+      for (var q = 0; q < lst.length; q++) {
+        var id = lst[q];
+        if (!hit[id]) { hit[id] = 1; blocks.push(id); }
+      }
+    }
+    var maxBD = 0, freeBlocks = 0;
+    for (i = 0; i < blocks.length; i++) {
+      var a = st.arrows[blocks[i]];
+      if (a.depth > maxBD) maxBD = a.depth;
+      if (st.freeSet[blocks[i]]) freeBlocks++;
+    }
+    /* 앞길 중 판(모양) 안쪽으로 이어지는 빈 칸 수 — 다음 고리를 놓을 수 있는 자리다.
+       모양 밖으로 빠져나가는 앞길은 길어도 아무도 막을 수 없어 사슬이 거기서 끊긴다. */
+    var maskRun = 0;
+    x = head[0] + d[0]; y = head[1] + d[1];
+    while (x >= 0 && y >= 0 && x < w && y < h && st.mask[y * w + x] && st.occ[y * w + x] < 0) {
+      maskRun++;
+      x += d[0]; y += d[1];
+    }
+    return {
+      cells: cells, dir: d, blocks: blocks, freeBlocks: freeBlocks,
+      maxBlockedDepth: maxBD, newDepth: maxBD + 1, rayLen: rayLen, maskRun: maskRun,
+      bent: !straightPath(cells)
     };
+  }
 
-    /* 1) 사슬의 첫 화살표(뿌리) — 열린 화살표 수가 목표가 된다 */
-    var lens = planChains(ctx);
-    var chains = [];
-    for (var ci = 0; ci < lens.length; ci++) {
-      var root = rootCandidate(rng, st, lens[ci] > 1);
-      if (!root) { chains.push(null); continue; }
-      placeArrow(st, root);
-      chains.push({ tip: st.arrows.length - 1, got: 1, want: lens[ci] });
-    }
-
-    /* 2) 사슬을 번갈아 늘린다 (한 바퀴에 사슬마다 한 고리) */
-    var guard = 0;
-    while (st.arrows.length < ctx.arrows && guard++ < 600) {
-      var grew = false;
-      for (var ci2 = 0; ci2 < chains.length; ci2++) {
-        var ch = chains[ci2];
-        if (!ch || ch.got >= ch.want || st.arrows.length >= ctx.arrows) continue;
-        var link = linkCandidate(rng, st, ch.tip, ch.got < ch.want - 1, !!spec.merge);
-        if (!link) { ch.want = ch.got; continue; }
-        placeArrow(st, link);
-        ch.tip = st.arrows.length - 1;
-        ch.got++;
-        grew = true;
+  /* 판 전체에서 지금 놓을 수 있는 화살표 자리를 모두 모은다 */
+  function denseCandidates(st) {
+    var w = st.w, h = st.h, mask = st.mask, occ = st.occ;
+    var rayMap = {}, i, r;
+    for (i = 0; i < st.arrows.length; i++) {
+      var ray = st.arrows[i].ray;
+      for (r = 0; r < ray.length; r++) {
+        var k = ray[r][1] * w + ray[r][0];
+        (rayMap[k] || (rayMap[k] = [])).push(i);
       }
-      if (!grew) break;
+    }
+    var out = [], bodies = [];
+    for (var y = 0; y < h; y++) {
+      for (var x0 = 0; x0 < w; x0++) {
+        if (!mask[y * w + x0] || occ[y * w + x0] >= 0) continue;
+        for (var d = 0; d < 4; d++) {
+          /* 앞길이 막혀 있으면 이 방향은 아예 아니다 (몸통을 만들기 전에 거른다) */
+          var cx = x0 + BDIR[d][0], cy = y + BDIR[d][1], clear = true;
+          while (cx >= 0 && cy >= 0 && cx < w && cy < h) {
+            if (occ[cy * w + cx] >= 0) { clear = false; break; }
+            cx += BDIR[d][0]; cy += BDIR[d][1];
+          }
+          if (!clear) continue;
+          bodies.length = 0;
+          collectBodies(st, x0, y, d, st.tier.maxLen, bodies);
+          for (var b = 0; b < bodies.length; b++) {
+            var cand = evalDenseBody(st, bodies[b].cells, bodies[b].dir, rayMap);
+            if (cand) out.push(cand);
+          }
+        }
+      }
+    }
+    return out;
+  }
+
+  /* 다른 화살표와 얼마나 떨어져 있는지 (0~12) — 판에 고르게 퍼뜨리는 데 쓴다 */
+  function denseSpread(st, cells) {
+    var w = st.w, h = st.h, best = 12;
+    for (var c = 0; c < cells.length; c++) {
+      for (var dy = -12; dy <= 12; dy++) {
+        if (Math.abs(dy) >= best) continue;
+        for (var dx = -12; dx <= 12; dx++) {
+          if (Math.abs(dx) >= best) continue;
+          var nx = cells[c][0] + dx, ny = cells[c][1] + dy;
+          if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+          if (st.occ[ny * w + nx] < 0) continue;
+          var m = Math.max(Math.abs(dx), Math.abs(dy));
+          if (m < best) best = m;
+        }
+      }
+    }
+    return best;
+  }
+
+  /* 사슬의 첫 화살표 — 아무것도 막지 않고(열린 화살표), 다음 고리를 걸 앞길이 판
+     안쪽으로 길게 이어지고, 이미 놓은 화살표와 떨어진 자리 */
+  function placeDenseRoots(st, ctx, rng) {
+    var guard = 0;
+    while (st.arrows.length < ctx.free && guard++ < ctx.free + 6) {
+      var cands = denseCandidates(st);
+      var best = null, bestSc = -1e9;
+      for (var i = 0; i < cands.length; i++) {
+        var c = cands[i];
+        if (c.blocks.length) continue;         /* 아무것도 막지 않아야 스스로 열린 화살표다 */
+        if (c.maskRun < 3) continue;            /* 다음 고리를 걸 앞길이 모양 안쪽으로 이어져야 한다 */
+        var sc = Math.min(c.maskRun, 9) * 1.4 + denseSpread(st, c.cells) * 0.8
+               + Math.min(c.rayLen, 9) * 0.15 + rng() * 0.9;
+        if (sc > bestSc) { bestSc = sc; best = c; }
+      }
+      if (!best) break;
+      placeArrow(st, best);
+    }
+  }
+
+  /* 열린 화살표 하나만 막는 자리 중에서, 가장 얕은 사슬을 늘리는 자리를 고른다
+     → 사슬이 고르게 자라고, 열린 화살표 수는 처음 값 그대로 유지된다. */
+  function pickDenseLink(st, cands, ctx) {
+    /* 아직 채울 것이 남아 있으면, 다음 고리를 또 걸 수 있는 자리(앞길이 모양 안쪽으로
+       이어지는 자리)를 먼저 찾고, 없으면 느슨하게 다시 고른다. */
+    var strict = st.arrows.length + 1 < ctx.arrows;
+    var pick = collectLinks(st, cands, ctx, strict);
+    if (!pick && strict) pick = collectLinks(st, cands, ctx, false);
+    if (!pick) pick = collectReset(st, cands, ctx);
+    return pick;
+  }
+
+  /* 사슬 끝이 모둑 막혔을 때 — 열린 화살표 둘을 한 번에 막아 줄이거나,
+     아무것도 막지 않는 화살표를 놓아 새 사슬을 시작한다(열린 수 +1).
+     둘 다 판이 풀리는 구조는 그대로다(막는 쪽은 언제나 나중에 놓인 화살표). */
+  function collectReset(st, cands, ctx) {
+    var hardCap = Math.round(ctx.arrows * 0.25);
+    for (var rule = 0; rule < 4; rule++) {
+      var best = null, bestSc = -1e9, i;
+      for (i = 0; i < cands.length; i++) {
+        var c = cands[i];
+        if (c.newDepth > ctx.depth) continue;
+        if (!resetRule(st, ctx, rule, c, hardCap)) continue;
+        var sc = Math.min(c.maskRun, 20) * 2.0 + denseSpread(st, c.cells) * 0.6
+               - c.freeBlocks * 0.4 + rng01(st) * 0.8;
+        if (sc > bestSc) { bestSc = sc; best = c; }
+      }
+      if (best) return best;
+    }
+    return null;
+  }
+
+  /* 열린 수를 줄이는 자리(둘 이상 막기)부터, 예산 안에서 새 사슬을 여는 자리 순서.
+     예산을 넘어도 화살표 수를 맞추는 것이 먼저다(마지막 수단은 상한을 넘긴다). */
+  function resetRule(st, ctx, rule, c, hardCap) {
+    if (rule === 0) return st.freeCount > ctx.free && c.freeBlocks >= 2;
+    if (rule === 1) return st.freeCount < ctx.freeMax && c.freeBlocks === 0;
+    if (rule === 2) return st.freeCount < hardCap && c.freeBlocks === 0;
+    return c.freeBlocks >= 2;
+  }
+
+  function collectLinks(st, cands, ctx, strict) {
+    var byTip = {}, i, b;
+    var wMask = ctx.wMask === undefined ? 1.2 : ctx.wMask;
+    var wSpread = ctx.wSpread === undefined ? 0.5 : ctx.wSpread;
+    var wBent = ctx.wBent === undefined ? 0.5 : ctx.wBent;
+    var wCells = ctx.wCells === undefined ? 0.1 : ctx.wCells;
+    for (i = 0; i < cands.length; i++) {
+      var c = cands[i];
+      if (c.freeBlocks !== 1) continue;
+      if (c.newDepth > ctx.depth) continue;
+      if (strict && c.maskRun < ctx.minRun) continue;
+      var tip = -1;
+      for (b = 0; b < c.blocks.length; b++) if (st.freeSet[c.blocks[b]]) { tip = c.blocks[b]; break; }
+      if (tip < 0) continue;
+      var sc = Math.min(c.maskRun, 20) * wMask + denseSpread(st, c.cells) * wSpread
+             + Math.min(c.rayLen, 8) * 0.1 + (c.bent ? wBent : 0)
+             - c.cells.length * wCells + rng01(st) * 0.8;
+      if (!byTip[tip] || sc > byTip[tip].sc) byTip[tip] = { cand: c, sc: sc };
+    }
+    var best = null, bestDepth = 1e9, bestSc = -1e9;
+    for (var id in byTip) {
+      var dep = st.arrows[+id].depth;
+      if (ctx.pickMode === 1) {
+        if (byTip[id].sc > bestSc) { bestSc = byTip[id].sc; best = byTip[id].cand; }
+      } else if (dep < bestDepth || (dep === bestDepth && byTip[id].sc > bestSc)) {
+        bestDepth = dep; bestSc = byTip[id].sc; best = byTip[id].cand;
+      }
+    }
+    return best;
+  }
+
+  /* 자리 고르기에 쓰는 작은 난수 (판마다 고정) */
+  function rng01(st) {
+    st._rs = (st._rs === undefined ? 1 : st._rs);
+    st._rs = (st._rs * 1103515245 + 12345) & 0x7fffffff;
+    return st._rs / 0x7fffffff;
+  }
+
+  function buildDenseBoard(spec, attempt, ctx, tier, rng) {
+    var seed = spec.seed === undefined ? 7001 : (spec.seed | 0);
+    var st = denseState(ctx, tier, seed, attempt);
+
+    placeDenseRoots(st, ctx, rng);
+
+    var guard = 0;
+    while (st.arrows.length < ctx.arrows && guard++ < ctx.arrows * 4) {
+      if (!denseStep(st, ctx)) break;
     }
 
-    /* 3) 모자란 깊이·남은 자리를 다른 사슬 끝을 물어 채운다 */
-    var deficits = 0;
-    for (var di = 0; di < chains.length; di++) {
-      if (!chains[di]) continue;
-      deficits += Math.max(0, chains[di].want - chains[di].got);
-    }
-    var round = 0;
-    while (st.arrows.length < ctx.arrows && round++ < 200) {
-      var c = (spec.merge ? packCandidate(rng, st, ctx, 1) : deepenCandidate(rng, st)) ||
-              packCandidate(rng, st, ctx, 1);
-      if (!c) break;
-      placeArrow(st, c);
-    }
-    /* 합쳐진 사슬 때문에 열린 화살표가 모자라면, 아무것도 막지 않는 화살표를 더 놓아 맞춘다 */
-    var pad = 0;
-    while (st.freeCount < ctx.free && pad++ < 10) {
-      var lo = packCandidate(rng, st, ctx, 0) || loneCandidate(rng, st, true);
-      if (!lo) break;
-      placeArrow(st, lo);
-    }
-    repairFree(rng, st, ctx);
-    trimToFree(st, ctx);
-    deepenTo(rng, st, ctx);
     attachRayKeys(st);
-
     st.attempt = attempt;
     st.stats = metrics(st);
     st.bentRatio = st.arrows.length ? st.bentCount / st.arrows.length : 0;
     st.ok = solvable(st);
-    st.deficit = deficits;
+    st.exact = st.stats.arrows === ctx.arrows && st.stats.free <= ctx.freeMax && st.ok;
     st.n = 0;
     st.target = ctx;
     st.seed = seed;
     if (st.ok) assignColors(st, makeRng(((seed * 131 + attempt * 17 + 5) >>> 0)));
     return st;
+  }
+
+  /* 판에 화살표가 고르게 퍼졌는지 — 4칸짜리 구역마다 '채운 칸 비율'의 표준편차 (0에 가까울수록 고름) */
+  function evenness(st) {
+    var block = 4, bw = Math.ceil(st.w / block), bh = Math.ceil(st.h / block);
+    var use = [], fill = [], i, x, y;
+    for (i = 0; i < bw * bh; i++) { use.push(0); fill.push(0); }
+    for (y = 0; y < st.h; y++) {
+      for (x = 0; x < st.w; x++) {
+        var b = Math.floor(y / block) * bw + Math.floor(x / block);
+        if (st.mask[y * st.w + x]) use[b]++;
+        if (st.occ[y * st.w + x] >= 0) fill[b]++;
+      }
+    }
+    var vals = [], sum = 0;
+    for (i = 0; i < use.length; i++) {
+      if (use[i] < 6) continue;                 /* 모양이 거의 없는 구역은 건너뛴다 */
+      var r = fill[i] / use[i];
+      vals.push(r); sum += r;
+    }
+    if (vals.length < 2) return 0;
+    var mean = sum / vals.length, v = 0;
+    for (i = 0; i < vals.length; i++) v += (vals[i] - mean) * (vals[i] - mean);
+    return Math.sqrt(v / vals.length);
+  }
+
+  /* 같은 목표로 여러 번 빚어 그중 목표에 가장 가까운 판을 고른다.
+     화살표 수가 목표와 다르면 크게 깎고, 열린 수·막힘 깊이가 목표에서 멀수록 조금씩 깎는데,
+     판에 화살표가 고르게 퍼진 정도도 함께 본다(한쪽에 몰리고 한쪽이 텅 빈 판은 깎인다). */
+  function pickBenchmark(spec, tries) {
+    var best = null, bestErr = 1e9;
+    var wantDepth = spec.depthTarget === undefined ? (spec.depth | 0) : (spec.depthTarget | 0);
+    for (var a = 0; a < (tries || 1); a++) {
+      var st = buildBenchmark(spec, a);
+      var m = st.stats;
+      var err = Math.abs(m.arrows - (spec.arrows | 0)) * 8
+              + Math.abs(m.free - (spec.free | 0)) * 2.0
+              + Math.abs(m.depth - wantDepth) * 0.5
+              + evenness(st) * 3.0
+              + (st.exact ? 0 : 3)
+              + (m.free > (spec.free | 0) ? 1.5 : 0);
+      if (err < bestErr) { bestErr = err; best = st; }
+    }
+    best.pickErr = bestErr;
+    return best;
+  }
+
+  /* 빈 판 — 크기·모양·목표만 맞춘 상태 (기준 판 빌더의 출발점) */
+  function denseState(ctx, tier, seed, attempt) {
+    var w = ctx.size, h = ctx.size;
+    var shapes = tier.shapes;
+    var shapeName = shapes[((seed + attempt) % shapes.length + shapes.length) % shapes.length];
+    var mk = maskOf(shapeName, w, h);
+    /* 화살표가 들어갈 자리가 모자라면 판이 넉넉한 모양으로 바꾼다 (화살표 하나에 5칸꼴) */
+    if (mk.list.length < ctx.arrows * 5) {
+      var alt = ['square', 'round', 'hexagon', 'crown', 'house', 'diamond', 'heart', 'star'];
+      for (var ai = 0; ai < alt.length; ai++) {
+        var m2 = maskOf(alt[ai], w, h);
+        if (m2.list.length > mk.list.length) { shapeName = alt[ai]; mk = m2; }
+      }
+    }
+    var occ = new Int16Array(w * h); occ.fill(-1);
+    var kinds = [];
+    Object.keys(tier.kinds).forEach(function (k) {
+      for (var i = 0; i < tier.kinds[k]; i++) kinds.push(k);
+    });
+    return {
+      n: 0, w: w, h: h, shape: shapeName, mask: mk.mask, mk: mk, occ: occ, arrows: [], tier: tier,
+      kindNames: kinds, freeSet: [], freeCount: 0, depthMax: 0, bentCount: 0
+    };
+  }
+
+  /* 화살표 한 개 더 — 놓았으면 true */
+  function denseStep(st, ctx) {
+    var cands = denseCandidates(st);
+    /* 채우기만 할 때(모양 보기용): 열린 수를 따지지 않고 가장 좋은 자리를 쓴다 */
+    if (ctx.fillAny) {
+      var best = null, bestSc = -1e9;
+      for (var i = 0; i < cands.length; i++) {
+        var c = cands[i];
+        if (c.newDepth > ctx.depth) continue;
+        var sc = Math.min(c.maskRun, 20) * 2.0 + denseSpread(st, c.cells) * 0.5
+               + (c.freeBlocks === 1 ? 2.0 : 0) - Math.max(0, c.freeBlocks - 1) * 3.0
+               + (c.bent ? 0.4 : 0) + rng01(st) * 0.8;
+        if (sc > bestSc) { bestSc = sc; best = c; }
+      }
+      if (!best) return false;
+      placeArrow(st, best);
+      return true;
+    }
+    var cand = pickDenseLink(st, cands, ctx);
+    if (!cand) return false;
+    placeArrow(st, cand);
+    return true;
   }
 
   /* ------------------------------------------------------------------
@@ -1537,23 +1818,6 @@
       if (sc > bestScore) { bestScore = sc; best = cand; }
     }
     return best;
-  }
-
-  function packFill(rng, st, ctx) {
-    var guard = 0;
-    while (st.arrows.length < ctx.arrows && guard++ < 260) {
-      var c;
-      if (st.freeCount > ctx.free) {
-        c = packCandidate(rng, st, ctx, 2) || reduceCandidate(rng, st, ctx) || packCandidate(rng, st, ctx, 1);
-      } else if (st.freeCount < ctx.free) {
-        c = packCandidate(rng, st, ctx, 0) || loneCandidate(rng, st, true) || packCandidate(rng, st, ctx, 1);
-      } else {
-        c = packCandidate(rng, st, ctx, 1) || keepCandidate(rng, st, ctx) || packCandidate(rng, st, ctx, 0);
-      }
-      if (!c) break;
-      placeArrow(st, c);
-    }
-    return st;
   }
 
   /* 열린 화살표 둘의 앞길이 만나는 칸에 화살표를 놓아 열린 수를 한 번에 줄인다.
@@ -1688,9 +1952,15 @@
     maskOf: maskOf,
     generate: generate,
     buildBenchmark: buildBenchmark,
+    pickBenchmark: pickBenchmark,
+    buildDenseBoard: buildDenseBoard,
+    denseState: denseState,
+    denseStep: denseStep,
+    denseCandidates: denseCandidates,
+    pickDenseLink: pickDenseLink,
+    placeDenseRoots: placeDenseRoots,
     crossCandidate: crossCandidate,
     trimToFree: trimToFree,
-    packFill: packFill,
     benchCtx: benchCtx,
     freeInBoard: freeInBoard,
     solvable: solvable,
