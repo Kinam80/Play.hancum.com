@@ -127,7 +127,7 @@
       var t = ctx.currentTime + 0.01;
       var n = Math.max(1, Math.min(4, count || 1));
 
-      /* 사라지는 결 — 낮게 자른 잡음이 아래로 내려간다. 40ms 부풀림 */
+      /* 사라지는 결 — 낮게 자른 잡음이 아래로 내려간다. 50ms 부풀림 */
       var src = ctx.createBufferSource();
       src.buffer = noiseBuf(0.24);
       var lp = lowpass(900, 0.6);
