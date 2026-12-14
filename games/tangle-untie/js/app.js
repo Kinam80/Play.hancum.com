@@ -9,7 +9,8 @@
    손맛
      · 실끝을 집으면 살짝 들리고 '스르륵', 구멍에 들어가면 나무 '톡'
      · 옮겨 가는 동안 실은 늘어지듯 따라오고, 도착할 때 살짝 튕겨 앉는다
-     · 교차가 0이 된 실은 반짝이며 가운데로 오므라들어 사라지고 그 두 구멍이 빈다
+     · 내가 옮겨서 교차가 0이 된 실은 반짝이며 가운데로 오므라들어 사라지고 그 두 구멍이 빈다
+     · 같은 수로 같이 풀린 다른 실은 판에 반짝이며 남아, 톡 눌러 직접 마저 풀게 한다
      · 실이 다 사라지면 판이 빈 채로 CLEAR
    ===================================================================== */
 (function () {
@@ -30,7 +31,7 @@
   var gx = 0, gy = 0;                    /* 판 좌표 → 화면 좌표 */
   var paper = null;
   var BOARD_SIG = 'tu400-20261214a';
-  var DATA_V = '20261214c';
+  var DATA_V = '20261214c';      /* 판 데이터는 그대로라 그대로 둔다 (필요할 때만 올린다) */
   var DATA_LOADING = {};
   var DATA_TRIED = {};
 
@@ -47,6 +48,7 @@
     undo: [], undoLeft: UNDO_MAX, hintsLeft: HINT_MAX,
     cleared: false, clearAt: 0, clearShown: false, flash: 0,
     parts: [], hint: null, muted: false,
+    moved: [],                       /* 이번 수에서 직접 옮긴 실 번호 (거둘 실을 고를 때만 쓴다) */
     leaving: [], cascade: null, leaveMs: LEAVE_MS,
     ropeW: 26, par: 6, sheetOpen: false, sheetMode: 0,
     lastSfx: 0
@@ -260,6 +262,13 @@
   }
   function vanishing() { return !!(S.cascade || S.leaving.length); }
 
+  /* 교차 0인 살아 있는 실 하나 (반짝이며 거두기를 기다리는 실) — 없으면 -1 */
+  function freeRopeAt() {
+    var n = S.ends.length >> 1;
+    for (var i = 0; i < n; i++) if (ropeLive(i) && S.ropeCross[i] === 0) return i;
+    return -1;
+  }
+
   function posOf(slot) {
     if (S.drag && S.drag.slot === slot) return S.drag.pt;
     if (S.anim && S.anim.map[slot]) {
@@ -393,15 +402,27 @@
     g.stroke();
 
     if (free) {
-      /* 다 풀린 실은 아주 옅은 빛을 두른다 */
-      g.strokeStyle = rgba(shade(hex, 0.35), 0.22);
+      /* 다 풀린 실은 아주 옅은 빛을 두르고, 톡 누르면 거둘 수 있게 은은하게 반짝인다 */
+      var gl = 0.72 + 0.28 * Math.sin(nowMs() / 430 + i * 1.3);
+      g.strokeStyle = rgba(shade(hex, 0.35), 0.16 + 0.14 * gl);
       g.lineWidth = w * 1.5;
       pathPts(g, pts);
       g.stroke();
-      g.strokeStyle = rgba(shade(hex, 0.2), 0.5);
+      g.strokeStyle = rgba(shade(hex, 0.2), 0.38 + 0.24 * gl);
       g.lineWidth = w * 0.9;
       pathPts(g, pts);
       g.stroke();
+      /* 실 위를 흘러가는 작은 반짝임 셋 */
+      var last = pts.length - 1;
+      for (var tw = 0; tw < 3; tw++) {
+        var u = (nowMs() / 2600 + tw / 3 + i * 0.11) % 1;
+        var pp = pts[Math.round(u * last)];
+        var lift = 0.45 + 0.55 * Math.sin(nowMs() / 300 + tw * 2.1);
+        g.beginPath();
+        g.arc(pp.x, pp.y, 2.1 + 1.7 * lift, 0, TAU);
+        g.fillStyle = 'rgba(255,255,255,' + (0.30 + 0.5 * lift) + ')';
+        g.fill();
+      }
     }
 
     g.globalAlpha = 1;
@@ -582,21 +603,44 @@
       drawPeg(g, S.ends[S.sel], { ring: selHex });
     }
     if (S.hint) {
-      var hp = S.hint.to;
       var pulse = 0.6 + 0.4 * Math.sin((nowMs() - S.hint.t0) / 180);
-      g.save();
-      g.translate(S.stage.pegs[hp].x, S.stage.pegs[hp].y);
       g.globalAlpha = pulse;
-      g.beginPath(); g.arc(0, 0, 30, 0, TAU);
-      g.strokeStyle = '#7C63E8';
-      g.lineWidth = 3.4;
-      g.stroke();
-      g.beginPath(); g.arc(0, 0, 40, 0, TAU);
-      g.strokeStyle = 'rgba(124,99,232,.35)';
-      g.lineWidth = 2;
-      g.stroke();
-      g.restore();
-      g.globalAlpha = 1;
+      if (S.hint.rope != null) {
+        /* 반짝이는 실을 거두라고 알린다 — 그 실의 두 구멍에 고리를 둔다 */
+        var hr = S.hint.rope, hx = TUGen.ROPE_INK[hr % TUGen.ROPE_INK.length];
+        for (var hq = 0; hq < 2; hq++) {
+          var hpp = S.stage.pegs[S.ends[2 * hr + hq]];
+          if (!hpp) continue;
+          g.save();
+          g.translate(hpp.x, hpp.y);
+          for (var rr = 0; rr < 2; rr++) {
+            g.beginPath(); g.arc(0, 0, 30 + rr * 10, 0, TAU);
+            g.strokeStyle = rr ? 'rgba(124,99,232,.35)' : '#7C63E8';
+            g.lineWidth = rr ? 2 : 3.4;
+            g.stroke();
+          }
+          g.beginPath(); g.arc(0, 0, 13, 0, TAU);
+          g.strokeStyle = rgba(shade(hx, 0.2), 0.85);
+          g.lineWidth = 3;
+          g.stroke();
+          g.restore();
+        }
+        g.globalAlpha = 1;
+      } else {
+        var hp = S.hint.to;
+        g.save();
+        g.translate(S.stage.pegs[hp].x, S.stage.pegs[hp].y);
+        g.beginPath(); g.arc(0, 0, 30, 0, TAU);
+        g.strokeStyle = '#7C63E8';
+        g.lineWidth = 3.4;
+        g.stroke();
+        g.beginPath(); g.arc(0, 0, 40, 0, TAU);
+        g.strokeStyle = 'rgba(124,99,232,.35)';
+        g.lineWidth = 2;
+        g.stroke();
+        g.restore();
+        g.globalAlpha = 1;
+      }
     }
     if (S.drag && S.drag.active) {
       if (S.drag.peg >= 0) {
@@ -821,6 +865,7 @@
     S.flash = 0;
     S.hint = null;
     S.parts.length = 0;
+    S.moved = [];
     S.leaving.length = 0;
     S.cascade = null;
     S.swapHinted = false;
@@ -850,7 +895,7 @@
       if (ropeLive(fi) && S.ropeCross[fi] === 0) freeNow++;
     }
     elTip.textContent = freeNow
-      ? '반짝이는 실은 이미 풀린 실이에요 — 한 번 옮기면 사라져요'
+      ? '반짝이는 실은 이미 풀린 실이에요 — 톡 누르면 사라져요'
       : '실끝을 잡아 빈 구멍으로 옮기세요';
     elTip.classList.toggle('gone', S.moves > 0);
     closeClear();
@@ -894,11 +939,21 @@
     if (toPeg < 0 || toPeg >= S.stage.pegs.length) return false;
     if (swapSlot >= 0 && (swapSlot >> 1) === (slot >> 1)) return false;   /* 같은 실의 반대쪽 끝과는 맞바꾸지 않는다 */
 
+    /* 이미 풀린 실은 옮기지 않고 거둔다 — 마지막 한 가닥을 직접 마무리하는 길 */
+    if (S.ropeCross[slot >> 1] === 0) return collectFreeRope(slot >> 1);
+    /* 반짝이는 실의 구멍으로 맞바꾸기는 막는다 — 먼저 톡 눌러 거둬야 그 구멍이 빈다 */
+    if (swapSlot >= 0 && S.ropeCross[swapSlot >> 1] === 0) {
+      toast('반짝이는 실은 톡 눌러 먼저 거둬 주세요');
+      return false;
+    }
+
     snapshot();
     var items = [{ slot: slot, from: fromPeg, to: toPeg }];
+    S.moved = [slot >> 1];                    /* 거둘 실은 끈 실부터 (맞바꾸기면 두 번째 실은 남긴다) */
     if (swapSlot >= 0) {
       items.push({ slot: swapSlot, from: S.ends[swapSlot], to: fromPeg });
       S.ends[swapSlot] = fromPeg;
+      S.moved.push(swapSlot >> 1);
     }
     S.ends[slot] = toPeg;
     S.moves++;
@@ -923,34 +978,72 @@
   }
 
   /* ---------------------------------------------------------- 풀린 실은 사라진다
-     한 수가 끝나면 교차가 0인 실을 반짝이며 보드에서 거둔다. 실이 사라지면 그
-     실의 구멍이 비고, 남은 실들의 교차는 다시 세어 본다(이미 교차 0이라 지운
-     실이 다른 실을 새로 풀리게 하지는 않지만, 규칙이 바뀌어도 안전하도록
-     사라지는 사이(300ms) 뒤에 한 번 더 세어 연쇄로 거둔다). 처음 판을 열 때는
-     거두지 않는다 — 판에 처음부터 0교차인 실이 섞여 있는 판이 있어(400판 중
-     102판), 첫 수 전에 저절로 사라지면 판이 제멋대로 줄어 보인다. */
+     한 수가 끝나면 **그 수에서 직접 옮긴 실이 교차 0이 되었을 때만** 그 실 한
+     가닥을 반짝이며 거둔다. 같이 0교차가 된 다른 실은 판에 반짝이며 남겨 둔다 —
+     마지막 두 가닥이 서로 엇갈려 있을 때 한 가닥을 풀면 둘이 한꺼번에 사라져
+     판이 훅 끝나 버리던 문제를 고친 것이라, 마지막 한 가닥은 플레이어가 직접
+     톡 눌러 마무리한다(collectFreeRope). 직접 옮긴 실이 아직 엉켜 있으면 이번
+     수에는 아무것도 거두지 않는다. 맞바꾸기로 두 실이 함께 풀려도 거두는 것은
+     끈 실(옮긴 쪽) 한 가닥뿐이다. 처음 판을 열 때는 거두지 않는다 — 판에 처음
+     부터 0교차인 실이 섞여 있는 판이 있어(400판 중 102판), 첫 수 전에 저절로
+     사라지면 판이 제멋대로 줄어 보인다. */
   function settle() {
     if (!S.stage || S.cleared) return;
     compute();
-    var n = S.ends.length >> 1, freed = [], i;
-    for (i = 0; i < n; i++) if (ropeLive(i) && S.ropeCross[i] === 0) freed.push(i);
+    var pick = -1, i, moved = S.moved;
+    for (i = 0; i < moved.length; i++) {
+      var r = moved[i];
+      if (ropeLive(r) && S.ropeCross[r] === 0) { pick = r; break; }   /* 한 수에 한 가닥만 */
+    }
+    S.moved = [];
 
-    if (freed.length) {
-      for (i = 0; i < freed.length; i++) beginLeave(freed[i]);
-      if (window.TUSfx) TUSfx.vanish(freed.length);
-      flashPill(freed.length > 1 ? '✨ 실 ' + freed.length + '가닥이 풀려 사라졌어요'
-                                 : '✨ 실 한 가닥이 풀려 사라졌어요', 'go');
-      announce(freed.length + '가닥의 실이 풀려 사라졌습니다. 남은 실 ' + liveRopes() + '가닥.');
+    if (pick >= 0) {
+      beginLeave(pick);
+      if (window.TUSfx) TUSfx.vanish(1);
+      flashPill('✨ 실 한 가닥이 풀려 사라졌어요', 'go');
+      announce('실 한 가닥이 풀려 사라졌습니다. 남은 실 ' + liveRopes() + '가닥.');
       S.cascade = { at: nowMs() + CASCADE_GAP };
       updateHud();
       saveProgress();
       dirty = true;
+      if (liveRopes() === 0) winNow();
       return;
     }
 
     S.cascade = null;
+    if (liveRopes() === 0) { winNow(); return; }
+    /* 직접 옮긴 실은 아직 엉켰는데 다른 실이 풀렸다 — 그 실은 판에 남겨 반짝이게 두고,
+       마지막 한 가닥이면 눌러서 마무리하라고 알린다 */
+    if (moved.length && liveRopes() === 1 && S.ropeCross[freeRopeAt()] === 0) {
+      flashPill('✨ 마지막 한 가닥 — 톡 눌러 마저 풀어 보세요', 'go');
+      announce('마지막 한 가닥이 풀려 반짝이고 있습니다. 눌러서 마무리하세요.');
+    }
+    updateHud();
+    saveProgress();
+  }
+
+  /* 이미 풀린(교차 0) 실을 손으로 거둔다 — 그 실끝을 톡 누르거나 그 실을 옮기면
+     바로 반짝이며 사라지고, 그것이 마지막 한 가닥이면 CLEAR 로 이어진다. */
+  function collectFreeRope(i) {
+    if (!S.stage || S.cleared || vanishing()) return false;
+    if (!(i >= 0) || !ropeLive(i) || S.ropeCross[i] !== 0) return false;
+    snapshot();
+    S.sel = -1;
+    S.drag = null;
+    S.anim = null;
+    S.hint = null;
+    S.moved = [];
+    beginLeave(i);
+    S.cascade = null;
+    if (window.TUSfx) TUSfx.vanish(1);
+    flashPill('✨ 실 한 가닥을 풀어 냈어요', 'go');
+    compute();
+    updateHud();
+    saveProgress();
+    dirty = true;
+    announce('실 한 가닥을 풀었습니다. 남은 실 ' + liveRopes() + '가닥.');
     if (liveRopes() === 0) winNow();
-    else { updateHud(); saveProgress(); }
+    return true;
   }
 
   /* 실 하나를 보드에서 거둔다 — 곡선은 사라지는 그림을 위해 붙들어 둔다 */
@@ -1014,6 +1107,25 @@
     if (!S.stage || S.cleared || vanishing()) return;
     if (S.hintsLeft <= 0) { toast('힌트를 다 썼어요 (3번)'); return; }
     var h = hintMove();
+    var free = freeRopeAt();
+    /* 남은 실이 모두 풀려 있거나, 옮길 자리를 찾지 못했거나, 찾은 수가 반짝이는 실을
+       건드리는 수라면 — 반짝이는 실을 거두는 것이 이 판에서 할 일이다 */
+    var touchesFree = !!h && (S.ropeCross[h.slot >> 1] === 0 ||
+                              (h.swapSlot >= 0 && S.ropeCross[h.swapSlot >> 1] === 0));
+    if (free >= 0 && (S.total === 0 || !h || touchesFree)) {
+      S.hintsLeft--;
+      updateHud();
+      if (window.TUSfx) TUSfx.hint();
+      S.hint = { rope: free, t0: nowMs() };
+      var ftoken = ++hintSeq;
+      setTimeout(function () {
+        if (ftoken !== hintSeq || !S.stage || S.cleared || vanishing()) return;
+        S.hint = null;
+        if (collectFreeRope(free)) toast('풀린 실을 거뒀어요 · 힌트 ' + S.hintsLeft + '번 남았어요');
+      }, 620);
+      dirty = true;
+      return;
+    }
     if (!h) { toast('이미 다 풀렸어요'); return; }
     S.hintsLeft--;
     updateHud();
@@ -1042,6 +1154,7 @@
     S.drag = null;
     S.anim = null;
     S.hint = null;
+    S.moved = [];
     S.leaving.length = 0;
     S.cascade = null;
     S.parts.length = 0;
@@ -1065,6 +1178,7 @@
     S.drag = null;
     S.anim = null;
     S.hint = null;
+    S.moved = [];
     S.leaving.length = 0;
     S.cascade = null;
     S.parts.length = 0;
@@ -1262,6 +1376,13 @@
 
     if (peg >= 0) {
       var slot = slotAtPeg(peg);
+      /* 반짝이는(이미 풀린) 실은 한 번 톡 누르면 바로 거둔다 — 마지막 한 가닥이면 이것으로 CLEAR */
+      if (slot >= 0 && S.ropeCross[slot >> 1] === 0) {
+        if (window.TUSfx) TUSfx.lift();
+        collectFreeRope(slot >> 1);
+        e.preventDefault();
+        return;
+      }
       /* 다른 실끝을 골라 둔 채 다른 구멍을 누르면 옮기기 / 맞바꾸기 */
       if (S.sel >= 0 && S.sel !== slot) {
         applyMove(S.sel, peg, slot >= 0 ? slot : -1);
@@ -1314,7 +1435,8 @@
       if (target < 0) target = pegNear(d.pt, 74);
       if (target >= 0 && target !== S.ends[d.slot]) {
         var other = slotAtPeg(target);
-        applyMove(d.slot, target, other >= 0 ? other : -1);
+        var laid = applyMove(d.slot, target, other >= 0 ? other : -1);
+        if (!laid) { S.sel = d.slot; S.drag = null; dirty = true; }   /* 놓을 곳이 아니면 제자리로 */
         saveProgress();
       } else if (target >= 0) {
         S.drag = null;
@@ -1355,10 +1477,14 @@
     if (S.leaving.length) return true;
     if (S.anim) return true;
     if (S.hint) return true;
+    /* 반짝이는 실이 있으면 은은한 빛이 흐르도록 조금씩 다시 그린다 (약 18fps — 배터리 배려) */
+    if (freeRopeAt() >= 0) {
+      if (t - lastGlowT >= 55) { lastGlowT = t; return true; }
+    }
     return false;
   }
 
-  var lastT = 0;
+  var lastT = 0, lastGlowT = 0;
 
   function loop(t) {
     var dt = lastT ? Math.min(50, t - lastT) : 16;
@@ -1493,7 +1619,7 @@
         cleared: S.cleared, aimed: S.stage ? S.stage.crossings : 0,
         par: S.par, ropeCross: S.ropeCross.slice(),
         live: liveRopes(), gone: clearedRopes(), leaving: S.leaving.length,
-        cascade: !!S.cascade,
+        cascade: !!S.cascade, moved: S.moved.slice(), free: freeRopeAt(),
         solvedByTarget: S.stage ? (function () {
           return TUGen.countCross(S.stage.target, S.stage.pegs, S.stage.bows).total;
         })() : null
@@ -1552,6 +1678,7 @@
       return { steps: n, total: S.total, live: liveRopes(), cleared: S.cleared };
     },
     settle: function () { settle(); },
+    collect: function (i) { return collectFreeRope(i); },
     flush: function () { return flushCascade(); },
     /* 사라지는 그림을 화면에 담아 보려고 검사에서만 느리게 */
     setLeaveMs: function (ms) { S.leaveMs = Math.max(60, Math.min(4000, ms | 0 || LEAVE_MS)); },
