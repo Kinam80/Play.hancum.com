@@ -9,7 +9,8 @@
    손맛
      · 실끝을 집으면 살짝 들리고 '스르륵', 구멍에 들어가면 나무 '톡'
      · 옮겨 가는 동안 실은 늘어지듯 따라오고, 도착할 때 살짝 튕겨 앉는다
-     · 다 풀린 실은 밝아지고 반짝인다. 판이 다 풀리면 모든 실이 반짝이며 CLEAR
+     · 교차가 0이 된 실은 반짝이며 가운데로 오므라들어 사라지고 그 두 구멍이 빈다
+     · 실이 다 사라지면 판이 빈 채로 CLEAR
    ===================================================================== */
 (function () {
   'use strict';
@@ -29,11 +30,13 @@
   var gx = 0, gy = 0;                    /* 판 좌표 → 화면 좌표 */
   var paper = null;
   var BOARD_SIG = 'tu400-20261214a';
-  var DATA_V = '20261214a';
+  var DATA_V = '20261214b';
   var DATA_LOADING = {};
   var DATA_TRIED = {};
 
   var HINT_MAX = 3, UNDO_MAX = 3;
+  var LEAVE_MS = 280;        /* 풀린 실이 사라지는 시간 */
+  var CASCADE_GAP = 300;     /* 한 실이 사라진 뒤, 그 실 때문에 새로 풀린 실을 확인하는 간격 */
   var TAU = Math.PI * 2;
 
   var S = {
@@ -44,6 +47,7 @@
     undo: [], undoLeft: UNDO_MAX, hintsLeft: HINT_MAX,
     cleared: false, clearAt: 0, clearShown: false, flash: 0,
     parts: [], hint: null, muted: false,
+    leaving: [], cascade: null,
     ropeW: 26, par: 6, sheetOpen: false, sheetMode: 0,
     lastSfx: 0
   };
@@ -242,6 +246,20 @@
   /* ---------------------------------------------------------- 실 좌표 */
   function pegAt(i) { return S.stage.pegs[i]; }
 
+  /* 실끝 자리가 -1 이면 이미 풀려서 사라진 실이다 */
+  function ropeLive(i) { return S.ends[2 * i] >= 0 && S.ends[2 * i + 1] >= 0; }
+  function liveRopes() {
+    var n = S.ends.length >> 1, c = 0;
+    for (var i = 0; i < n; i++) if (ropeLive(i)) c++;
+    return c;
+  }
+  function clearedRopes() {
+    var n = S.ends.length >> 1, out = [];
+    for (var i = 0; i < n; i++) if (S.ends[2 * i] < 0) out.push(i);
+    return out;
+  }
+  function vanishing() { return !!(S.cascade || S.leaving.length); }
+
   function posOf(slot) {
     if (S.drag && S.drag.slot === slot) return S.drag.pt;
     if (S.anim && S.anim.map[slot]) {
@@ -260,28 +278,13 @@
 
   function compute(quiet) {
     if (!S.stage) return;
-    var prev = S.ropeCross.slice();
     var n = S.ends.length >> 1, i;
-    S.polys = [];
-    for (i = 0; i < n; i++) S.polys.push(polyOf(i));
+    S.polys = new Array(n);
+    for (i = 0; i < n; i++) S.polys[i] = ropeLive(i) ? polyOf(i) : null;
     var res = TUGen.countPolys(S.polys, true);
     S.total = res.total;
     S.pts = res.pts;
     S.ropeCross = res.per;
-
-    if (!quiet) {
-      var freed = 0, t = nowMs();
-      for (i = 0; i < n; i++) {
-        if (prev[i] > 0 && S.ropeCross[i] === 0) {
-          freed++;
-          spawnSparkle(i);
-        }
-      }
-      if (freed > 0) {
-        flashPill(freed > 1 ? '✨ 실 ' + freed + '가닥이 풀렸어요' : '✨ 실 한 가닥이 풀렸어요', 'go');
-        if (t - S.lastSfx > 110) { S.lastSfx = t; if (window.TUSfx) TUSfx.freed(); }
-      }
-    }
     updateHud();
     dirty = true;
   }
@@ -301,7 +304,7 @@
     }
     if (elModeDot) elModeDot.style.background = mode.accent;
     btnUndo.disabled = S.undo.length === 0 || S.undoLeft <= 0;
-    btnHint.disabled = S.hintsLeft <= 0 || S.cleared;
+    btnHint.disabled = S.hintsLeft <= 0 || S.cleared || vanishing();
     if (hintCount) hintCount.textContent = S.hintsLeft;
     if (undoCount) undoCount.textContent = S.undoLeft;
     btnHint.classList.toggle('out', S.hintsLeft <= 0);
@@ -409,6 +412,13 @@
     g.beginPath();
     g.moveTo(pts[0].x, pts[0].y);
     for (var i = 1; i < pts.length; i++) g.lineTo(pts[i].x, pts[i].y);
+  }
+
+  /* 곡선의 a~b 토막만 — 사라지는 실이 가운데로 오므라들 때 */
+  function pathRange(g, pts, a, b) {
+    g.beginPath();
+    g.moveTo(pts[a].x, pts[a].y);
+    for (var q = a + 1; q <= b; q++) g.lineTo(pts[q].x, pts[q].y);
   }
 
   function drawCrossMarks(g, t) {
@@ -549,8 +559,15 @@
 
     /* 실 — 겹칠 때 위아래가 보이도록 순서대로 */
     for (i = 0; i < n; i++) {
+      if (!S.polys[i]) continue;
       if (dragging && S.drag.slot >> 1 === i) continue;
       drawRope(g, i, { dim: 1 });
+    }
+
+    /* 풀려서 사라지는 중인 실 — 오므라들며 밝아졌다 사라진다 */
+    for (i = 0; i < S.leaving.length; i++) {
+      var lv = S.leaving[i];
+      drawVanish(g, lv, clamp((t - lv.t0) / lv.dur, 0, 1));
     }
 
     if (!dragging) drawCrossMarks(g, t);
@@ -622,33 +639,93 @@
 
     drawParts(g);
 
-    /* 완성 순간의 빛무리 */
+    /* 완성 순간의 빛무리 — 판 전체가 환해진다 */
     if (S.cleared && S.flash > 0) {
-      g.globalAlpha = S.flash;
-      g.strokeStyle = 'rgba(255,255,255,.85)';
-      g.lineWidth = S.ropeW * 1.15;
-      for (i = 0; i < n; i++) { pathPts(g, S.polys[i]); g.stroke(); }
+      g.globalAlpha = S.flash * 0.55;
+      var fg = g.createRadialGradient(500, 500, 40, 500, 500, 640);
+      fg.addColorStop(0, 'rgba(255,255,255,.95)');
+      fg.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = fg;
+      g.fillRect(0, 0, 1100, 1100);
       g.globalAlpha = 1;
     }
     g.restore();
   }
 
-  /* ---------------------------------------------------------- 반짝임 */
-  function spawnSparkle(i) {
-    var pts = S.polys[i];
-    if (!pts) return;
-    var mid = pts[Math.floor(pts.length / 2)];
-    var hex = shade(TUGen.ROPE_INK[i % TUGen.ROPE_INK.length], 0.25);
-    for (var q = 0; q < 9; q++) {
+  /* ---------------------------------------------------------- 빛 · 반짝임 */
+  function spawnVanish(pts, ink) {
+    if (!pts || pts.length < 3) return;
+    var hex = shade(ink, 0.25);
+    for (var s = 0; s < 4; s++) {
+      var at = pts[Math.round((s + 0.5) / 4 * (pts.length - 1))];
+      for (var q = 0; q < 5; q++) {
+        var a = Math.random() * TAU;
+        var sp = 14 + Math.random() * 46;
+        S.parts.push({
+          x: at.x, y: at.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 14,
+          life: 340 + Math.random() * 320, max: 660, rot: Math.random() * TAU,
+          size: 4 + Math.random() * 6, hex: q % 3 === 0 ? '#FFFFFF' : hex,
+          kind: q % 2 ? 'star' : 'dot'
+        });
+      }
+    }
+  }
+
+  function burstSparkles() {
+    if (!S.stage) return;
+    var pegs = S.stage.pegs;
+    for (var q = 0; q < 30; q++) {
+      var from = pegs[Math.floor(Math.random() * pegs.length)];
       var a = Math.random() * TAU;
-      var sp = 12 + Math.random() * 40;
+      var sp = 26 + Math.random() * 70;
       S.parts.push({
-        x: mid.x, y: mid.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 8,
-        life: 340 + Math.random() * 300, max: 640, rot: Math.random() * TAU,
-        size: 5 + Math.random() * 7, hex: q % 3 === 0 ? '#FFFFFF' : hex,
+        x: from.x, y: from.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 22,
+        life: 420 + Math.random() * 420, max: 860, rot: Math.random() * TAU,
+        size: 5 + Math.random() * 7, hex: q % 4 === 0 ? '#FFFFFF' : TUGen.ROPE_INK[q % TUGen.ROPE_INK.length],
         kind: q % 2 ? 'star' : 'dot'
       });
     }
+  }
+
+  /* 풀려서 사라지는 실 — 양 끝이 가운데로 오므라들며 밝아졌다 사라진다 */
+  function drawVanish(g, lv, p) {
+    var pts = lv.pts;
+    if (!pts || pts.length < 3) return;
+    var last = pts.length - 1;
+    var cut = Math.round(p * last * 0.5);
+    var a = cut, b = last - cut;
+    if (b - a < 1) return;
+    var w = S.ropeW * (1 - 0.35 * p);
+    var alpha = Math.min(1, (1 - p) * 1.9);      /* 앞쪽은 진하게, 마지막에 스러진다 */
+    var hex = lv.ink;
+
+    g.save();
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+    g.translate(0, -9 * p);            /* 살짝 떠오르며 */
+
+    g.globalAlpha = alpha * 0.3;
+    g.strokeStyle = shade(hex, -0.18);
+    g.lineWidth = w * 1.14;
+    pathRange(g, pts, a, b);
+    g.stroke();
+
+    g.globalAlpha = alpha;
+    g.strokeStyle = shade(hex, 0.1);
+    g.lineWidth = w;
+    pathRange(g, pts, a, b);
+    g.stroke();
+
+    /* 사라지기 직전의 하얀 빛 */
+    if (p < 0.5) {
+      g.globalAlpha = (1 - p / 0.5) * 0.85;
+      g.strokeStyle = '#FFFFFF';
+      g.lineWidth = w * 0.6;
+      pathRange(g, pts, a, b);
+      g.stroke();
+    }
+    g.restore();
+    g.globalAlpha = 1;
   }
 
   function stepParts(dt) {
@@ -692,6 +769,21 @@
     return true;
   }
 
+  /* 저장된 실끝이 이 판의 구멍을 쓰는지 — 사라진 실(-1)이 섞여 있어도 된다 */
+  function endsFit(stageEnds, keep) {
+    if (!keep || keep.length !== stageEnds.length) return false;
+    var pool = {}, used = {}, i, v;
+    for (i = 0; i < stageEnds.length; i++) pool[stageEnds[i]] = 1;
+    for (i = 0; i < keep.length; i++) {
+      v = keep[i];
+      if (typeof v !== 'number' || v < -1 || v >= 1000) return false;
+      if (v < 0) continue;                    /* 풀려서 사라진 실 */
+      if (!pool[v] || used[v]) return false;
+      used[v] = 1;
+    }
+    return true;
+  }
+
   function loadStage(n, keep, mode) {
     var want = mode || S.mode;
     n = clamp(n, 1, TUGen.TOTAL);
@@ -729,6 +821,8 @@
     S.flash = 0;
     S.hint = null;
     S.parts.length = 0;
+    S.leaving.length = 0;
+    S.cascade = null;
     S.swapHinted = false;
     S.ropeW = clamp(900 / st.pegs.length * 0.92, 19, 27);
     fitBoard();
@@ -738,7 +832,7 @@
     S.par = Math.max(3, wrong);
 
     if (keep && keep.board === BOARD_SIG && keep.mode === S.mode && keep.n === S.n &&
-        sameEnds(keep.ends, S.ends)) {
+        endsFit(st.ends, keep.ends)) {
       S.ends = keep.ends.slice();
       S.moves = keep.moves || 0;
       S.hintsLeft = clamp(typeof keep.hintsLeft === 'number' ? keep.hintsLeft : HINT_MAX, 0, HINT_MAX);
@@ -750,7 +844,14 @@
     compute(true);
 
     if (!buildPegGradients.done) { buildPegGradients(); buildPegGradients.done = true; }
-    elTip.textContent = '실끝을 잡아 빈 구멍으로 옮기세요';
+    /* 시작부터 교차 0인 실은 여기서는 사라지지 않는다 — 반짝이며 알려만 준다 */
+    var freeNow = 0;
+    for (var fi = 0; fi < S.ends.length >> 1; fi++) {
+      if (ropeLive(fi) && S.ropeCross[fi] === 0) freeNow++;
+    }
+    elTip.textContent = freeNow
+      ? '반짝이는 실은 이미 풀린 실이에요 — 한 번 옮기면 사라져요'
+      : '실끝을 잡아 빈 구멍으로 옮기세요';
     elTip.classList.toggle('gone', S.moves > 0);
     closeClear();
     saveProgress();
@@ -766,6 +867,7 @@
     s.mode = S.mode;
     s.inProgress = {
       mode: S.mode, n: S.n, ends: S.ends.slice(), moves: S.moves,
+      cleared: clearedRopes(),
       hintsLeft: S.hintsLeft, undoLeft: S.undoLeft, board: BOARD_SIG
     };
     TUStore.save(s);
@@ -785,6 +887,8 @@
 
   function applyMove(slot, toPeg, swapSlot, opts) {
     if (!S.stage || S.cleared) return false;
+    if (vanishing()) return false;                 /* 실이 사라지는 동안은 새 수를 받지 않는다 */
+    if (slot < 0 || slot >= S.ends.length || S.ends[slot] < 0) return false;
     var fromPeg = S.ends[slot];
     if (toPeg === fromPeg) return false;
     if (toPeg < 0 || toPeg >= S.stage.pegs.length) return false;
@@ -805,6 +909,7 @@
     startAnim(items);
     if (window.TUSfx) TUSfx.lift();
     elTip.classList.add('gone');
+    updateHud();
     dirty = true;
     return true;
   }
@@ -812,17 +917,90 @@
   function finishAnim() {
     if (!S.anim) return;
     S.anim = null;
-    compute(false);
+    compute();
     if (window.TUSfx) TUSfx.tok(S.total === 0);
-    if (S.total === 0 && !S.cleared) {
-      S.cleared = true;
-      S.clearAt = nowMs() + 720;
-      S.flash = 0.9;
-      for (var i = 0; i < S.ropeCross.length; i++) spawnSparkle(i);
-      if (window.TUSfx) TUSfx.clear();
-      announce('모든 실을 풀었습니다.');
+    settle();
+  }
+
+  /* ---------------------------------------------------------- 풀린 실은 사라진다
+     한 수가 끝나면 교차가 0인 실을 반짝이며 보드에서 거둔다. 실이 사라지면 그
+     실과만 엇갈리던 실이 새로 0교차가 될 수 있으므로, 사라지는 짬(300ms) 뒤에
+     다시 세어 연쇄로 거둔다. 처음 판을 열 때는 거두지 않는다 — 판에 처음부터
+     0교차인 실이 섮여 있는 판이 있어(400판 중 102판), 첫 수 전에 저절로
+     사라지면 판이 제멋대로 줄어 보인다. */
+  function settle() {
+    if (!S.stage || S.cleared) return;
+    compute();
+    var n = S.ends.length >> 1, freed = [], i;
+    for (i = 0; i < n; i++) if (ropeLive(i) && S.ropeCross[i] === 0) freed.push(i);
+
+    if (freed.length) {
+      for (i = 0; i < freed.length; i++) beginLeave(freed[i]);
+      if (window.TUSfx) TUSfx.vanish(freed.length);
+      flashPill(freed.length > 1 ? '✨ 실 ' + freed.length + '가닥이 풀려 사라졌어요'
+                                 : '✨ 실 한 가닥이 풀려 사라졌어요', 'go');
+      announce(freed.length + '가닥의 실이 풀려 사라졌습니다. 남은 실 ' + liveRopes() + '가닥.');
+      S.cascade = { at: nowMs() + CASCADE_GAP };
+      updateHud();
+      saveProgress();
+      dirty = true;
+      return;
     }
+
+    S.cascade = null;
+    if (liveRopes() === 0) winNow();
+    else { updateHud(); saveProgress(); }
+  }
+
+  /* 실 하나를 보드에서 거둔다 — 곡선은 사라지는 그림을 위해 붙들어 둔다 */
+  function beginLeave(i) {
+    if (!ropeLive(i)) return;
+    var pts = S.polys[i];
+    var ink = TUGen.ROPE_INK[i % TUGen.ROPE_INK.length];
+    S.ends[2 * i] = -1;
+    S.ends[2 * i + 1] = -1;
+    S.polys[i] = null;
+    S.leaving.push({ i: i, pts: pts, ink: ink, t0: nowMs(), dur: LEAVE_MS });
+    spawnVanish(pts, ink);
+  }
+
+  function winNow() {
+    if (S.cleared) return;
+    S.cleared = true;
+    var end = nowMs(), i;
+    for (i = 0; i < S.leaving.length; i++) end = Math.max(end, S.leaving[i].t0 + S.leaving[i].dur);
+    S.clearAt = Math.max(nowMs() + 620, end + 140);
+    S.flash = 0.95;
+    burstSparkles();
+    if (window.TUSfx) TUSfx.clear();
+    announce('모든 실을 풀었습니다.');
+    updateHud();
     saveProgress();
+    dirty = true;
+  }
+
+  /* 연쇄 사라짐을 기다리지 않고 끝까지 진행 (검증용) */
+  function flushCascade() {
+    var guard = 0;
+    while (guard++ < 40) {
+      compute();
+      var n = S.ends.length >> 1, freed = [], i;
+      for (i = 0; i < n; i++) if (ropeLive(i) && S.ropeCross[i] === 0) freed.push(i);
+      if (!freed.length) break;
+      for (i = 0; i < freed.length; i++) {
+        var pts = S.polys[freed[i]];
+        S.ends[2 * freed[i]] = -1;
+        S.ends[2 * freed[i] + 1] = -1;
+        if (pts) spawnVanish(pts, TUGen.ROPE_INK[freed[i] % TUGen.ROPE_INK.length]);
+      }
+    }
+    S.leaving.length = 0;
+    S.cascade = null;
+    compute();
+    if (liveRopes() === 0) winNow();
+    else { updateHud(); saveProgress(); }
+    dirty = true;
+    return { live: liveRopes(), total: S.total, moves: S.moves, cleared: S.cleared };
   }
 
   /* 제자리(0교차 배치)에서 이 실끝이 가야 할 구멍 */
@@ -832,7 +1010,7 @@
   }
 
   function doHint() {
-    if (!S.stage || S.cleared) return;
+    if (!S.stage || S.cleared || vanishing()) return;
     if (S.hintsLeft <= 0) { toast('힌트를 다 썼어요 (3번)'); return; }
     var h = hintMove();
     if (!h) { toast('이미 다 풀렸어요'); return; }
@@ -842,7 +1020,7 @@
     S.hint = { to: h.to, t0: nowMs() };
     var token = ++hintSeq;
     setTimeout(function () {
-      if (token !== hintSeq || !S.stage || S.cleared) return;
+      if (token !== hintSeq || !S.stage || S.cleared || vanishing()) return;
       var h2 = hintMove();
       if (!h2) return;
       S.hint = null;
@@ -863,11 +1041,13 @@
     S.drag = null;
     S.anim = null;
     S.hint = null;
+    S.leaving.length = 0;
+    S.cascade = null;
+    S.parts.length = 0;
     if (window.TUSfx) TUSfx.soft();
     compute(true);
     updateHud();
     saveProgress();
-    if (window.TUDebug) dirty = true;
     dirty = true;
     announce('한 수 되돌렸습니다.');
   }
@@ -884,6 +1064,9 @@
     S.drag = null;
     S.anim = null;
     S.hint = null;
+    S.leaving.length = 0;
+    S.cascade = null;
+    S.parts.length = 0;
     S.cleared = false;
     S.clearAt = 0;
     S.flash = 0;
@@ -922,7 +1105,7 @@
     s.mode = S.mode;
     s.plays = (s.plays || 0) + 1;
     s.inProgress = {
-      mode: S.mode, n: m.current, ends: [], moves: 0,
+      mode: S.mode, n: m.current, ends: [], moves: 0, cleared: [],
       hintsLeft: HINT_MAX, undoLeft: UNDO_MAX, board: BOARD_SIG
     };
     TUStore.save(s);
@@ -1070,7 +1253,7 @@
   }
 
   function onDown(e) {
-    if (!S.stage || S.cleared) return;
+    if (!S.stage || S.cleared || vanishing()) return;
     if (e.button != null && e.button !== 0) return;
     if (window.TUSfx) TUSfx.unlock();
     var p = localPoint(e);
@@ -1160,9 +1343,15 @@
       showClear();
     }
     if (S.cleared && S.flash > 0) {
-      S.flash = Math.max(0, S.flash - 0.028);
+      S.flash = Math.max(0, S.flash - 0.03);
       return true;
     }
+    if (S.cascade && t >= S.cascade.at) {
+      S.cascade = null;
+      settle();
+      return true;
+    }
+    if (S.leaving.length) return true;
     if (S.anim) return true;
     if (S.hint) return true;
     return false;
@@ -1177,6 +1366,13 @@
     if (S.anim) {
       if (t - S.anim.t0 >= S.anim.dur) finishAnim();
       else need = true;
+    }
+    if (S.leaving.length) {
+      for (var i = S.leaving.length - 1; i >= 0; i--) {
+        if (t - S.leaving[i].t0 >= S.leaving[i].dur) S.leaving.splice(i, 1);
+      }
+      if (!S.leaving.length) updateHud();     /* 사라짐이 끝나면 힌트 버튼을 다시 연다 */
+      need = true;
     }
     if (need) {
       paint(t);
@@ -1295,6 +1491,8 @@
         hintsLeft: S.hintsLeft, undoLeft: S.undoLeft, undoDepth: S.undo.length,
         cleared: S.cleared, aimed: S.stage ? S.stage.crossings : 0,
         par: S.par, ropeCross: S.ropeCross.slice(),
+        live: liveRopes(), gone: clearedRopes(), leaving: S.leaving.length,
+        cascade: !!S.cascade,
         solvedByTarget: S.stage ? (function () {
           return TUGen.countCross(S.stage.target, S.stage.pegs, S.stage.bows).total;
         })() : null
@@ -1317,6 +1515,13 @@
     },
     ends: function () { return S.ends.slice(); },
     target: function () { return S.stage.target.slice(); },
+    pegsAll: function () { return S.stage ? S.stage.pegs.slice() : []; },
+    bows: function () { return S.bows.slice(); },
+    look: function (ends) {
+      if (!S.stage) return null;
+      var r = TUGen.countCross(ends, S.stage.pegs, S.bows);
+      return { total: r.total, per: r.per };
+    },
     load: function (n, mode) { loadStage(n, null, mode); },
     switchMode: function (id) { loadStage(TUStore.mode(id).current || 1, null, id); },
     hasData: function (id) { return hasModeData(id); },
@@ -1340,22 +1545,27 @@
         n++;
         if (S.total === 0) break;
       }
+      flushCascade();
       updateHud();
       dirty = true;
-      return { steps: n, total: S.total };
+      return { steps: n, total: S.total, live: liveRopes(), cleared: S.cleared };
     },
+    settle: function () { settle(); },
+    flush: function () { return flushCascade(); },
     finish: function () { if (S.anim) { S.anim.t0 = nowMs() - S.anim.dur - 1; finishAnim(); } },
     autoSolve: function (limit) {
       var n = 0, lim = limit || 70;
       while (n < lim) {
+        if (S.cleared) break;
         var h = hintMove();
         if (!h) break;
         applyMove(h.slot, h.to, h.swapSlot);
         n++;
         if (S.anim) { S.anim.t0 = nowMs() - S.anim.dur - 1; finishAnim(); }
-        if (S.total === 0) break;
+        if (vanishing()) flushCascade();
+        if (liveRopes() === 0) break;
       }
-      return { steps: n, total: S.total, cleared: S.cleared, moves: S.moves };
+      return { steps: n, total: S.total, cleared: S.cleared, moves: S.moves, live: liveRopes() };
     },
     sheet: function () { return { open: S.sheetOpen, mode: S.sheetMode }; }
   };

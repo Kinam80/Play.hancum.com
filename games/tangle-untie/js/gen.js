@@ -290,9 +290,11 @@
     return out;
   }
 
+  /* 풀려서 사라진 실(실끝 자리 -1)은 곡선을 만들지 않고 null 로 둔다 */
   function polysFor(ends, pegs, bows) {
     var n = ends.length >> 1, out = [];
     for (var i = 0; i < n; i++) {
+      if (ends[2 * i] < 0 || ends[2 * i + 1] < 0) { out.push(null); continue; }
       out.push(ropePts(pegs[ends[2 * i]], pegs[ends[2 * i + 1]], bows[i] || 0));
     }
     return out;
@@ -307,7 +309,9 @@
     var n = polys.length, total = 0, per = [], pts = wantPts ? [] : null, i, j;
     for (i = 0; i < n; i++) per.push(0);
     for (i = 0; i < n; i++) {
+      if (!polys[i]) continue;
       for (j = i + 1; j < n; j++) {
+        if (!polys[j]) continue;
         var c = pairCross(polys[i], polys[j]);
         if (c) {
           total += c;
@@ -635,6 +639,13 @@
     return decode(list[(n | 0) - 1]);
   }
 
+  /* 남은 실만으로 0교차 배치에 닿는지 — 사라진 실(=-1)이 섞인 ends 검사용 */
+  function remaining(ends) {
+    var n = ends.length >> 1, out = [];
+    for (var i = 0; i < n; i++) if (ends[2 * i] >= 0 && ends[2 * i + 1] >= 0) out.push(i);
+    return out;
+  }
+
   /* 0교차 배치로 돌아갈 수 있는지(= 반드시 풀린다) */
   function solvable(st) {
     if (!st || !st.target) return false;
@@ -649,6 +660,7 @@
     var base = countCross(ends, pegs, bows).total;
     var best = null, bestScore = -1e9;
     for (var k = 0; k < ends.length; k++) {
+      if (ends[k] < 0 || target[k] < 0) continue;   /* 풀려 사라진 실은 건너뛴다 */
       if (ends[k] === target[k]) continue;
       var dest = target[k];
       var occ = -1;
@@ -682,6 +694,7 @@
     countCross: countCross,
     countPolys: countPolys,
     hintFor: hintFor,
+    remaining: remaining,
     minPegGap: minPegGap,
     rngOf: rngOf,
     Board: Board
