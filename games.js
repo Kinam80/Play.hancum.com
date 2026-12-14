@@ -134,15 +134,16 @@ const GAMES = [
   },
 
   {
-    id: 'soon-healing',
-    status: 'soon',
-    emoji: '🍃',
-    title: '힐링 게임 준비 중',
-    subtitle: 'Coming Soon',
-    desc: '손끝이 편안해지는 힐링 게임을 준비하고 있어요.',
-    categories: ['힐링'],
-    meta: ['힐링', '준비 중'],
-    href: null,
-    cta: '준비 중'
+    id: 'tangle-untie',
+    status: 'live',
+    emoji: '🧶',
+    title: '꼬인 실 풀기',
+    subtitle: 'TANGLE UNTIE',
+    desc: '판에 알록달록 얽힌 실을 실끝을 잡아 빈 구멍으로 옮겨 하나씩 풀어 보세요. 이지·노멀·하드·헬 네 모드에 각 100스테이지, 실 5가닥에서 19가닥까지 얽히는 판 400개를 모두 풀 수 있습니다. 동그라미·네모·육각형·격자·두 겹 고리 모양 판, 보들보들한 실과 나무 구멍의 손맛.',
+    categories: ['퍼즐', '힐링'],
+    meta: ['4모드 400 스테이지', '실 19가닥까지', '자동 저장'],
+    href: './games/tangle-untie/',
+    cta: '바로 플레이',
+    preview: { kind: 'tangle-untie' }
   }
 ];

@@ -1453,6 +1453,158 @@
     window.requestAnimationFrame(tick);
   }
 
+  /* ------------------------------------------------------------ 캔버스: 꼬인 실 풀기 */
+  function tangleBadge() {
+    try {
+      var raw = JSON.parse(localStorage.getItem('tu.save.v1') || 'null');
+      if (!raw || typeof raw !== 'object' || !raw.modes) return '';
+      var n = 0;
+      ['easy', 'normal', 'hard', 'hell'].forEach(function (m) {
+        if (raw.modes[m] && raw.modes[m].cleared) n += Object.keys(raw.modes[m].cleared).length;
+      });
+      if (n >= 1) return '🧶 ' + n + '판 풀었어요';
+    } catch (e) { return ''; }
+    return '';
+  }
+
+  var TT_YARN = ['#E4786E', '#5FBE9B', '#6FA9E0', '#E5B45A', '#A98BE0'];
+
+  /* 카드 썸네일 — 나무 쟁반 위 리넨 천에 구멍 여덟, 실 네 가닥.
+     한 가닥이 빈 구멍으로 옮겨 가며 교차가 사라지는 장면을 돌린다. */
+  function paintTangleThumb(canvas, animate) {
+    if (!canvas) return;
+    var rect = canvas.getBoundingClientRect();
+    var W = Math.max(2, Math.round(rect.width));
+    var H = Math.max(2, Math.round(rect.height));
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    var ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    var box = Math.min(W, H);
+    var cx = W / 2, cy = H / 2;
+    var R = box * 0.325;
+    var pegs = [];
+    for (var i = 0; i < 8; i++) {
+      var a = -Math.PI / 2 + i * Math.PI / 4;
+      pegs.push({ x: cx + Math.cos(a) * R, y: cy + Math.sin(a) * R });
+    }
+
+    /* 실 네 가닥 — 3번 가닥의 한쪽 끝만 빈 구멍으로 옮겼다 되돌린다 */
+    var ropes = [
+      { a: 0, b: 4, hex: TT_YARN[0] },
+      { a: 2, b: 6, hex: TT_YARN[1] },
+      { a: 1, b: 3, hex: TT_YARN[2], move: true },
+      { a: 5, b: 7, hex: TT_YARN[3] }
+    ];
+
+    function ropePath(ax, ay, bx, by, bow) {
+      var mx = (ax + bx) / 2, my = (ay + by) / 2;
+      var dx = bx - ax, dy = by - ay;
+      var len = Math.hypot(dx, dy) || 1;
+      var ox = -dy / len * len * bow, oy = dx / len * len * bow;
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.quadraticCurveTo(mx + ox, my + oy, bx, by);
+    }
+
+    function drawYarn(ax, ay, bx, by, hex, bow, lw) {
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.save();
+      ctx.translate(0, lw * 0.26);
+      ctx.strokeStyle = 'rgba(104,78,48,.16)';
+      ctx.lineWidth = lw * 1.02;
+      ropePath(ax, ay, bx, by, bow);
+      ctx.stroke();
+      ctx.restore();
+      ctx.strokeStyle = shade(hex, -0.14);
+      ctx.lineWidth = lw;
+      ropePath(ax, ay, bx, by, bow);
+      ctx.stroke();
+      ctx.strokeStyle = shade(hex, 0.07);
+      ctx.lineWidth = lw * 0.62;
+      ropePath(ax, ay, bx, by, bow);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,.3)';
+      ctx.lineWidth = lw * 0.16;
+      ropePath(ax, ay, bx, by, bow);
+      ctx.stroke();
+    }
+
+    function render(t) {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+
+      /* 나무 쟁반 + 리넨 */
+      roundRect(ctx, W * 0.06, H * 0.08, W * 0.88, H * 0.84, box * 0.07);
+      var wood = ctx.createLinearGradient(W * 0.06, H * 0.08, W * 0.94, H * 0.92);
+      wood.addColorStop(0, '#F0E4CE');
+      wood.addColorStop(0.55, '#E7D6B9');
+      wood.addColorStop(1, '#DCC8A9');
+      ctx.fillStyle = wood;
+      ctx.fill();
+
+      roundRect(ctx, W * 0.115, H * 0.13, W * 0.77, H * 0.74, box * 0.05);
+      var cloth = ctx.createLinearGradient(W * 0.115, H * 0.13, W * 0.6, H * 0.9);
+      cloth.addColorStop(0, '#FCF8F1');
+      cloth.addColorStop(1, '#F2EADC');
+      ctx.fillStyle = cloth;
+      ctx.fill();
+
+      /* 실 끝이 옮겨 가는 정도 (0 → 1 → 0) */
+      var phase = animate ? (t % 3800) / 3800 : 0;
+      var mv = phase < 0.26 ? phase / 0.26 : (phase < 0.6 ? 1 : (phase < 0.86 ? (0.86 - phase) / 0.26 : 0));
+      mv = mv < 0 ? 0 : (mv > 1 ? 1 : mv);
+      var e = mv * mv * (3 - 2 * mv);
+
+      var lw = Math.max(3, box * 0.046);
+      var sway = { x: pegs[3].x + (pegs[7].x - pegs[3].x) * e,
+                   y: pegs[3].y + (pegs[7].y - pegs[3].y) * e };
+
+      for (var r = ropes.length - 1; r >= 0; r--) {
+        var rope = ropes[r];
+        var A = pegs[rope.a];
+        var B = rope.move ? sway : pegs[rope.b];
+        drawYarn(A.x, A.y, B.x, B.y, rope.hex, r % 2 ? -0.045 : 0.045, lw);
+      }
+
+      /* 교차 표시 — 가운데 한 점 (실 위에 또렷하게) */
+      var pulse = 0.65 + 0.35 * Math.sin(t / 520);
+      var dotR = box * 0.030;
+      ctx.beginPath(); ctx.arc(cx, cy, dotR * 2.5, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(226,92,84,' + (0.10 * pulse) + ')'; ctx.fill();
+      ctx.beginPath(); ctx.arc(cx, cy, dotR, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(226,88,78,' + (0.34 * pulse) + ')'; ctx.fill();
+      ctx.beginPath(); ctx.arc(cx, cy, dotR, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(214,74,64,' + (0.45 * pulse) + ')';
+      ctx.lineWidth = Math.max(1.2, box * 0.006); ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, cy, dotR * 0.45, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(238,116,102,' + (0.85 * pulse) + ')'; ctx.fill();
+      ctx.beginPath(); ctx.arc(cx - 1, cy - 1, dotR * 0.17, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,246,240,' + (0.95 * pulse) + ')'; ctx.fill();
+
+      /* 구멍 */
+      for (var p2 = 0; p2 < pegs.length; p2++) {
+        var g = pegs[p2];
+        ctx.beginPath(); ctx.arc(g.x, g.y, box * 0.034, 0, Math.PI * 2);
+        ctx.fillStyle = '#5d4732'; ctx.fill();
+        ctx.beginPath(); ctx.arc(g.x, g.y, box * 0.034, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(255,251,241,.7)'; ctx.lineWidth = 1.4; ctx.stroke();
+      }
+      ctx.beginPath(); ctx.arc(sway.x, sway.y, box * 0.044, 0, Math.PI * 2);
+      ctx.strokeStyle = TT_YARN[2]; ctx.lineWidth = Math.max(1.6, box * 0.012); ctx.stroke();
+    }
+
+    if (!animate) { render(0); return; }
+    function tick(ts) {
+      render(ts);
+      window.requestAnimationFrame(tick);
+    }
+    window.requestAnimationFrame(tick);
+  }
+
   /* ------------------------------------------------------------ 캔버스: 화살표 퍼즐 */
   function arrowBadge() {
     try {
@@ -1889,6 +2041,7 @@
       : (game.preview && game.preview.kind === 'water-sort') ? waterBadge()
       : (game.preview && game.preview.kind === 'watermelon') ? watermelonBadge()
       : (game.preview && game.preview.kind === 'arrow-puzzle') ? arrowBadge()
+      : (game.preview && game.preview.kind === 'tangle-untie') ? tangleBadge()
       : statusBadge(p);
     var a = document.createElement('a');
     a.className = 'game-card featured';
@@ -2045,6 +2198,7 @@
       else if (item.game.preview && item.game.preview.kind === 'watermelon') paintWatermelonThumb(item.canvas, animate);
       else if (item.game.preview && item.game.preview.kind === 'gem-stitch') paintGemThumb(item.canvas, item.game.preview, animate);
       else if (item.game.preview && item.game.preview.kind === 'arrow-puzzle') paintArrowThumb(item.canvas, animate);
+      else if (item.game.preview && item.game.preview.kind === 'tangle-untie') paintTangleThumb(item.canvas, animate);
       else paintStitchThumb(item.canvas, item.game.preview, animate);
     } else {
       paintSoonThumb(item.canvas);

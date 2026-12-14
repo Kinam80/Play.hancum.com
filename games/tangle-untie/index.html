@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#faf6ee">
+<title>꼬인 실 풀기 — 알록달록 얽힌 실을 톡톡 풀어 정리하는 힐링 퍼즐</title>
+<meta name="description" content="판에 알록달록 얽힌 실을 실끝을 잡아 빈 구멍으로 옮겨 하나씩 풀어 보세요. 이지·노멀·하드·헬 네 모드에 각 100스테이지, 실 5가닥에서 19가닥까지 얽히는 판 400개를 모두 풀 수 있습니다. 동그라미·네모·육각형·격자·두 겹 고리 모양 판, 보들보들한 실과 나무 구멍의 손맛. 로그인 없이 바로 플레이하고 진행은 브라우저에 자동 저장됩니다.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23faf6ee'/%3E%3Cpath d='M22 30c26 0 8 40 34 40 18 0 22-22 22-22' fill='none' stroke='%23e4786e' stroke-width='9' stroke-linecap='round'/%3E%3Cpath d='M22 70c26 0 8-40 34-40 18 0 22 22 22 22' fill='none' stroke='%235fbe9b' stroke-width='9' stroke-linecap='round'/%3E%3Ccircle cx='22' cy='30' r='6' fill='%235d4732'/%3E%3Ccircle cx='78' cy='30' r='6' fill='%235d4732'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css?v=20261214a">
+<link rel="stylesheet" href="../../invite.css?v=20261213a">
+<link rel="stylesheet" href="../../exit.css?v=20261213a">
+</head>
+<body>
+
+<div class="app" id="app">
+
+  <div class="portal-bar">
+    <a class="portal-exit is-compact" data-tone="cream" href="../../" aria-label="Play.hancum 전체 게임으로" title="전체 게임으로">
+      <svg class="pe-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
+      <span class="pe-full">전체 게임</span><span class="pe-short">전체</span>
+    </a>
+  </div>
+
+  <header class="hud">
+    <button class="hud-btn" id="btnList" aria-label="스테이지 목록 열기">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg>
+    </button>
+
+    <div class="hud-title">
+      <div class="hud-tags">
+        <button class="hud-mode" id="btnMode" type="button" data-mode="easy" aria-label="이지 모드 — 탭하여 모드 바꾸기">
+          <i class="mode-dot" id="modeDot"></i><span id="modeName">이지</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+        <span class="hud-chapter" id="hudChapter">동그라미</span>
+      </div>
+      <h1 class="hud-stage"><b id="hudStage">1</b><span class="hud-total">/ 100</span></h1>
+    </div>
+
+    <div class="hud-right">
+      <div class="hud-stat cross" id="hudCrossWrap" aria-label="남은 교차">
+        <span>교차</span><b id="hudCross">0</b>
+      </div>
+      <div class="hud-stat" aria-label="옮긴 횟수">
+        <span>이동</span><b id="hudMoves">0</b>
+      </div>
+      <button class="invite-btn is-icon" data-invite="tangle-untie" data-tone="cream" aria-label="친구에게 초대하기" title="친구에게 초대하기">
+        <span class="invite-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.6 13.4a4.5 4.5 0 0 0 6.4 0l2.2-2.2a4.5 4.5 0 0 0-6.4-6.4L11.6 6"/><path d="M13.4 10.6a4.5 4.5 0 0 0-6.4 0l-2.2 2.2a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/></svg></span>
+        <span class="invite-label">친구에게 초대하기</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="stage" id="stageWrap">
+    <canvas id="board" aria-label="꼬인 실 판 — 실끝을 잡아 빈 구멍으로 옮기면 실이 풀립니다"></canvas>
+    <p class="board-tip" id="boardTip">실끝을 잡아 빈 구멍으로 옮기세요</p>
+    <div class="micro-pill" id="microPill" role="status" aria-live="polite"></div>
+  </main>
+
+  <nav class="toolbar" aria-label="게임 도구">
+    <button class="tool" id="btnHint" aria-label="힌트 — 이 판에서 3번 더 쓸 수 있어요">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.5.4.8 1 .9 1.6l.1.5h5l.1-.5c.1-.6.4-1.2.9-1.6A6 6 0 0 0 12 3z"/></svg>
+      <span>힌트<b class="tool-badge" id="hintCount" aria-hidden="true">3</b></span>
+    </button>
+    <button class="tool" id="btnUndo" disabled>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4 12l5 5"/><path d="M4 12h9a6 6 0 0 1 6 6v1"/></svg>
+      <span>되돌리기<b class="tool-badge" id="undoCount" aria-hidden="true">3</b></span>
+    </button>
+    <button class="tool" id="btnRestart">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg>
+      <span>다시하기</span>
+    </button>
+    <button class="tool sound" id="btnSound" aria-pressed="true">
+      <svg class="i-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8.5a5 5 0 0 1 0 7"/><path d="M18.5 6a8.5 8.5 0 0 1 0 12"/></svg>
+      <svg class="i-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9l5 6M21 9l-5 6"/></svg>
+      <span>소리</span>
+    </button>
+  </nav>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="sr-only" id="live" role="status" aria-live="polite"></div>
+</div>
+
+<div class="sheet-scrim" id="sheetScrim" hidden></div>
+<section class="sheet" id="stageSheet" hidden aria-modal="true" role="dialog" aria-labelledby="sheetTitle">
+  <header class="sheet-head">
+    <div>
+      <p class="sheet-eyebrow">TANGLE UNTIE</p>
+      <h2 id="sheetTitle">스테이지</h2>
+    </div>
+    <div class="sheet-progress">
+      <b id="clearCount">0</b><span id="sheetTotal">/ 100</span>
+    </div>
+    <button class="sheet-close" id="btnCloseSheet" aria-label="닫기">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+  </header>
+
+  <div class="chapter-strip" id="chapterStrip" role="tablist" aria-label="모드 선택"></div>
+  <div class="sheet-scroll" id="stageList"></div>
+  <p class="sheet-foot">모드마다 1스테이지는 처음부터 열려 있어요 · 앞 스테이지를 풀면 다음이 열립니다</p>
+</section>
+
+<div class="clear-scrim" id="clearScrim" hidden>
+  <div class="clear-card" role="dialog" aria-modal="true" aria-labelledby="clearTitle">
+    <div class="clear-glow" aria-hidden="true"></div>
+    <p class="clear-eyebrow" id="clearEyebrow">STAGE CLEAR</p>
+    <h2 id="clearTitle">스테이지 <b id="clearStage">1</b> 완료</h2>
+    <div class="clear-stars" id="clearStars" aria-label="별점"></div>
+    <p class="clear-praise" id="clearPraise"></p>
+    <p class="clear-record" id="clearRecord"></p>
+    <p class="clear-shape" id="clearShape"></p>
+    <button class="invite-btn clear-invite" data-invite="tangle-untie" data-tone="cream">
+      <span class="invite-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.6 13.4a4.5 4.5 0 0 0 6.4 0l2.2-2.2a4.5 4.5 0 0 0-6.4-6.4L11.6 6"/><path d="M13.4 10.6a4.5 4.5 0 0 0-6.4 0l-2.2 2.2a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/></svg></span>
+      <span class="invite-label">친구에게 공유하기</span>
+    </button>
+    <div class="clear-actions">
+      <button class="btn ghost" id="btnClearList">목록</button>
+      <button class="btn ghost" id="btnClearAgain">다시하기</button>
+      <button class="btn primary" id="btnNext">다음 스테이지</button>
+    </div>
+  </div>
+</div>
+
+<noscript><div class="noscript">꼬인 실 풀기를 즐기려면 자바스크립트를 켜 주세요.</div></noscript>
+
+<script src="js/gen.js?v=20261214a" defer></script>
+<script src="js/audio.js?v=20261214a" defer></script>
+<script src="js/store.js?v=20261214a" defer></script>
+<script src="js/app.js?v=20261214a" defer></script>
+<script src="../../invite.js?v=20261213a" defer></script>
+</body>
+</html>
