@@ -671,6 +671,7 @@
 
   function drawAllGems() {
     var s = layers.gctx;
+    if (!s) return;
     s.setTransform(1, 0, 0, 1, 0, 0);
     s.clearRect(0, 0, layers.gems.width, layers.gems.height);
     for (var idx = 0; idx < G.grid.length; idx++) {
@@ -703,12 +704,149 @@
   }
   var gemSpriteN = 0;
 
+  /* ------------------------------------------------------------ 보석 그림(무료 템플릿)
+     보석 그림은 무료(CC0) 보석 템플릿이다 —
+     'diamond' by belier (openclipart.org/detail/183273) 를 OpenGameArt 의
+     'CC0 Gem Icons'(AntumDeluge, opengameart.org/content/cc0-gem-icons) 에서 받은 그대로.
+     assets/gems/gem-cut.svg 가 원본 벡터, gem-cut.png 는 그 원본을 512px 로 구운 그림이다.
+     화면에서는 이 그림의 결정면 명암만 남기고 색만 도안 색으로 다시 칠해 박는다 —
+     즉 보석의 면·광택은 사람이 그린 진짜 보석 그림이고, 색이 도안을 따른다. */
+  var GEM_ART = {
+    gem: { src: 'assets/gems/gem-cut.png', img: null, ok: false, bad: false, lo: 0.10, hi: 0.95 }
+  };
+  function loadGemArt() {
+    for (var k in GEM_ART) (function (art) {
+      var im = new Image();
+      im.decoding = 'async';
+      im.onload = function () {
+        art.img = im; art.ok = true;
+        measureGemArt(art);
+        gemTints = {}; gemSprites = {}; gemSpriteN = 0; thumbGemSprites = {}; thumbGemCount = 0;
+        if (G && layers.gctx) drawAllGems();
+        refreshGemChips();
+      };
+      im.onerror = function () { art.bad = true; };
+      im.src = art.src;
+    })(GEM_ART[k]);
+  }
+  /* 원본 그림의 명암 범위(2%·98.5% 지점) — 색을 다시 칠할 때 면 밝기의 기준 */
+  function measureGemArt(art) {
+    var N = 96, cv = document.createElement('canvas');
+    cv.width = cv.height = N;
+    var c = cv.getContext('2d');
+    c.drawImage(art.img, 0, 0, N, N);
+    var d;
+    try { d = c.getImageData(0, 0, N, N).data; } catch (e) { return; }
+    var ls = [];
+    for (var i = 0; i < d.length; i += 4) {
+      if (d[i + 3] < 120) continue;
+      ls.push((0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255);
+    }
+    if (!ls.length) return;
+    ls.sort(function (a, b) { return a - b; });
+    art.lo = ls[Math.floor(ls.length * 0.02)];
+    art.hi = ls[Math.floor(ls.length * 0.985)];
+  }
+  /* h,s,l(0~1) → [r,g,b](0~255) */
+  function hslRgb(h, s, l) {
+    function hue(t) {
+      if (t < 0) t += 1;
+      if (t > 1) t -= 1;
+      if (t < 1 / 6) return p + (q - p) * 6 * t;
+      if (t < 1 / 2) return q;
+      if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+      return p;
+    }
+    if (s <= 0) return [l * 255, l * 255, l * 255];
+    var q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+    var p = 2 * l - q;
+    return [hue(h + 1 / 3) * 255, hue(h) * 255, hue(h - 1 / 3) * 255];
+  }
+
+  var GEM_PX = CELL + GEM_PAD * 2;
+  var gemTints = {};
+  /* 도안 색으로 다시 칠한 보석 그림 (칸 크기로 한 번만 만들어 캐시) */
+  function gemPaint(hex) {
+    var cv = gemTints[hex];
+    if (cv) return cv;
+    cv = document.createElement('canvas');
+    cv.width = cv.height = GEM_PX;
+    gemTints[hex] = cv;
+    var art = GEM_ART.gem;
+    if (!art.ok) return cv;
+    var c = cv.getContext('2d');
+    c.imageSmoothingEnabled = true;
+    c.imageSmoothingQuality = 'high';
+    var iw = art.img.naturalWidth || 1, ih = art.img.naturalHeight || 1;
+    var bw = GEM_PX, bh = GEM_PX * (ih / iw);      // 칸보다 넓게 — 옆 칸 보석과 맞물린다
+    c.drawImage(art.img, 0, (GEM_PX - bh) / 2, bw, bh);
+    var id, d;
+    try { id = c.getImageData(0, 0, GEM_PX, GEM_PX); } catch (e) { return cv; }
+    d = id.data;
+    var tc = hexToRgb(hex), th = rgbToHsl(tc[0] / 255, tc[1] / 255, tc[2] / 255);
+    var HT = th[0], PS = th[1], PL = th[2];
+    var clear = PL > 0.86 && PS < 0.16;            // 흰 다이아몬드 — 색을 거의 넣지 않는다
+    var ST = clear ? 0.10 : clamp(PS * 1.45 + 0.25, 0.25, 0.98);   // 맑고 진한 보석빛
+    var base = clear ? 0.44 : 0.06 + 0.40 * PL;    // 도안 색의 밝기 차이는 남긴다
+    var span = clear ? 0.50 : 0.34 + 0.30 * PL;   // 어두운 색은 윗면도 조금 어둡게
+    var LO = art.lo, HI = art.hi;
+    for (var i = 0; i < d.length; i += 4) {
+      if (d[i + 3] < 8) { d[i + 3] = 0; continue; }
+      var L0 = (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255;
+      var n = clamp((L0 - LO) / (HI - LO), 0, 1);  // 원본 면의 밝기를 0~1 톤으로
+      var L = Math.min(0.94, base + span * Math.pow(n, 0.92));
+      var hw = clamp((n - 0.78) / 0.22, 0, 1);
+      var S = clamp(ST * (1 - 0.45 * hw * hw), 0.04, 1);
+      var o = hslRgb(HT, S, L);
+      // 가장 밝게 날아간 면은 흰 스펙큘러로 살린다
+      var w = clamp((n - 0.95) / 0.05, 0, 1) * 0.9;
+      d[i] = o[0] + (255 - o[0]) * w;
+      d[i + 1] = o[1] + (255 - o[1]) * w;
+      d[i + 2] = o[2] + (255 - o[2]) * w;
+    }
+    c.putImageData(id, 0, 0);
+    return cv;
+  }
+
+  /* 한 칸의 보석 — 무료 보석 그림(브릴리언트 컷)을 도안 색으로 다시 칠해 박는다.
+     그림을 아직 못 받았으면 예전처럼 손으로 그린 보석(paintGemDrawn)으로 대신한다. */
+  function paintGem(c, px, py, hex, seed) {
+    if (!GEM_ART.gem.ok) return paintGemDrawn(c, px, py, hex, seed);
+    var S = CELL, cx = px + S / 2, cy = py + S / 2;
+    var lum = luminance(hex);
+    var clear = lum > 0.88;
+    var base = jewelHex(hex);
+
+    // 1) 판에 눌린 그림자 · 보석 뒤로 번지는 빛
+    c.beginPath();
+    c.ellipse(cx + S * 0.010, cy + S * 0.055, S * 0.40, S * 0.30, 0, 0, Math.PI * 2);
+    c.fillStyle = 'rgba(6,2,16,.26)';
+    c.fill();
+    var halo = c.createRadialGradient(cx, cy, S * 0.22, cx, cy, S * 0.52);
+    halo.addColorStop(0, rgba(softHex(base, 0.30), clear ? 0.06 : 0.16));
+    halo.addColorStop(1, rgba(base, 0));
+    c.beginPath();
+    c.arc(cx, cy, S * 0.52, 0, Math.PI * 2);
+    c.fillStyle = halo;
+    c.fill();
+
+    // 2) 보석 그림 — 칸보다 살짝 넓게 그려 옆 칸 보석과 맞물린다
+    c.imageSmoothingEnabled = true;
+    c.imageSmoothingQuality = 'high';
+    c.drawImage(gemPaint(hex), cx - GEM_PX / 2, cy - GEM_PX / 2);
+
+    // 3) 박힌 보석 위 별 반짝임 — 칸마다 자리가 달라 밋밋하지 않다
+    var h = gemHash(seed);
+    if (h < 0.46) starGlint(c, cx - S * 0.15, cy - S * 0.16, S * 0.17, 0.85);
+    else if (h > 0.78) starGlint(c, cx + S * 0.16, cy + S * 0.15, S * 0.13, 0.65);
+  }
+
   /* 한 칸의 보석 — 위에서 빛을 받은 라운드 브릴리언트 컷.
      채도 높은 보석 몸통 위에 여덟 결정면과 테두리의 작은 면을 저마다 다른
      밝기로 얹고, 가운데 테이블은 작게 빛난다. 어두운 색도 검은 돌이 아니라
      연기 어린 루비·사파이어처럼 속이 타오르고, 테두리는 두꺼운 돌 테 대신
-     얇고 밝은 베벨이다. */
-  function paintGem(c, px, py, hex, seed) {
+     얇고 밝은 베벨이다. (무료 보석 그림을 못 받았을 때의 대비책) */
+  function paintGemDrawn(c, px, py, hex, seed) {
     var S = CELL, cx = px + S / 2, cy = py + S / 2;
     var lum = luminance(hex);
     var clear = lum > 0.88;                  // 흰 다이아몬드
@@ -1414,6 +1552,50 @@
     startFx();
   }
 
+  /* 박힌 보석 위를 느리게 훑고 지나가는 빛 —
+     가만히 보고 있어도 보석들이 살아 반짝인다. (한 바퀴 7.6초) */
+  var sheenBlob = null, SHEEN_MS = 7600;
+  function sheenSprite() {
+    if (sheenBlob) return sheenBlob;
+    var N = 64, cv = document.createElement('canvas');
+    cv.width = cv.height = N;
+    var c = cv.getContext('2d');
+    var g = c.createRadialGradient(N / 2, N / 2, 0, N / 2, N / 2, N / 2);
+    g.addColorStop(0, 'rgba(255,255,255,.9)');
+    g.addColorStop(0.42, 'rgba(255,248,236,.30)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = g;
+    c.fillRect(0, 0, N, N);
+    sheenBlob = cv;
+    return cv;
+  }
+  function drawSheen(ctx, t) {
+    if (!G || !G.stitchedList.length) return;
+    var cellPx = CELL * view.zoom;
+    if (cellPx < 7) return;
+    var r = el.board.getBoundingClientRect();
+    var diag = G.w + G.h;
+    var phase = fx.sheenForce != null ? fx.sheenForce : (t % SHEEN_MS) / SHEEN_MS;
+    var at = -0.22 + phase * 1.44;          // 대각선을 따라 훑는 위치
+    var band = 0.10;
+    var blob = sheenSprite();
+    var s = cellPx * 1.15;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (var i = 0; i < G.stitchedList.length; i++) {
+      var idx = G.stitchedList[i];
+      var x = idx % G.w, y = (idx / G.w) | 0;
+      var k = 1 - Math.abs((x + y + 1) / diag - at) / band;
+      if (k <= 0) continue;
+      var px = r.left + (x + 0.5) * cellPx + view.panX;
+      var py = r.top + (y + 0.5) * cellPx + view.panY;
+      if (px < r.left - 60 || px > r.right + 60 || py < r.top - 60 || py > r.bottom + 60) continue;
+      ctx.globalAlpha = 0.22 * k * k;
+      ctx.drawImage(blob, px - s / 2, py - s / 2, s, s);
+    }
+    ctx.restore();
+  }
+
   function fxTick() {
     var ctx = fx.ctx;
     if (!ctx) { fx.running = false; return; }
@@ -1421,7 +1603,14 @@
 
     // 반짝임만 남았을 때는 30fps 로 그린다 (폰 발열·배터리)
     var busy = fx.flashes.length || fx.pulses.length || fx.confetti.length;
-    if (!busy && t - (fx.lastDrawT || 0) < 30) {
+    var sheenOn = !!G && !!el.game && !el.game.classList.contains('hidden') &&
+      G.stitchedList.length > 0 && document.visibilityState === 'visible';
+    var gap = busy ? 0 : (sheenOn ? 32 : 30);
+    if (!busy && !sheenOn && t - (fx.lastDrawT || 0) < 30) {
+      requestAnimationFrame(fxTick);
+      return;
+    }
+    if (gap && t - (fx.lastDrawT || 0) < gap) {
       requestAnimationFrame(fxTick);
       return;
     }
@@ -1497,7 +1686,9 @@
       ctx.restore();
     }
 
-    if (alive > 0) requestAnimationFrame(fxTick);
+    if (sheenOn) drawSheen(ctx, t);
+
+    if (alive > 0 || sheenOn) requestAnimationFrame(fxTick);
     else {
       fx.running = false;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1966,7 +2157,7 @@
       var px = ox + (i % p.w) * cellPx, py = oy + ((i / p.w) | 0) * cellPx;
       var hex = p.colors[num - 1].hex;
       var spr = thumbGemSprite(hex);
-      var pad = cellPx * 0.03;
+      var pad = cellPx * (GEM_PAD / CELL);
       ctx.drawImage(spr, px - pad, py - pad, cellPx + pad * 2, cellPx + pad * 2);
     }
   }
@@ -1979,8 +2170,8 @@
     if (s) return s;
     if (thumbGemCount > 180) { thumbGemSprites = {}; thumbGemCount = 0; }
     var cv = document.createElement('canvas');
-    cv.width = CELL; cv.height = CELL;
-    paintGem(cv.getContext('2d'), 0, 0, hex, 0);
+    cv.width = cv.height = GEM_PX;
+    paintGem(cv.getContext('2d'), GEM_PAD, GEM_PAD, hex, 0);
     thumbGemSprites[hex] = cv;
     thumbGemCount++;
     return cv;
@@ -2055,6 +2246,7 @@
 
     G.sel = pickStartColor();
 
+    startFx();
     buildTray();
     sizeBoard();
     buildLayers();
@@ -2187,6 +2379,22 @@
       '</svg>';
   }
 
+  /* 팔레트 칩의 보석 — 판에 박히는 것과 같은 그림을 40px 칸에 꽉 차게 */
+  function gemChipImg(hex) {
+    if (!GEM_ART.gem.ok) return null;
+    var C = 84, cv = document.createElement('canvas');
+    cv.width = cv.height = C;
+    var c = cv.getContext('2d');
+    c.imageSmoothingEnabled = true;
+    c.imageSmoothingQuality = 'high';
+    var k = C / CELL;
+    c.drawImage(gemPaint(hex), -GEM_PAD * k, -GEM_PAD * k, GEM_PX * k, GEM_PX * k);
+    return cv.toDataURL('image/png');
+  }
+  function refreshGemChips() {
+    if (G && G.palette && el.tray) buildTray();
+  }
+
   function ringSvg(hex) {
     var C = (2 * Math.PI * 14.5).toFixed(1);
     return '<svg class="ring" viewBox="0 0 36 31" aria-hidden="true">' +
@@ -2205,7 +2413,10 @@
       b.setAttribute('role', 'option');
       b.setAttribute('data-n', String(c.n));
       b.setAttribute('aria-label', c.n + '번 ' + c.name + ' 보석');
-      b.innerHTML = gemChipSvg(c.hex, c.n) +
+      var chipArt = gemChipImg(c.hex);
+      b.innerHTML = (chipArt
+        ? '<img class="gem-art" alt="" aria-hidden="true" src="' + chipArt + '">'
+        : gemChipSvg(c.hex, c.n)) +
         '<div class="gem-num"><span>' + c.n + '</span>' + ringSvg(c.hex) + '</div>';
       b.addEventListener('click', function () {
         selectColor(c.n, true);
@@ -2912,6 +3123,7 @@
   /* ------------------------------------------------------------ 시작 */
   function init() {
     cacheDom();
+    loadGemArt();
     loadStore();
     restoreMirror();
     askPersist();
@@ -3012,6 +3224,16 @@
         };
       },
       hint: function () { useHint(false); },
+      sheen: function (p) { fx.sheenForce = (p == null ? null : p); return true; },
+      gemArt: function () {
+        return {
+          ok: GEM_ART.gem.ok, bad: GEM_ART.gem.bad,
+          src: GEM_ART.gem.src,
+          w: GEM_ART.gem.img ? GEM_ART.gem.img.naturalWidth : 0,
+          lo: GEM_ART.gem.lo, hi: GEM_ART.gem.hi,
+          tints: Object.keys(gemTints).length, sprites: gemSpriteN
+        };
+      },
       clusters: function () {
         if (!G) return [];
         var out = [], seen = new Uint8Array(G.grid.length), i, k, f;
