@@ -1000,8 +1000,12 @@
     if (pick >= 0) {
       beginLeave(pick);
       if (window.TUSfx) TUSfx.vanish(1);
-      flashPill('✨ 실 한 가닥이 풀려 사라졌어요', 'go');
-      announce('실 한 가닥이 풀려 사라졌습니다. 남은 실 ' + liveRopes() + '가닥.');
+      /* 마지막 한 가닥이 반짝이며 남았다면, 다음에 할 일을 알려 준다 */
+      var lastFree = liveRopes() === 1 && S.ropeCross[freeRopeAt()] === 0;
+      flashPill(lastFree ? '✨ 마지막 한 가닥 — 톡 눌러 마저 풀어 보세요'
+                         : '✨ 실 한 가닥이 풀려 사라졌어요', 'go');
+      announce(lastFree ? '마지막 한 가닥이 풀려 반짝이고 있습니다. 눌러서 마무리하세요.'
+                        : '실 한 가닥이 풀려 사라졌습니다. 남은 실 ' + liveRopes() + '가닥.');
       S.cascade = { at: nowMs() + CASCADE_GAP };
       updateHud();
       saveProgress();
