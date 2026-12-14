@@ -30,7 +30,7 @@
   var gx = 0, gy = 0;                    /* 판 좌표 → 화면 좌표 */
   var paper = null;
   var BOARD_SIG = 'tu400-20261214a';
-  var DATA_V = '20261214b';
+  var DATA_V = '20261214c';
   var DATA_LOADING = {};
   var DATA_TRIED = {};
 
@@ -47,7 +47,7 @@
     undo: [], undoLeft: UNDO_MAX, hintsLeft: HINT_MAX,
     cleared: false, clearAt: 0, clearShown: false, flash: 0,
     parts: [], hint: null, muted: false,
-    leaving: [], cascade: null,
+    leaving: [], cascade: null, leaveMs: LEAVE_MS,
     ropeW: 26, par: 6, sheetOpen: false, sheetMode: 0,
     lastSfx: 0
   };
@@ -960,7 +960,7 @@
     S.ends[2 * i] = -1;
     S.ends[2 * i + 1] = -1;
     S.polys[i] = null;
-    S.leaving.push({ i: i, pts: pts, ink: ink, t0: nowMs(), dur: LEAVE_MS });
+    S.leaving.push({ i: i, pts: pts, ink: ink, t0: nowMs(), dur: S.leaveMs });
     spawnVanish(pts, ink);
   }
 
@@ -1552,6 +1552,8 @@
     },
     settle: function () { settle(); },
     flush: function () { return flushCascade(); },
+    /* 사라지는 그림을 화면에 담아 보려고 검사에서만 느리게 */
+    setLeaveMs: function (ms) { S.leaveMs = Math.max(60, Math.min(4000, ms | 0 || LEAVE_MS)); },
     finish: function () { if (S.anim) { S.anim.t0 = nowMs() - S.anim.dur - 1; finishAnim(); } },
     autoSolve: function (limit) {
       var n = 0, lim = limit || 70;
