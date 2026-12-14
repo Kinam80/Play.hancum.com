@@ -311,18 +311,18 @@
   /* ---------------------------------------------------------- 그리기 */
   function toUnit(sx, sy) { return { x: (sx - gx) / k, y: (sy - gy) / k }; }
 
-  var holeGrad = null, holeRim = null;
+  var holeGrad = null, holeWall = null;
 
   function buildPegGradients() {
     var r = 15;
-    holeGrad = ctx.createRadialGradient(-r * 0.32, -r * 0.36, r * 0.1, 0, 0, r * 1.06);
-    holeGrad.addColorStop(0, '#7c6248');
-    holeGrad.addColorStop(0.55, '#5d4732');
-    holeGrad.addColorStop(1, '#9a8163');
-    holeRim = ctx.createRadialGradient(-r * 0.4, -r * 0.5, r * 0.2, 0, 0, r * 1.5);
-    holeRim.addColorStop(0, 'rgba(255,251,241,.95)');
-    holeRim.addColorStop(0.7, 'rgba(226,209,182,.5)');
-    holeRim.addColorStop(1, 'rgba(198,176,144,.15)');
+    /* 구멍 — 위쪽(빛이 드는 반대편)은 어둡고, 아래쪽 안쪽 벽은 빛을 받아 밝다 */
+    holeGrad = ctx.createRadialGradient(-r * 0.3, -r * 0.36, r * 0.15, r * 0.1, r * 0.12, r * 1.05);
+    holeGrad.addColorStop(0, '#4a3927');
+    holeGrad.addColorStop(0.6, '#5b4632');
+    holeGrad.addColorStop(1, '#6a5440');
+    holeWall = ctx.createRadialGradient(0, 0, r * 0.5, 0, 0, r * 1.6);
+    holeWall.addColorStop(0, 'rgba(88,66,44,.16)');
+    holeWall.addColorStop(1, 'rgba(88,66,44,0)');
   }
 
   function drawRope(g, i, opts) {
@@ -446,9 +446,9 @@
     g.save();
     g.translate(p.x, p.y);
 
-    /* 구멍 둘레의 도드라진 테 */
-    g.beginPath(); g.arc(0, 0, r * 1.52, 0, TAU);
-    g.fillStyle = holeRim;
+    /* 구멍 둘레의 옅은 그늘 — 천이 살짝 눌린 느낌 */
+    g.beginPath(); g.arc(0, 0, r * 1.75, 0, TAU);
+    g.fillStyle = holeWall;
     g.fill();
 
     /* 구멍 */
@@ -456,26 +456,34 @@
     g.fillStyle = holeGrad;
     g.fill();
 
-    /* 구멍 안쪽 아래의 옅은 빛 */
-    if (!occupied) {
-      g.beginPath(); g.arc(0, r * 0.16, r * 0.66, 0, TAU);
-      g.fillStyle = 'rgba(247,241,230,.16)';
-      g.fill();
-    }
+    /* 구멍 위쪽 안쪽 벽의 그늘 — 파인 느낌의 핵심 */
+    g.beginPath();
+    g.arc(0, 0, r * 0.92, Math.PI * 1.16, Math.PI * 1.86);
+    g.strokeStyle = 'rgba(38,26,16,.5)';
+    g.lineWidth = r * 0.26;
+    g.stroke();
 
-    /* 테두리 선 */
-    g.beginPath(); g.arc(0, 0, r, 0, TAU);
-    g.strokeStyle = 'rgba(90,68,44,.42)';
-    g.lineWidth = 1.4;
+    /* 구멍 아래 바깥 테에 맺히는 빛 */
+    g.beginPath();
+    g.arc(0, 0, r * 1.05, Math.PI * 0.12, Math.PI * 0.88);
+    g.strokeStyle = 'rgba(255,251,240,.55)';
+    g.lineWidth = 1.3;
+    g.stroke();
+
+    /* 테두리 — 위는 어둡고 아래는 밝게 */
+    g.beginPath();
+    g.arc(0, 0, r, Math.PI * 0.95, Math.PI * 2.05);
+    g.strokeStyle = 'rgba(70,50,32,.55)';
+    g.lineWidth = 1.6;
     g.stroke();
 
     if (opts && opts.ring) {
-      g.beginPath(); g.arc(0, 0, r * 1.95, 0, TAU);
+      g.beginPath(); g.arc(0, 0, r * 2.0, 0, TAU);
       g.strokeStyle = opts.ring;
-      g.lineWidth = 3.4;
+      g.lineWidth = 3.6;
       g.stroke();
-      g.beginPath(); g.arc(0, 0, r * 1.95, 0, TAU);
-      g.strokeStyle = rgba('#ffffff', 0.55);
+      g.beginPath(); g.arc(0, 0, r * 2.0, 0, TAU);
+      g.strokeStyle = rgba('#ffffff', 0.5);
       g.lineWidth = 1.2;
       g.stroke();
     }
@@ -717,6 +725,7 @@
     S.flash = 0;
     S.hint = null;
     S.parts.length = 0;
+    S.swapHinted = false;
     S.ropeW = clamp(900 / st.pegs.length * 0.92, 19, 27);
     fitBoard();
 
@@ -737,7 +746,7 @@
     compute(true);
 
     if (!buildPegGradients.done) { buildPegGradients(); buildPegGradients.done = true; }
-    elTip.textContent = '실끝을 잡아 빈 구멍으로 옮기세요 · 다른 실끝 위에 놓으면 자리를 맞바꿔요';
+    elTip.textContent = '실끝을 잡아 빈 구멍으로 옮기세요';
     elTip.classList.toggle('gone', S.moves > 0);
     closeClear();
     saveProgress();
@@ -1101,6 +1110,10 @@
     S.drag.pt = p;
     var peg = pegNear(p, 58);
     S.drag.peg = (peg >= 0 && peg !== S.ends[S.drag.slot]) ? peg : -1;
+    if (S.drag.peg >= 0 && slotAtPeg(S.drag.peg) >= 0 && !S.swapHinted) {
+      S.swapHinted = true;
+      flashPill('여기 놓으면 두 실끝이 자리를 맞바꿔요');
+    }
     dirty = true;
     e.preventDefault();
   }
