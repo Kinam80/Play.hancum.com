@@ -1380,8 +1380,31 @@
   function b64(c) { return B64.indexOf(c); }
   function n64(v) { return B64.charAt(v); }
 
+  /* 화살표의 불변식 — 화살촉이 향하는 쪽(a.dir)은 언제나 마지막 한 걸음의 방향과 같다.
+     이 규칙이 깨지면 화면에는 빈 곳을 가리키는 화살표가 그려지고, 눌렀을 때 a.dir 쪽으로
+     나가려다 막힌다. 그래서 판을 적거나 풀 때마다 여기서 확인한다. */
+  function headDir(a) {
+    var c = a.cells;
+    if (!c || c.length < 2) return null;
+    var h = c[c.length - 1], k = c[c.length - 2];
+    return [h[0] - k[0], h[1] - k[1]];
+  }
+  function dirOk(a) {
+    var d = headDir(a);
+    return !!d && !!a.dir && a.dir[0] === d[0] && a.dir[1] === d[1];
+  }
+
+  /* 한 판의 모든 화살표가 불변식을 지키는지 — 어긋난 화살표의 번호를 돌려준다 */
+  function checkStage(st) {
+    var bad = [];
+    for (var i = 0; i < st.arrows.length; i++) if (!dirOk(st.arrows[i])) bad.push(i);
+    return bad;
+  }
+
   function encodeStage(st) {
     var out = st.w + '/' + st.shape + '/';
+    var bad = checkStage(st);
+    if (bad.length) throw new Error('arrow dir ≠ 머리-목 방향: ' + bad.slice(0, 6).join(',') + ' (판을 다시 빚어야 한다)');
     for (var i = 0; i < st.arrows.length; i++) {
       var a = st.arrows[i], c = a.cells, head = c[c.length - 1];
       var part = n64(c.length - 1) + n64(head[0]) + n64(head[1]) + n64(dirIndex(a.dir));
@@ -1395,7 +1418,7 @@
 
   function dirIndex(d) {
     for (var i = 0; i < BDIR.length; i++) if (BDIR[i][0] === d[0] && BDIR[i][1] === d[1]) return i;
-    return 0;
+    return -1;
   }
 
   /* 한 스테이지 기록 "격자/모양/글자" → 판 한 개 */
@@ -1418,9 +1441,16 @@
       }
       var id = arrows.length;
       for (var c = 0; c < cells.length; c++) occ[cells[c][1] * w + cells[c][0]] = id;
+      /* 방향은 적힌 글자(dir 문자)를 그대로 쓰지 않고 마지막 한 걸음에서 다시 잰다 —
+         셀 순서와 방향이 어긋난 옛 판이 다시 생겨도 화살촉과 나가는 길이 갈라지지 않게. */
+      var hd = headDir({ cells: cells });
+      if (hd[0] !== BDIR[di][0] || hd[1] !== BDIR[di][1]) {
+        root.AP_BAD_DIR = (root.AP_BAD_DIR || 0) + 1;
+        if (root.console && console.warn) console.warn('arrow-puzzle: 적힌 방향과 머리-목 방향이 다름', id, hd, BDIR[di]);
+      }
       arrows.push({
-        id: id, cells: cells, dir: BDIR[di].slice(),
-        ray: rayCells(cells, BDIR[di], w, h), blocks: [], depth: 0, bent: !straightPath(cells)
+        id: id, cells: cells, dir: hd,
+        ray: rayCells(cells, hd, w, h), blocks: [], depth: 0, bent: !straightPath(cells)
       });
     }
     var st = {
@@ -1573,14 +1603,21 @@
     function walkBack(prevDir, turned) {
       var n = cells.length;
       if (n >= lo) {
-        out.push({ cells: cells.slice(), dir: BDIR[d], turns: turned });
+        /* cells 는 머리부터 뒤로 걸어 모은 순서(머리가 0번)다. 그런데 판을 그리고 빼는
+           쪽(rayCells·freeInBoard·buildTrack·drawHead)과 글자로 적는 encodeStage 는 모두
+           '마지막 칸이 머리'라고 읽는다. 순서를 뒤집지 않고 넘기면 화살촉은 몸통의 반대쪽
+           끝을 향해 그려지는데 a.dir 은 머리 쪽을 가리켜, 빈 곳을 가리키는 화살표가 막히는
+           판이 된다(2026-12-14 불보라님 신고). 그래서 여기서 뒤집어 머리를 마지막 칸으로 둔다. */
+        var rev = cells.slice();
+        rev.reverse();
+        out.push({ cells: rev, dir: BDIR[d], turns: turned });
         if (out.length >= lim) return true;
       }
       if (n >= maxLen) return false;
       var cur = cells[n - 1];
       for (var pi = 0; pi < 3; pi++) {
         var t = pick[pi];
-        if (n === 1 && t > 0) break;          /* 첫 걸음은 반드시 마지막 걸음의 반대쪽 */
+        if (n === 1 && t > 0) continue;       /* 첫 걸음은 반드시 마지막 걸음의 반대쪽 */
         var nd = t === 0 ? prevDir : turn(prevDir, t === 1 ? 1 : -1);
         var nx = cur[0] - BDIR[nd][0], ny = cur[1] - BDIR[nd][1];
         if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
@@ -2129,6 +2166,9 @@
     specFor: specFor,
     encodeStage: encodeStage,
     decodeStage: decodeStage,
+    headDir: headDir,
+    dirOk: dirOk,
+    checkStage: checkStage,
     hydrate: hydrate,
     PALETTE: PALETTE,
     ART: ART,

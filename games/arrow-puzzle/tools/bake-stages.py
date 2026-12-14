@@ -74,8 +74,16 @@ BAKE_JS = """
   }
   if (!best) return { n: n, fail: true };
 
+  /* 화살촉 방향 불빀이식: 모든 화살표의 a.dir 이 마지막 한 걸음(머리-목) 방향과 같아야 한다.
+     어기면 화면에 빈 곳을 가리키는 화살표가 그려지고 그것이 막히는 판이 된다 (2026-12-14). */
+  const badDir = A.checkStage(best);
+  if (badDir.length) {
+    return { n: n, fail: true, why: 'dir≠head-neck', badDir: badDir.slice(0, 6), count: badDir.length };
+  }
+
   const rec = A.encodeStage(best);
   const st2 = A.decodeStage(rec, spec0);
+  const badDir2 = A.checkStage(st2);
   let same = st2.arrows.length === best.arrows.length && st2.w === best.w && st2.h === best.h;
   for (let i = 0; same && i < best.arrows.length; i++) {
     const a1 = best.arrows[i], a2 = st2.arrows[i];
@@ -90,7 +98,8 @@ BAKE_JS = """
   return { n: n, rec: rec, shape: best.shape, size: best.w, arrows: best.stats.arrows,
            free: best.stats.free, depth: best.stats.depth, target: target,
            want: spec0.arrows, avgLen: Math.round(sum / (lens.length || 1) * 100) / 100,
-           mask: best.mk.list.length, same: same, solvable: A.solvable(st2) };
+           mask: best.mk.list.length, same: same, solvable: A.solvable(st2),
+           badDir: badDir2.length };
 }
 """
 
@@ -155,7 +164,7 @@ def bake(p, mode, lo, hi):
         need = prev["arrows"] if prev else 0
         t0 = time.time()
         got = pg.evaluate(BAKE_JS, [mode, n, need, TRIES[mode]])
-        if got.get("fail") or not got.get("same") or not got.get("solvable"):
+        if got.get("fail") or not got.get("same") or not got.get("solvable") or got.get("badDir"):
             print(f"  {mode} {n}  !! {got}", flush=True)
             bad.append(n)
             continue
