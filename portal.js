@@ -1486,17 +1486,18 @@
     var cx = W / 2, cy = H / 2;
     var R = box * 0.325;
     var pegs = [];
-    for (var i = 0; i < 8; i++) {
-      var a = -Math.PI / 2 + i * Math.PI / 4;
+    for (var i = 0; i < 10; i++) {
+      var a = -Math.PI / 2 + i * Math.PI / 5;
       pegs.push({ x: cx + Math.cos(a) * R, y: cy + Math.sin(a) * R });
     }
 
-    /* 실 네 가닥 — 3번 가닥의 한쪽 끝만 빈 구멍으로 옮겼다 되돌린다 */
+    /* 실 네 가닥 — 하늘색 실의 한쪽 끝만 옆 빈 구멍(8번)으로 옮겼다 되돌린다.
+       옮기는 길이 짧아서 실이 판을 가로지르지 않는다. */
     var ropes = [
-      { a: 0, b: 4, hex: TT_YARN[0] },
+      { a: 0, b: 5, hex: TT_YARN[0] },
       { a: 2, b: 6, hex: TT_YARN[1] },
-      { a: 1, b: 3, hex: TT_YARN[2], move: true },
-      { a: 5, b: 7, hex: TT_YARN[3] }
+      { a: 1, b: 7, hex: TT_YARN[2], move: 8 },
+      { a: 4, b: 9, hex: TT_YARN[3] }
     ];
 
     function ropePath(ax, ay, bx, by, bow) {
@@ -1560,8 +1561,8 @@
       var e = mv * mv * (3 - 2 * mv);
 
       var lw = Math.max(3, box * 0.046);
-      var sway = { x: pegs[3].x + (pegs[7].x - pegs[3].x) * e,
-                   y: pegs[3].y + (pegs[7].y - pegs[3].y) * e };
+      var sway = { x: pegs[7].x + (pegs[8].x - pegs[7].x) * e,
+                   y: pegs[7].y + (pegs[8].y - pegs[7].y) * e };
 
       for (var r = ropes.length - 1; r >= 0; r--) {
         var rope = ropes[r];
