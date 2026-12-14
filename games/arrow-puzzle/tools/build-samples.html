@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>화살표 퍼즐 — 난이도 기준 판 다시 빚기 (개발 도구)</title>
+<style>
+  body { margin: 0; padding: 20px; font: 14px/1.5 -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; color: #1e2b2f; background: #faf8f2; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  p { margin: 0 0 12px; color: #556066; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  button { padding: 9px 14px; border: 0; border-radius: 10px; background: #1e2b2f; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+  button.ghost { background: #efe9dc; color: #1e2b2f; }
+  table { border-collapse: collapse; margin-bottom: 14px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 5px 10px; border-bottom: 1px solid rgba(30,43,47,.1); text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  .ok { color: #1c8450; font-weight: 700; }
+  .bad { color: #c22f34; font-weight: 700; }
+  textarea { width: 100%; height: 320px; font: 12px/1.45 ui-monospace, Menlo, monospace; padding: 10px; border-radius: 10px; border: 1px solid rgba(30,43,47,.16); background: #fffdf8; }
+</style>
+</head>
+<body>
+<h1>난이도 기준 판 다시 빚기</h1>
+<p>아래 네 가지 목표로 <code>../js/gen.js</code> 의 <code>APGen.buildBenchmark(spec, attempt)</code> 를 돌려, 판과 숫자를 확인하고 <code>samples-data.js</code> 내용을 만듭니다. 결과를 복사해 <code>games/arrow-puzzle/js/samples-data.js</code> 를 통째로 바꾸면 됩니다.</p>
+
+<div class="row">
+  <button id="build">판 빚고 검사하기</button>
+  <button id="copy" class="ghost">데이터 복사</button>
+  <button id="download" class="ghost">samples-data.js 내려받기</button>
+</div>
+
+<table id="tbl">
+  <thead><tr><th>단계</th><th>씨앗</th><th>시도</th><th>화살표</th><th>처음 열림</th><th>막힘 깊이</th><th>격자</th><th>모양</th><th>채운 칸</th><th>풀림</th></tr></thead>
+  <tbody></tbody>
+</table>
+
+<textarea id="out" spellcheck="false" readonly placeholder="판을 빚으면 여기에 samples-data.js 내용이 나옵니다"></textarea>
+
+<script src="../js/gen.js"></script>
+<script>
+/* ---------------------------------------------------------------------
+   난이도 기준 네 판의 목표. 여기를 고치면 samples.html 의 판이 바뀐다.
+   · arrows : 화살표 수 목표 (실제 값은 만든 뒤 확인)
+   · free   : 처음부터 빠져나갈 수 있는 화살표 수 = 사슬 개수
+   · depth  : 가장 긴 사슬의 화살표 수
+   · size   : 판 한 변의 칸 수
+   · attempt: 같은 목표로 여러 번 빚어 그중 고른 번호
+   · plain  : true = 사슬을 하나씩 끝까지 빚는 방식(화살표를 많이 넣기 좋다)
+   --------------------------------------------------------------------- */
+var BOARDS = [
+  { key: 'easy', label: '이지 시작', en: 'Easy Start', emoji: '🟢', color: '#3FA96B',
+    attempt: 8, spec: { arrows: 24, free: 5, depth: 6, size: 15, seg: [2, 4], maxLen: 6, seed: 4101, plain: true } },
+  { key: 'normal', label: '노멀 시작', en: 'Normal Start', emoji: '🟡', color: '#D9A441',
+    attempt: 328, spec: { arrows: 40, free: 5, depth: 11, size: 20, seg: [2, 4], maxLen: 6, seed: 4207, plain: true } },
+  { key: 'hard', label: '하드 시작', en: 'Hard Start', emoji: '🟠', color: '#E0793C',
+    attempt: 166, spec: { arrows: 60, free: 4, depth: 16, size: 25, seg: [2, 4], maxLen: 5, seed: 9001, plain: true } },
+  { key: 'hell', label: '헬 시작', en: 'Hell Start', emoji: '🔴', color: '#D64545',
+    attempt: 36, spec: { arrows: 60, free: 3, depth: 20, size: 27, seg: [1, 3], maxLen: 3, seed: 16, plain: true } }
+];
+
+var $ = function (id) { return document.getElementById(id); };
+
+function build() {
+  var tbody = $('tbl').querySelector('tbody');
+  tbody.innerHTML = '';
+  var rows = [], data = [];
+  BOARDS.forEach(function (b) {
+    var st = APGen.buildBenchmark(b.spec, b.attempt);
+    var used = st.arrows.reduce(function (s, a) { return s + a.cells.length; }, 0);
+    var tr = document.createElement('tr');
+    tr.innerHTML = '<td>' + b.label + '</td><td>' + b.spec.seed + '</td><td>' + b.attempt + '</td>' +
+      '<td>' + st.stats.arrows + '</td><td>' + st.stats.free + '</td><td>' + st.stats.depth + '</td>' +
+      '<td>' + st.w + '×' + st.h + '</td><td>' + (APGen.SHAPE_NAME[st.shape] || st.shape) + '</td>' +
+      '<td>' + used + ' / ' + st.mk.list.length + '</td>' +
+      '<td class="' + (st.ok ? 'ok' : 'bad') + '">' + (st.ok ? '통과' : '실패') + '</td>';
+    tbody.appendChild(tr);
+    rows.push({ b: b, st: st });
+  });
+
+  var lines = [];
+  lines.push('/* =====================================================================');
+  lines.push('   ARROW PUZZLE — 난이도 기준 샘플 판 (samples-data.js)');
+  lines.push('   ---------------------------------------------------------------------');
+  lines.push('   4단계 난이도 기준을 보여 주는 samples.html 전용 판 네 개.');
+  lines.push('   js/gen.js 의 APGen.buildBenchmark(spec, attempt) 로 미리 빚어 둔 판이라,');
+  lines.push('   화면은 이 데이터만 읽어 그리므로 열자마자(생성 없이) 바로 뜬다.');
+  lines.push('   모든 판은 만들어질 때 솔버 검사(solvable)를 통과했다 — tools/build-samples.html 로 다시 확인·재생성한다.');
+  lines.push('   손으로 고치지 말 것.');
+  lines.push('   ===================================================================== */');
+  lines.push('window.AP_SAMPLES = [');
+  rows.forEach(function (r) {
+    var b = r.b, st = r.st, s = b.spec;
+    lines.push('  {');
+    lines.push("    key: '" + b.key + "', label: '" + b.label + "', en: '" + b.en + "', emoji: '" + b.emoji + "', color: '" + b.color + "',");
+    lines.push('    spec: { arrows: ' + s.arrows + ', free: ' + s.free + ', depth: ' + s.depth + ', size: ' + s.size +
+      ', seed: ' + s.seed + ', attempt: ' + b.attempt + ', plain: ' + (s.plain ? 'true' : 'false') + ' },');
+    lines.push("    shape: '" + st.shape + "', shapeName: '" + (APGen.SHAPE_NAME[st.shape] || st.shape) + "', w: " + st.w + ', h: ' + st.h + ',');
+    lines.push('    mask: [');
+    for (var y = 0; y < st.h; y++) {
+      var row = '';
+      for (var x = 0; x < st.w; x++) row += st.mask[y * st.w + x] ? '1' : '0';
+      lines.push("      '" + row + "',");
+    }
+    lines.push('    ],');
+    lines.push('    arrows: [');
+    st.arrows.forEach(function (a) {
+      var cells = a.cells.map(function (c) { return '[' + c[0] + ',' + c[1] + ']'; }).join(',');
+      lines.push('      { c: [' + cells + '], d: [' + a.dir[0] + ',' + a.dir[1] + '] },');
+    });
+    lines.push('    ],');
+    lines.push('  },');
+  });
+  lines.push('];');
+  lines.push('');
+  $('out').value = lines.join('\n');
+}
+
+$('build').addEventListener('click', build);
+$('copy').addEventListener('click', function () {
+  var t = $('out');
+  if (!t.value) return;
+  t.select(); document.execCommand('copy');
+  $('copy').textContent = '복사했어요';
+  setTimeout(function () { $('copy').textContent = '데이터 복사'; }, 1400);
+});
+$('download').addEventListener('click', function () {
+  if (!$('out').value) return;
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([$('out').value], { type: 'text/javascript' }));
+  a.download = 'samples-data.js';
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+build();
+</script>
+</body>
+</html>
