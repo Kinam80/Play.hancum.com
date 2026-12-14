@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#faf8f2">
+<title>화살표 퍼즐 — 네 단계 난이도 기준 샘플 (이지·노멀·하드·헬)</title>
+<meta name="description" content="화살표 퍼즐의 네 단계 난이도 기준을 직접 풀어 보며 정하는 샘플 화면. 이지 24개·노멀 40개·하드 50개·헬 59개, 처음 열린 화살표 비율과 막힘 깊이를 숫자와 손맛으로 함께 비교합니다.">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23faf8f2'/%3E%3Cpath d='M20 66V40h28' fill='none' stroke='%231e2b2f' stroke-width='8' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M48 40h20' fill='none' stroke='%231e2b2f' stroke-width='8' stroke-linecap='round'/%3E%3Cpath d='M66 29l14 11-14 11z' fill='%2327b56c'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css?v=20261214a">
+<link rel="stylesheet" href="../../exit.css?v=20261213a">
+<link rel="stylesheet" href="samples.css?v=20261214a">
+</head>
+<body>
+
+<div class="app" id="app">
+
+  <!-- 좌측 상단 — 전체 게임 · 화살표 퍼즐 -->
+  <div class="portal-bar">
+    <a class="portal-exit" data-tone="cream" href="../../" aria-label="Play.hancum 전체 게임으로" title="전체 게임으로">
+      <svg class="pe-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
+      <span class="pe-full">전체 게임</span><span class="pe-short">전체</span>
+    </a>
+    <a class="portal-exit" data-tone="cream" href="./" aria-label="화살표 퍼즐로 돌아가기" title="화살표 퍼즐로">
+      <svg class="pe-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6 8 12l6 6"/></svg>
+      <span>화살표 퍼즐</span>
+    </a>
+  </div>
+
+  <header class="smp-head">
+    <p class="smp-eyebrow">ARROW PUZZLE · DIFFICULTY BENCHMARK</p>
+    <h1>네 단계 난이도 샘플</h1>
+    <p>직접 풀어 보고 기준을 정해 주세요 · 같은 규칙으로 만든 네 판</p>
+  </header>
+
+  <!-- 네 단계 탭 -->
+  <nav class="smp-tabs" id="smpTabs" role="tablist" aria-label="난이도 단계"></nav>
+
+  <!-- 난이도 기준 카드 (지금 고른 단계의 실제 숫자) -->
+  <section class="smp-card" id="smpCard" aria-live="polite">
+    <div class="smp-card-top">
+      <b id="smpCardName">노멀 시작</b>
+      <span id="smpCardEn">Normal Start</span>
+      <em id="smpCardRatio">처음 열림 <b>12.5%</b></em>
+    </div>
+    <div class="smp-stats">
+      <div class="smp-stat"><span>화살표</span><b id="smpStatArrows">40</b></div>
+      <div class="smp-stat"><span>처음 열림</span><b id="smpStatOpen">5 <small>/ 40</small></b></div>
+      <div class="smp-stat"><span>막힘 깊이</span><b id="smpStatDepth">11</b></div>
+      <div class="smp-stat"><span>격자</span><b id="smpStatGrid">20×20</b></div>
+    </div>
+    <div class="smp-bar" role="img" aria-label="처음부터 빠져나갈 수 있는 화살표 비율"><i id="smpBarFill"></i></div>
+    <div class="smp-bar-legend">
+      <span id="smpBarOpen">열림 <b>5</b></span>
+      <span id="smpBarBlocked">막힘 <b>35</b></span>
+    </div>
+  </section>
+
+  <!-- 판 -->
+  <main class="stage" id="stageWrap">
+    <canvas id="board" aria-label="난이도 기준 판 — 화살표를 눌러 앞길이 트인 것부터 빼내세요"></canvas>
+
+    <div class="smp-live" aria-hidden="false">
+      <span class="smp-chip">남은 <b id="smpLeft">0</b></span>
+      <span class="smp-chip miss" id="smpMissWrap">부딪힘 <b id="smpMiss">0</b></span>
+      <span class="smp-chip done">뺀 <b id="smpDone">0</b></span>
+    </div>
+
+    <button class="zoom-chip" id="btnFit" hidden>화면 맞춤</button>
+
+    <p class="board-tip" id="boardTip">화살표를 눌러 앞길이 트인 것부터 빼내세요</p>
+    <div class="micro-pill" id="microPill" role="status" aria-live="polite"></div>
+  </main>
+
+  <!-- 도구 -->
+  <nav class="toolbar" aria-label="게임 도구">
+    <button class="tool" id="btnHint" aria-label="힌트 — 이 판에서 3번 더 쓸 수 있어요">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.5.4.8 1 .9 1.6l.1.5h5l.1-.5c.1-.6.4-1.2.9-1.6A6 6 0 0 0 12 3z"/></svg>
+      <span>힌트<b class="tool-badge" id="hintCount" aria-hidden="true">3</b></span>
+    </button>
+    <button class="tool" id="btnUndo" disabled>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4 12l5 5"/><path d="M4 12h9a6 6 0 0 1 6 6v1"/></svg>
+      <span>되돌리기</span>
+    </button>
+    <button class="tool" id="btnRestart">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg>
+      <span>다시하기</span>
+    </button>
+    <button class="tool sound" id="btnSound" aria-pressed="true">
+      <svg class="i-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8.5a5 5 0 0 1 0 7"/><path d="M18.5 6a8.5 8.5 0 0 1 0 12"/></svg>
+      <svg class="i-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9l5 6M21 9l-5 6"/></svg>
+      <span>소리</span>
+    </button>
+  </nav>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="sr-only" id="live" role="status" aria-live="polite"></div>
+</div>
+
+<!-- 판을 다 풀었을 때 -->
+<div class="clear-scrim" id="clearScrim" hidden>
+  <div class="clear-card" role="dialog" aria-modal="true" aria-labelledby="clearTitle">
+    <div class="clear-glow" aria-hidden="true"></div>
+    <p class="clear-eyebrow" id="clearEyebrow">SAMPLE CLEAR</p>
+    <h2 id="clearTitle"><b>노멀</b> 완료</h2>
+    <div class="clear-stars" id="smpStars" aria-label="별점"></div>
+    <p class="clear-praise" id="clearPraise">깔끔해요!</p>
+    <p class="clear-record" id="clearRecord">화살표 40개 · 부딪힘 0번</p>
+    <p class="clear-shape" id="clearShape">왕관 모양 · 20×20</p>
+    <p class="smp-clear-note">이 느낌이 기준으로 좋은지 알려 주세요</p>
+    <div class="smp-clear-next">
+      <button class="btn ghost" id="btnClearAgain">이 판 다시하기</button>
+      <button class="btn primary" id="btnClearNext">다음 단계</button>
+    </div>
+  </div>
+</div>
+
+<noscript><div class="noscript">화살표 퍼즐을 즐기려면 자바스크립트를 켜 주세요.</div></noscript>
+
+<script src="js/samples-data.js?v=20261214a" defer></script>
+<script src="js/audio.js?v=20261213a" defer></script>
+<script src="js/samples.js?v=20261214a" defer></script>
+</body>
+</html>
