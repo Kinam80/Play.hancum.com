@@ -12,7 +12,7 @@
 (function (root) {
   'use strict';
 
-  var TOTAL = 240;
+  var TOTAL = 100;            /* 모드 하나에 들어 있는 스테이지 수 (이지·노멀·하드·헬 각 100) */
 
   /* ---------------------------------------------------------- 난수 */
   function makeRng(seed) {
@@ -647,12 +647,10 @@
     return true;
   }
 
-  /* ---------------------------------------------------------- 난이도 설계
-     스테이지 번호 하나로 목표가 정해지고, 1 → 240 동안 쉬워지는 구간이 없다.
-       · 1부터 '노멀': 화살표 12개, 시작부터 3개만 열려 있다 (25%).
-       · 40 → 120 '하드': 18 → 24개, 3개만 열림 (16.7% → 12.5%).
-       · 121 → 240 '헬': 25 → 30개, 2개만 열림 (8% → 6.7%).
-     사슬 깊이(막는 관계)는 5 → 9 → 14 → 20으로만 깊어진다.
+  /* ---------------------------------------------------------- (옛) 240스테이지 난이도
+     2026-12-14 에 모드별 1~100스테이지(위 MODES)로 바뀌었다. 아래 TIERS·CURVE·buildStage 는
+     모드 개편 전의 한 줄짜리 240스테이지 사슬 빌더로, 이제 게임 화면은 쓰지 않는다
+     (buildBenchmark 의 plain 경로와 옛 판을 다시 빚어 볼 때만 남겨 둔다).
      ------------------------------------------------------------------ */
   var TIERS = [
     {
@@ -1295,13 +1293,6 @@
   /* ---------------------------------------------------------- 스테이지 공개 */
   var cache = {};
 
-  /* 스테이지별 씨앗 번호(ATTEMPT)와, 그 번호로 만든 판의 실제 값(STATS: 화살표·열린 수·사슬 깊이).
-     240판을 모두 돌려 목표에 맞는 판을 미리 찾아 둔 표다. 실행할 때는 이 번호로 한 번만
-     만들면 되므로 빠르고, STATS 와 대조해 표에 적힌 판 그대로인지 확인한다.
-     STATS 덕분에 난이도 곡선(CURVE)은 '의도한 목표'로만 쓰이고, 실제 판의 값은 표가 정한다. */
-    var ATTEMPT = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 2, 2, 0, 0, 0, 0, 8, 3, 1, 0, 6, 1, 9, 8, 2, 4, 0, 0, 0, 0, 2, 1, 4, 1, 4, 0, 0, 5, 11, 4, 0, 0, 0, 0, 1, 3, 4, 8, 4, 7, 7, 4, 9, 0, 0, 0, 7, 93, 2, 72, 35, 53, 66, 326, 24, 65, 31, 6, 5, 206, 90, 65, 178, 450, 94, 46, 70, 78, 7, 393, 278, 13, 431, 278, 429, 250, 114, 114, 124, 59, 800, 117, 30, 52, 76, 637, 284, 6, 64, 21, 77, 18, 62, 14, 87, 8, 24, 37, 28, 81, 89, 392, 180, 68, 96, 102, 33, 1, 141, 89, 29, 73, 56, 127, 89, 67, 73, 24, 62, 213, 199, 171, 101, 77, 36, 164, 2, 6, 38, 5, 28, 0, 27, 8, 119, 1, 13, 12, 7, 38, 45, 126, 97, 177, 88, 18, 133, 8, 54, 17, 34, 8, 10, 79, 96, 69, 63, 60, 24, 6, 77, 18, 50, 8, 79, 250, 17, 0, 35, 66, 55, 91, 83, 12, 88, 34, 21, 18, 74, 0, 31, 138, 27, 18, 22, 49, 3, 39, 45, 39, 5, 133, 18, 30, 124, 505, 49, 9, 580, 107, 71, 29, 240, 166, 267, 258, 136, 16, 21, 6, 36, 10, 5, 42, 72, 58, 35, 32, 83, 22, 53, 18, 52, 156, 9, 46, 16];
-    var STATS = [[12,3,5], [12,3,5], [12,3,6], [12,3,6], [13,3,6], [13,3,6], [13,3,6], [13,3,6], [13,3,6], [13,3,6], [14,3,6], [14,3,7], [14,3,7], [14,3,7], [14,3,7], [14,3,7], [14,3,7], [15,3,7], [15,3,8], [15,3,8], [15,3,8], [15,3,8], [15,3,8], [16,3,8], [16,3,8], [16,3,8], [16,3,8], [16,3,8], [16,3,8], [16,3,8], [17,3,8], [17,3,9], [17,3,9], [17,3,9], [17,3,9], [17,3,9], [18,3,9], [18,3,9], [18,3,9], [18,3,9], [19,3,9], [19,3,9], [19,3,9], [19,3,9], [19,3,10], [19,3,10], [19,3,10], [19,3,10], [20,3,10], [20,3,10], [20,3,10], [20,3,10], [20,3,10], [20,3,10], [20,3,11], [20,3,11], [20,3,11], [20,3,11], [20,3,11], [20,3,11], [20,3,11], [20,3,11], [20,3,11], [20,3,11], [21,3,11], [21,3,11], [21,3,11], [21,3,11], [21,3,11], [21,3,11], [21,3,11], [21,3,11], [21,3,12], [21,3,12], [21,3,12], [21,3,12], [21,3,12], [21,3,12], [21,3,12], [21,3,12], [21,3,12], [22,3,12], [22,3,12], [22,3,12], [22,3,12], [22,3,12], [22,3,12], [22,3,12], [22,3,12], [22,3,12], [22,3,12], [22,3,12], [22,3,13], [22,3,13], [22,3,13], [22,3,13], [22,3,13], [22,3,13], [22,3,13], [23,3,13], [23,3,13], [23,3,13], [23,3,13], [23,3,13], [23,3,13], [23,3,13], [23,3,13], [23,3,13], [23,3,13], [23,3,14], [23,3,14], [23,3,14], [24,3,14], [24,3,14], [24,3,14], [24,3,14], [24,3,14], [24,3,14], [24,3,14], [24,3,14], [25,2,15], [25,2,16], [25,2,16], [25,2,16], [25,2,16], [25,2,16], [25,2,16], [25,2,16], [25,2,16], [25,2,16], [25,2,16], [25,2,16], [26,2,16], [26,2,16], [26,2,16], [26,2,16], [26,2,17], [26,2,17], [26,2,17], [26,2,17], [26,2,17], [26,2,17], [26,2,17], [26,2,17], [26,2,17], [26,2,17], [26,2,17], [26,2,17], [26,2,17], [26,2,17], [26,2,17], [26,2,17], [26,2,17], [26,2,17], [26,2,17], [26,2,17], [27,2,17], [27,2,17], [27,2,17], [27,2,17], [27,2,17], [27,2,17], [27,2,17], [27,2,17], [27,2,17], [27,2,18], [27,2,18], [27,2,18], [27,2,18], [27,2,18], [27,2,18], [27,2,18], [27,2,18], [27,2,18], [27,2,18], [27,2,18], [27,2,18], [27,2,18], [27,2,18], [27,2,18], [28,2,18], [28,2,18], [28,2,18], [28,2,18], [28,2,18], [28,2,18], [28,2,18], [28,2,18], [28,2,18], [28,2,18], [28,2,18], [28,2,18], [28,2,18], [28,2,18], [28,2,18], [28,2,19], [28,2,19], [28,2,19], [28,2,19], [28,2,19], [28,2,19], [28,2,19], [28,2,19], [28,2,19], [29,2,19], [29,2,19], [29,2,19], [29,2,19], [29,2,19], [29,2,19], [29,2,19], [29,2,19], [29,2,19], [29,2,19], [29,2,19], [29,2,19], [29,2,19], [29,2,19], [29,2,19], [29,2,19], [29,2,19], [29,2,19], [29,2,19], [29,2,19], [29,2,19], [29,2,19], [29,2,20], [29,2,20], [30,2,20], [30,2,20], [30,2,20], [30,2,20], [30,2,20], [30,2,20], [30,2,20], [30,2,20], [30,2,20], [30,2,20], [30,2,20], [30,2,20]];
-
   function attachRayKeys(st) {
     for (var i = 0; i < st.arrows.length; i++) {
       var key = {};
@@ -1321,48 +1312,169 @@
     return err;
   }
 
-  function generate(n) {
+  /* ---------------------------------------------------------- 네 가지 모드
+     불보라님이 정한 기준(2026-12-14 확정): 모드마다 1~100 스테이지, 시작 난이도는
+     이지 40 · 노멀 60 · 하드 80 · 헬 100 화살표.
+       · 화살표 수는 1 → 100 스테이지 동안 한 번도 줄지 않고 조금씩 는다.
+       · 처음 열린 화살표 수는 모드마다 고정 — 화살표가 늘수록 열린 비율이 떨어져
+         같은 판에서도 점점 빽빽해진다.
+       · 막힘 깊이 목표는 화살표 수 ÷ 열린 수 근처로 잡는다(빌더가 그 근처로 빚는다).
+     판 크기는 휴대폰 390px에서 읽히는 상한인 32×32까지만 쓴다.
+     ------------------------------------------------------------------ */
+  var MODES = [
+    {
+      id: 'easy', name: '이지', en: 'Easy', emoji: '🟢', accent: '#3FA96B',
+      arrows: [40, 58], size: [20, 22], free: 5, freeRatio: 0.13, depth: [9, 12],
+      maxLen: 3, kinds: { straight: 3, L: 7, S: 4, U: 1, stair: 2 },
+      shapes: ['heart', 'round', 'square', 'house', 'hexagon', 'crown', 'apple', 'diamond']
+    },
+    {
+      id: 'normal', name: '노멀', en: 'Normal', emoji: '🟡', accent: '#D9A441',
+      arrows: [60, 78], size: [24, 26], free: 5, freeRatio: 0.10, depth: [13, 16],
+      maxLen: 3, kinds: { straight: 2, L: 7, S: 4, U: 1, stair: 2 },
+      shapes: ['round', 'crown', 'hexagon', 'heart', 'house', 'square', 'apple']
+    },
+    {
+      id: 'hard', name: '하드', en: 'Hard', emoji: '🟠', accent: '#E08A3C',
+      arrows: [80, 98], size: [28, 30], free: 6, freeRatio: 0.085, depth: [18, 21],
+      maxLen: 3, kinds: { straight: 2, L: 7, S: 4, U: 1, stair: 2 },
+      shapes: ['hexagon', 'crown', 'square', 'round', 'house', 'heart']
+    },
+    {
+      id: 'hell', name: '헬', en: 'Hell', emoji: '🔴', accent: '#D4483F',
+      arrows: [100, 114], size: [32, 32], free: 6, freeRatio: 0.07, depth: [25, 28],
+      maxLen: 3, kinds: { straight: 2, L: 7, S: 4, U: 1, stair: 2 },
+      shapes: ['crown', 'square', 'hexagon', 'round', 'house', 'heart']
+    }
+  ];
+
+  function modeIndex(id) {
+    if (typeof id === 'number') return Math.max(0, Math.min(MODES.length - 1, id | 0));
+    for (var i = 0; i < MODES.length; i++) if (MODES[i].id === id) return i;
+    return 0;
+  }
+
+  /* 모드·스테이지 번호 → 그 판의 목표(빌더와 미리 빚기가 같은 값을 쓴다) */
+  function specFor(mode, n) {
+    var mi = modeIndex(mode), m = MODES[mi];
     n = Math.max(1, Math.min(TOTAL, n | 0));
-    if (cache[n]) return cache[n];
+    var t = (n - 1) / Math.max(1, TOTAL - 1);
+    function at(pair) { return Math.round(pair[0] + (pair[1] - pair[0]) * t); }
+    var arrows = at(m.arrows), depthT = at(m.depth);
+    return {
+      mode: m.id, mi: mi, n: n,
+      arrows: arrows, free: m.free, freeMaxRatio: m.freeRatio,
+      depth: depthT + 22, depthTarget: depthT,
+      size: at(m.size), seed: 5000 + mi * 1000 + n * 131, attempt: 0,
+      shapes: [m.shapes[(n - 1) % m.shapes.length]],
+      maxLen: m.maxLen, kinds: m.kinds
+    };
+  }
 
-    var ctx = targetsFor(n);
-    var best = null, bestErr = 1e9;
-    var first = ATTEMPT[n - 1];
-    var need = STATS[n - 1] || null;
-    var order = [];
-    if (typeof first === 'number' && first >= 0) order.push(first);
-    for (var a0 = 0; a0 < 14; a0++) if (a0 !== first) order.push(a0);
+  /* ---------------------------------------------------------- 미리 빚은 판 읽기
+     판은 빌드할 때 한 번 빚어(js/stages-*.js) 두고, 화면에서는 글자만 풀어
+     그린다. 화살표 하나는 글자 4~6개로 적는다.
+       [걸음 수][머리 x][머리 y][방향][뒤로 걷는 방향 …]  (36진 글자)
+     ------------------------------------------------------------------ */
+  var B36 = '0123456789abcdefghijklmnopqrstuvwxyz';
+  function b36(c) { return B36.indexOf(c); }
+  function n36(v) { return B36.charAt(v); }
 
-    for (var oi = 0; oi < order.length; oi++) {
-      var attempt = order[oi];
-      var st = buildStage(n, attempt);
-      if (st.arrows.length < 4) continue;
-      attachRayKeys(st);
-      if (!solvable(st)) continue;
-      var m = metrics(st);
-      if (m.free < 1) continue;
-      st.stats = m;
-      var bentRatio = st.arrows.length ? st.bentCount / st.arrows.length : 0;
-      var err = stageError(m, bentRatio, ctx);
-      if (err < bestErr) { bestErr = err; best = st; }
-      /* 표에 적어 둔 씨앗으로 만든 판이면 그대로 쓴다 (난이도가 단조롭게 오르도록) */
-      if (oi === 0 && need && m.arrows === need[0] && m.free === need[1] &&
-          Math.abs(m.depth - need[2]) <= 1) break;
-      if (m.free === ctx.free && m.arrows === ctx.arrows && m.depth === ctx.depth) break;
+  function encodeStage(st) {
+    var out = st.w + '/' + st.shape + '/';
+    for (var i = 0; i < st.arrows.length; i++) {
+      var a = st.arrows[i], c = a.cells, head = c[c.length - 1];
+      var part = n36(c.length - 1) + n36(head[0]) + n36(head[1]) + n36(dirIndex(a.dir));
+      for (var k = c.length - 2; k >= 0; k--) {
+        part += n36(dirIndex([c[k][0] - c[k + 1][0], c[k][1] - c[k + 1][1]]));
+      }
+      out += part;
     }
+    return out;
+  }
 
-    if (!best) {
-      best = buildStage(n, 999);
-      attachRayKeys(best);
-      best.stats = metrics(best);
+  function dirIndex(d) {
+    for (var i = 0; i < BDIR.length; i++) if (BDIR[i][0] === d[0] && BDIR[i][1] === d[1]) return i;
+    return 0;
+  }
+
+  /* 한 스테이지 기록 "격자/모양/글자" → 판 한 개 */
+  function decodeStage(rec, spec) {
+    var a1 = rec.indexOf('/'), a2 = rec.indexOf('/', a1 + 1);
+    var w = parseInt(rec.slice(0, a1), 10), h = w;
+    var shape = rec.slice(a1 + 1, a2), body = rec.slice(a2 + 1);
+    var mk = maskOf(shape, w, h);
+    var occ = new Int16Array(w * h); occ.fill(-1);
+    var arrows = [], p = 0;
+    while (p + 3 < body.length) {
+      var steps = b36(body.charAt(p)), hx = b36(body.charAt(p + 1)),
+          hy = b36(body.charAt(p + 2)), di = b36(body.charAt(p + 3));
+      p += 4;
+      var cells = [[hx, hy]];
+      for (var s = 0; s < steps; s++) {
+        var d = BDIR[b36(body.charAt(p))]; p++;
+        var prev = cells[0];
+        cells.unshift([prev[0] + d[0], prev[1] + d[1]]);
+      }
+      var id = arrows.length;
+      for (var c = 0; c < cells.length; c++) occ[cells[c][1] * w + cells[c][0]] = id;
+      arrows.push({
+        id: id, cells: cells, dir: BDIR[di].slice(),
+        ray: rayCells(cells, BDIR[di], w, h), blocks: [], depth: 0, bent: !straightPath(cells)
+      });
     }
-    best.n = n;
-    best.target = ctx;
-    best.bentRatio = best.arrows.length ? best.bentCount / best.arrows.length : 0;
-    assignColors(best, makeRng(n * 31 + 7));
-    best.tierName = TIERS[tierOf(n)].name;
-    cache[n] = best;
-    return best;
+    var st = {
+      n: spec.n, mode: spec.mode, w: w, h: h, shape: shape, mask: mk.mask, mk: mk,
+      occ: occ, arrows: arrows, tier: { seg: [1, 3], maxLen: spec.maxLen, kinds: spec.kinds, shapes: spec.shapes },
+      kindNames: [], freeSet: [], freeCount: 0, depthMax: 0, bentCount: 0
+    };
+    hydrate(st);
+    return st;
+  }
+
+  /* 글자에서 푼 판에 렌더·조작에 필요한 값을 채운다 */
+  function hydrate(st) {
+    attachRayKeys(st);
+    refreshFree(st);
+    st.depthMax = depthOf(st);
+    st.bentCount = 0;
+    for (var i = 0; i < st.arrows.length; i++) if (st.arrows[i].bent) st.bentCount++;
+    st.stats = metrics(st);
+    return st;
+  }
+
+  function stageRecord(mode, n) {
+    var all = (typeof window !== 'undefined' && window.AP_STAGES) ? window.AP_STAGES : root.AP_STAGES;
+    var list = all && all[MODES[modeIndex(mode)].id];
+    return (list && list[n - 1]) || null;
+  }
+
+  function generate(mode, n) {
+    /* 예전 호출 generate(n) 도 받아 준다 */
+    if (typeof mode === 'number' && n === undefined) { n = mode; mode = 0; }
+    var mi = modeIndex(mode);
+    n = Math.max(1, Math.min(TOTAL, n | 0));
+    var key = mi + ':' + n;
+    if (cache[key]) return cache[key];
+
+    var spec = specFor(mi, n);
+    var rec = stageRecord(mi, n);
+    var st;
+    if (rec) {
+      st = decodeStage(rec, spec);
+    } else {
+      /* 미리 빚은 판이 없으면(개발 중) 그 자리에서 빚는다 — 느리지만 같은 판이 나온다 */
+      st = pickBenchmark(spec, 1);
+      st.n = n; st.mode = spec.mode; st.tierName = MODES[mi].name;
+      assignColors(st, makeRng(((spec.seed * 131 + 5) >>> 0)));
+    }
+    st.n = n;
+    st.mode = spec.mode;
+    st.tierName = MODES[mi].name;
+    st.stats = metrics(st);
+    if (rec) assignColors(st, makeRng(((mi + 1) * 7919 + n * 131 + 11) >>> 0));
+    cache[key] = st;
+    return st;
   }
 
   /* ==================================================================
@@ -1371,8 +1483,8 @@
      spec = { arrows, free, depth, size, bent, seg, maxLen, kinds, shapes, seed }
      · arrows : 화살표 수        · free   : 처음부터 빠져나갈 수 있는 수
      · depth  : 가장 긴 사숨 깊이  · size   : 판 한 변의 칸 수
-     samples.html 의 네 기준 판을 미리 빚을 때 쓰고, 나중에 240스테이지 전체를
-     새 기준으로 다시 빚을 때도 같은 길을 쓴다. (실행 중에는 쓰지 않는다)
+     samples.html 의 네 기준 판과 4모드 400스테이지(js/stages-*.js)를 미리 빚을 때
+     쓰는 길이다. 빚는 도구는 tools/bake-stages.py. (게임 실행 중에는 쓰지 않는다)
      ================================================================== */
   var BENCH_KINDS = { straight: 2, L: 7, S: 4, U: 1, stair: 2 };
   var BENCH_SHAPES = ['square', 'round', 'hexagon', 'crown', 'diamond', 'heart', 'star', 'house'];
@@ -1942,6 +2054,12 @@
 
   var API = {
     TOTAL: TOTAL,
+    MODES: MODES,
+    modeIndex: modeIndex,
+    specFor: specFor,
+    encodeStage: encodeStage,
+    decodeStage: decodeStage,
+    hydrate: hydrate,
     PALETTE: PALETTE,
     ART: ART,
     SHAPE_NAME: SHAPE_NAME,

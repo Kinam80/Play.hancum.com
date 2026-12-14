@@ -46,7 +46,7 @@
     'arrow-puzzle': {
       path: '/games/arrow-puzzle/',
       title: '화살표 퍼즐 — 꼬불꼬불 화살표를 빼내는 퍼즐',
-      text: '판에 얽힌 화살표를 눌러 스르르 빼내는 힐링 퍼즐, 240 스테이지 같이 풀어 봐요!'
+      text: '판에 얽힌 화살표를 눌러 스르르 빼내는 힐링 퍼즐, 이지·노멀·하드·헬 400 스테이지 같이 풀어 봐요!'
     },
     watermelon: {
       path: '/games/watermelon/',

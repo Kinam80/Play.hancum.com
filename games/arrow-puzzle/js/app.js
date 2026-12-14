@@ -11,9 +11,9 @@
 
   var cv, ctx, wrap;
   var elHudStage, elHudChapter, elHudLeft, elHudMiss, elHudMissWrap;
-  var elTip, elFit, elToast, elLive, elPill, elPraise;
+  var elTip, elFit, elToast, elLive, elPill, elPraise, elModeBtn, elModeName, elModeDot;
   var btnList, btnHint, btnUndo, btnRestart, btnSound, btnFit, hintCount;
-  var sheet, sheetScrim, sheetList, chapterStrip, clearCount, btnCloseSheet;
+  var sheet, sheetScrim, sheetList, chapterStrip, clearCount, btnCloseSheet, sheetTotal;
   var clearScrim, clearStage, clearStars, clearRecord, clearShape, clearEyebrow;
   var btnNext, btnClearAgain, btnClearList;
 
@@ -21,9 +21,12 @@
 
   var HINT_MAX = 3;              /* 스테이지마다 쓸 수 있는 힌트 횟수 */
   /* 판이 바뀌면(난이도 개편) 예전에 저장한 '판 도중' 기록은 버린다 — 화살표 자리가 달라졌으므로 */
-  var BOARD_SIG = 'ap240-20261214';
+  var BOARD_SIG = 'ap400-20261214a';
+  var DATA_V = '20261214c';      /* 미리 빚은 판 파일 캐시 무효화 */
+  var DATA_LOADING = {};         /* 모드별 판 파일 로딩 상태 */
 
   var S = {
+    mode: 'easy',
     n: 1,
     stage: null,
     occ: null,
@@ -464,28 +467,70 @@
   }
 
   function updateHud() {
+    var mode = APGen.MODES[APGen.modeIndex(S.mode)];
     elHudStage.textContent = S.n;
-    elHudChapter.textContent = (S.stage && S.stage.tierName ? S.stage.tierName : '') + ' · ' + (S.stage ? (APGen.SHAPE_NAME[S.stage.shape] || '') : '');
+    elHudChapter.textContent = S.stage ? ((APGen.SHAPE_NAME[S.stage.shape] || '') + ' 모양') : '';
+    if (elModeName) elModeName.textContent = mode.name;
+    if (elModeBtn) {
+      elModeBtn.dataset.mode = mode.id;
+      elModeBtn.setAttribute('aria-label', mode.name + ' 모드 · 스테이지 ' + S.n + ' / ' + APGen.TOTAL + ' — 탭하여 모드 바꾸기');
+    }
+    if (elModeDot) elModeDot.style.background = mode.accent;
     elHudLeft.textContent = remaining();
     elHudMiss.textContent = S.mistakes;
     elHudMissWrap.classList.toggle('zero', S.mistakes === 0);
     btnUndo.disabled = S.removed.length === 0;
   }
 
-  /* ---------------------------------------------------------- 판 열기 */
-  function loadStage(n, keepRemoved) {
-    S.n = clamp(n, 1, APGen.TOTAL);
-    S.stage = APGen.generate(S.n);
+  /* ---------------------------------------------------------- 판 열기
+     판은 모드별 파일(js/stages-이지.js …)에 미리 빚어 두었다. 그 모드를 처음 열 때
+     파일을 한 번 받아 두면, 그 뒤로는 스테이지를 넘길 때마다 1ms 남짓에 뜬다. */
+  var DATA_TRIED = {};
+
+  function hasModeData(mode) {
+    return !!(window.AP_STAGES && window.AP_STAGES[mode] && window.AP_STAGES[mode].length);
+  }
+
+  function ensureModeData(mode, cb) {
+    if (DATA_LOADING[mode]) { DATA_LOADING[mode].push(cb); return; }
+    DATA_LOADING[mode] = [cb];
+    var sc = document.createElement('script');
+    sc.src = 'js/stages-' + mode + '.js?v=' + DATA_V;
+    sc.async = true;
+    sc.onload = sc.onerror = function () {
+      var list = DATA_LOADING[mode] || [];
+      DATA_LOADING[mode] = null;
+      for (var i = 0; i < list.length; i++) list[i]();
+    };
+    document.head.appendChild(sc);
+  }
+
+  function loadStage(n, keepRemoved, mode) {
+    var mi = APGen.modeIndex(mode || S.mode);
+    var wantMode = APGen.MODES[mi].id;
+    n = clamp(n, 1, APGen.TOTAL);
+
+    if (!hasModeData(wantMode) && !DATA_TRIED[wantMode]) {
+      DATA_TRIED[wantMode] = true;
+      elTip.classList.remove('gone');
+      elTip.textContent = '판을 준비하는 중…';
+      ensureModeData(wantMode, function () { loadStage(n, keepRemoved, wantMode); });
+      return;
+    }
+
+    S.mode = wantMode;
+    S.n = n;
+    S.stage = APGen.generate(S.mode, S.n);
     resetState();
     if (keepRemoved && keepRemoved.board !== BOARD_SIG) keepRemoved = null;   /* 예전 판의 기록 */
-    if (keepRemoved && keepRemoved.n === S.n && keepRemoved.removed && keepRemoved.removed.length) {
+    if (keepRemoved && keepRemoved.mode === S.mode && keepRemoved.n === S.n && keepRemoved.removed && keepRemoved.removed.length) {
       applyRemoved(keepRemoved.removed);
       S.mistakes = keepRemoved.mistakes || 0;
       S.taps = keepRemoved.taps || 0;
       updateHud();
     }
     /* 판 도중 저장본이면 남은 힌트 횟수도 그대로 이어진다 */
-    if (keepRemoved && keepRemoved.n === S.n && typeof keepRemoved.hintsLeft === 'number') {
+    if (keepRemoved && keepRemoved.mode === S.mode && keepRemoved.n === S.n && typeof keepRemoved.hintsLeft === 'number') {
       S.hintsLeft = clamp(keepRemoved.hintsLeft, 0, HINT_MAX);
       refreshHintButton();
     }
@@ -498,29 +543,54 @@
 
   function saveProgress() {
     var s = APStore.get();
-    s.current = S.n;
-    s.unlocked = Math.max(s.unlocked || 1, S.n);
-    s.inProgress = { n: S.n, removed: S.removed.slice(), mistakes: S.mistakes, taps: S.taps,
-                     hintsLeft: S.hintsLeft, board: BOARD_SIG };
+    var m = APStore.mode(S.mode);
+    m.current = S.n;
+    m.unlocked = Math.max(m.unlocked || 1, S.n);
+    s.mode = S.mode;
+    s.inProgress = { mode: S.mode, n: S.n, removed: S.removed.slice(), mistakes: S.mistakes,
+                     taps: S.taps, hintsLeft: S.hintsLeft, board: BOARD_SIG };
     APStore.save(s);
   }
 
   /* ---------------------------------------------------------- 조작 */
+  /* 누른 자리에서 가장 가까운 화살표를 넉넉히 잡는다 (390px 화면에서 32칸 판은
+     한 칸이 11px 남짓이라, 손가락이 조금 빗나가도 화살표를 놓치지 않게 20px까지
+     봐 준다). 비슷한 거리에 열린 화살표와 막힌 화살표가 함께 있으면 열린 쪽을
+     고른다 — 빽빽한 판에서 이웃 화살표가 반 칸 안에 있어서, 겨우 몇 px 빗나간
+     손가락이 엉뚱한 막힌 화살표를 찍는 일을 막는다. (어느 화살표가 열렸는지는
+     화면에 드러나지 않으므로, 이 선택이 답을 알려 주는 것은 아니다.) */
   function pickArrow(u) {
-    var best = -1, bestD = 1e9;
+    var v = view();
+    var tol = clamp(20 / v.k, 0.62, 1.35);
+    var tol2 = tol * tol;
+    var near = [];
+    var bestAny = -1, bestAnyD = 1e9;
     for (var id = 0; id < S.stage.arrows.length; id++) {
       if (!S.alive[id] || S.anims[id]) continue;
       var pts = S.tracks[id].pts;
       var core = S.tracks[id].coreLen;
       var cum = S.tracks[id].cum;
+      var d2 = 1e9;
       for (var i = 0; i < pts.length; i += 2) {
         if (cum[i] > core) break;
         var dx = pts[i].x - u.x, dy = pts[i].y - u.y;
         var d = dx * dx + dy * dy;
-        if (d < bestD) { bestD = d; best = id; }
+        if (d < d2) d2 = d;
       }
+      if (d2 > tol2) continue;
+      near.push([id, d2]);
+      if (d2 < bestAnyD) { bestAnyD = d2; bestAny = id; }
     }
-    return bestD <= 0.36 ? best : -1;   /* 0.6 칸 안쪽 */
+    if (bestAny < 0) return -1;
+
+    var tie = Math.pow(Math.sqrt(bestAnyD) + 0.75, 2);   /* 한 칸 안쪽이면 같은 자리로 본다 */
+    var bestFree = -1, bestFreeD = 1e9;
+    for (var k = 0; k < near.length; k++) {
+      if (near[k][1] > tie) continue;
+      if (!isFree(near[k][0])) continue;
+      if (near[k][1] < bestFreeD) { bestFreeD = near[k][1]; bestFree = near[k][0]; }
+    }
+    return bestFree >= 0 ? bestFree : bestAny;
   }
 
   function isFree(id) {
@@ -685,120 +755,159 @@
     return 1;
   }
 
+  function modeAt(i) { return APGen.MODES[Math.max(0, Math.min(APGen.MODES.length - 1, i))]; }
+  function modeOf() { return modeAt(APGen.modeIndex(S.mode)); }
+  function isModeEnd() { return S.n >= APGen.TOTAL; }
+  function nextMode() {
+    var i = APGen.modeIndex(S.mode) + 1;
+    return i < APGen.MODES.length ? APGen.MODES[i] : null;
+  }
+
   function showClear() {
     var st = S.stage;
     var stars = starsFor(S.mistakes);
     var s = APStore.get();
-    var prev = s.cleared[String(S.n)];
+    var m = APStore.mode(S.mode);
+    var prev = m.cleared[String(S.n)];
     var bestStars = Math.max(stars, prev ? (prev.stars || 0) : 0);
-    s.cleared[String(S.n)] = { stars: bestStars, taps: S.taps, mistakes: S.mistakes };
-    s.unlocked = Math.max(s.unlocked || 1, Math.min(APGen.TOTAL, S.n + 1));
-    s.current = Math.min(APGen.TOTAL, S.n + 1);
+    m.cleared[String(S.n)] = { stars: bestStars, taps: S.taps, mistakes: S.mistakes };
+    m.unlocked = Math.max(m.unlocked || 1, Math.min(APGen.TOTAL, S.n + 1));
+    m.current = Math.min(APGen.TOTAL, S.n + 1);
+    s.mode = S.mode;
     s.plays = (s.plays || 0) + 1;
-    s.inProgress = { n: s.current, removed: [], mistakes: 0, taps: 0, hintsLeft: HINT_MAX, board: BOARD_SIG };
+    s.inProgress = { mode: S.mode, n: m.current, removed: [], mistakes: 0, taps: 0,
+                     hintsLeft: HINT_MAX, board: BOARD_SIG };
     APStore.save(s);
 
+    var nm = nextMode();
     clearStage.textContent = S.n;
-    clearEyebrow.textContent = S.n >= APGen.TOTAL ? 'ALL CLEAR' : 'STAGE CLEAR';
+    clearEyebrow.textContent = isModeEnd() ? (nm ? 'MODE CLEAR' : 'ALL CLEAR') : 'STAGE CLEAR';
     clearStars.innerHTML = [0, 1, 2].map(function (i) {
       return '<i class="' + (i < stars ? 'on' : '') + '"></i>';
     }).join('');
     clearRecord.textContent = '화살표 ' + st.arrows.length + '개 · 부딪힘 ' + S.mistakes + '번';
-    clearShape.textContent = (st.tierName || '') + ' · ' + (APGen.SHAPE_NAME[st.shape] || '') + ' 모양';
-    btnNext.textContent = S.n >= APGen.TOTAL ? '처음부터' : '다음 스테이지';
+    clearShape.textContent = modeOf().name + ' · ' + (APGen.SHAPE_NAME[st.shape] || '') + ' 모양';
+    btnNext.textContent = isModeEnd() ? (nm ? nm.name + ' 시작' : '처음부터') : '다음 스테이지';
     clearPraise();
     clearScrim.hidden = false;
     confettiBurst(96);
     if (window.APSfx) APSfx.clear();
-    announce('스테이지 ' + S.n + ' 완료. 별 ' + stars + '개.');
+    announce(modeOf().name + ' 스테이지 ' + S.n + ' 완료. 별 ' + stars + '개.');
   }
 
   function clearPraise() {
     if (!elPraise) return;
     var stars = starsFor(S.mistakes);
-    elPraise.textContent = S.n >= APGen.TOTAL ? '모든 판을 다 뺐어요!' :
-      (stars === 3 ? '깔끔해요!' : (stars === 2 ? '멋져요!' : '좋아요!'));
+    var nm = nextMode();
+    elPraise.textContent = isModeEnd()
+      ? (nm ? modeOf().name + ' 모드 완료! 다음은 ' + nm.name + ' 모드예요.'
+            : '네 모드 모든 판을 다 뺐어요!')
+      : (stars === 3 ? '깔끔해요!' : (stars === 2 ? '멋져요!' : '좋아요!'));
   }
 
   function closeClear() { clearScrim.hidden = true; }
 
   function goNext() {
     closeClear();
-    if (S.n >= APGen.TOTAL) loadStage(1);
-    else loadStage(S.n + 1);
+    if (!isModeEnd()) { loadStage(S.n + 1, null, S.mode); return; }
+    var nm = nextMode();
+    if (nm) loadStage(1, null, nm.id);
+    else loadStage(1, null, APGen.MODES[0].id);
+  }
+
+  /* 모드 바꾸기 — 그 모드에서 마지막에 보던 스테이지로 (처음이면 1) */
+  function switchMode(modeId) {
+    if (modeId === S.mode) return;
+    var m = APStore.mode(modeId);
+    loadStage(m.current || 1, null, modeId);
+    var md = APGen.MODES[APGen.modeIndex(modeId)];
+    toast(md.name + ' 모드 · 스테이지 ' + (m.current || 1));
   }
 
   /* ---------------------------------------------------------- 목록 시트 */
+  var sheetMode = 0;
+
   function buildSheet() {
     if (chapterStrip.childElementCount) return;
     chapterStrip.innerHTML = '';
-    APGen.TIERS.forEach(function (t, i) {
+    APGen.MODES.forEach(function (m, i) {
       var b = document.createElement('button');
       b.type = 'button';
       b.className = 'chapter-btn';
+      b.dataset.mode = m.id;
       b.setAttribute('role', 'tab');
       b.setAttribute('aria-selected', i === 0 ? 'true' : 'false');
-      b.innerHTML = t.name + '<small>' + t.from + '–' + t.to + '</small>';
-      b.addEventListener('click', function () { selectChapter(i); });
+      b.innerHTML = '<i class="mode-dot" style="background:' + m.accent + '"></i>' +
+        '<span class="mode-name">' + m.name + '</span><small>1–' + APGen.TOTAL + '</small>';
+      b.addEventListener('click', function () { selectMode(i); });
       chapterStrip.appendChild(b);
     });
     sheetList.innerHTML = '';
-    APGen.TIERS.forEach(function (t, i) {
+    APGen.MODES.forEach(function (m, i) {
       var g = document.createElement('div');
       g.className = 'stage-grid';
-      g.dataset.chapter = i;
+      g.dataset.mode = m.id;
       g.hidden = i !== 0;
       sheetList.appendChild(g);
     });
   }
 
-  function selectChapter(i) {
+  function selectMode(i) {
+    sheetMode = i;
     var btns = chapterStrip.querySelectorAll('.chapter-btn');
     for (var k = 0; k < btns.length; k++) btns[k].setAttribute('aria-selected', k === i ? 'true' : 'false');
     var grids = sheetList.querySelectorAll('.stage-grid');
-    for (var g = 0; g < grids.length; g++) grids[g].hidden = Number(grids[g].dataset.chapter) !== i;
+    for (var g = 0; g < grids.length; g++) grids[g].hidden = g !== i;
+    fillGrid(i);
     sheetList.scrollTop = 0;
+    var mode = APGen.MODES[i];
+    clearCount.textContent = APStore.clearedCount(mode.id);
+    if (sheetTotal) sheetTotal.textContent = '/ ' + APGen.TOTAL;
+  }
+
+  function fillGrid(i) {
+    var mode = APGen.MODES[i];
+    var g = sheetList.querySelectorAll('.stage-grid')[i];
+    if (!g) return;
+    g.innerHTML = '';
+    var unlocked = APStore.mode(mode.id).unlocked || 1;
+    for (var n = 1; n <= APGen.TOTAL; n++) {
+      (function (n) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'stage-btn';
+        var stars = APStore.stars(mode.id, n);
+        var locked = n > unlocked;
+        if (locked) b.classList.add('locked');
+        else if (stars) b.classList.add('cleared');
+        if (n === S.n && mode.id === S.mode) b.classList.add('current');
+        b.innerHTML = '<span>' + n + '</span>' +
+          '<span class="dots"><i class="' + (stars > 0 ? '' : 'off') + '"></i><i class="' + (stars > 1 ? '' : 'off') + '"></i><i class="' + (stars > 2 ? '' : 'off') + '"></i></span>';
+        b.setAttribute('aria-label', mode.name + ' 스테이지 ' + n + (locked ? ' (잠김)' : '') + (stars ? ', 별 ' + stars + '개' : ''));
+        if (!locked) {
+          b.addEventListener('click', function () {
+            closeSheet();
+            if (mode.id !== S.mode) loadStage(n, null, mode.id);
+            else loadStage(n);
+          });
+        }
+        g.appendChild(b);
+      })(n);
+    }
   }
 
   function fillSheet() {
     buildSheet();
-    var save = APStore.get();
-    var unlocked = save.unlocked || 1;
-    var grids = sheetList.querySelectorAll('.stage-grid');
-    APGen.TIERS.forEach(function (t, i) {
-      var g = grids[i];
-      g.innerHTML = '';
-      for (var n = t.from; n <= t.to; n++) {
-        (function (n) {
-          var b = document.createElement('button');
-          b.type = 'button';
-          b.className = 'stage-btn';
-          var stars = APStore.stars(n);
-          var locked = n > unlocked;
-          if (locked) b.classList.add('locked');
-          else if (stars) b.classList.add('cleared');
-          if (n === S.n) b.classList.add('current');
-          b.innerHTML = '<span>' + n + '</span>' +
-            '<span class="dots"><i class="' + (stars > 0 ? '' : 'off') + '"></i><i class="' + (stars > 1 ? '' : 'off') + '"></i><i class="' + (stars > 2 ? '' : 'off') + '"></i></span>';
-          b.setAttribute('aria-label', '스테이지 ' + n + (locked ? ' (잠김)' : '') + (stars ? ', 별 ' + stars + '개' : ''));
-          if (!locked) {
-            b.addEventListener('click', function () {
-              closeSheet();
-              loadStage(n);
-            });
-          }
-          g.appendChild(b);
-        })(n);
-      }
-    });
-    clearCount.textContent = APStore.clearedCount();
+    var cur = APGen.modeIndex(S.mode);
+    selectMode(cur);
+    var activeGrid = sheetList.querySelectorAll('.stage-grid')[cur];
+    clearCount.textContent = APStore.clearedCount(S.mode);
+    if (sheetTotal) sheetTotal.textContent = '/ ' + APGen.TOTAL;
+    return activeGrid;
   }
 
   function openSheet() {
-    fillSheet();
-    var cur = APGen.TIERS.findIndex(function (t) { return S.n >= t.from && S.n <= t.to; });
-    selectChapter(Math.max(0, cur));
-    var activeGrid = sheetList.querySelectorAll('.stage-grid')[Math.max(0, cur)];
+    var activeGrid = fillSheet();
     var curBtn = activeGrid && activeGrid.querySelector('.current');
     sheetScrim.hidden = false;
     sheet.hidden = false;
@@ -1028,6 +1137,7 @@
     cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
     btnList.addEventListener('click', openSheet);
+    if (elModeBtn) elModeBtn.addEventListener('click', openSheet);
     btnCloseSheet.addEventListener('click', closeSheet);
     sheetScrim.addEventListener('click', closeSheet);
     btnHint.addEventListener('click', useHint);
@@ -1080,6 +1190,8 @@
     clearRecord = $('clearRecord'); clearShape = $('clearShape'); clearEyebrow = $('clearEyebrow');
     btnNext = $('btnNext'); btnClearAgain = $('btnClearAgain'); btnClearList = $('btnClearList');
     elPill = $('microPill'); elPraise = $('clearPraise');
+    elModeBtn = $('btnMode'); elModeName = $('modeName'); elModeDot = $('modeDot');
+    sheetTotal = $('sheetTotal');
     fxCv = $('fxConfetti');
     if (fxCv) fxCtx = fxCv.getContext('2d');
     sizeFx();
@@ -1093,15 +1205,19 @@
       btnSound.classList.toggle('muted', S.muted);
       btnSound.setAttribute('aria-pressed', S.muted ? 'false' : 'true');
 
-      var n = save.current || 1;
       var keep = save.inProgress || null;
+      var modeId = (keep && keep.mode) || save.mode || 'easy';
+      var mi = APGen.modeIndex(modeId);
+      var n = APStore.mode(APGen.MODES[mi].id).current || 1;
       resize();
-      loadStage(n, keep);
+      loadStage(n, keep, APGen.MODES[mi].id);
       requestAnimationFrame(loop);
-      /* 미리 다음 판을 만들어 둔다 (넘어갈 때 즉시 뜨도록) */
+      /* 다른 모드 판 파일은 잠잠할 때 미리 받아 둔다 (모드 바꿀 때 바로 뜨도록) */
       setTimeout(function () {
-        if (S.n < APGen.TOTAL) APGen.generate(S.n + 1);
-      }, 900);
+        APGen.MODES.forEach(function (m) {
+          if (!hasModeData(m.id) && !DATA_TRIED[m.id]) ensureModeData(m.id, function () {});
+        });
+      }, 1400);
     });
   }
 
@@ -1145,7 +1261,11 @@
       return out;
     },
     stage: function () { return S.stage; },
-    load: function (n) { loadStage(n); }
+    load: function (n, mode) { loadStage(n, null, mode); },
+    mode: function () { return S.mode; },
+    switchMode: function (id) { switchMode(id); },
+    hasData: function (id) { return hasModeData(id); },
+    modeProgress: function (id) { return APStore.mode(id); }
   };
 
   if (document.readyState === 'loading') {
