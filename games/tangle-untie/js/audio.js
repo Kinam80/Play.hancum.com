@@ -121,6 +121,37 @@
       });
     },
 
+    /* 실이 풀려 사라질 때 — 사르르 감기는 숨소리 + 맑은 종소리 (가닥마다 살짝 늦게) */
+    vanish: function (count) {
+      if (muted || !ensure()) return;
+      var t = ctx.currentTime + 0.01;
+      var n = Math.max(1, Math.min(4, count || 1));
+
+      /* 사라지는 결 — 낮게 자른 잡음이 아래로 내려간다. 40ms 부풀림 */
+      var src = ctx.createBufferSource();
+      src.buffer = noiseBuf(0.24);
+      var lp = lowpass(900, 0.6);
+      lp.frequency.setValueAtTime(880, t);
+      lp.frequency.linearRampToValueAtTime(460, t + 0.2);
+      var g = ctx.createGain();
+      env(g, t, 0.05, 0.01, 0.16, 0.055);
+      src.connect(lp).connect(g).connect(master);
+      src.start(t); src.stop(t + 0.26);
+
+      for (var i = 0; i < n; i++) {
+        var at = t + i * 0.055;
+        [1046.5, 1568.0].forEach(function (f, j) {
+          var o = ctx.createOscillator();
+          o.type = 'sine';
+          o.frequency.value = f;
+          var og = ctx.createGain();
+          env(og, at + j * 0.07, 0.055, 0.015, 0.4, 0.06);
+          o.connect(og).connect(master);
+          o.start(at + j * 0.07); o.stop(at + j * 0.07 + 0.5);
+        });
+      }
+    },
+
     /* 판을 다 풀었을 때 — 네 음 아르페지오 */
     clear: function () {
       if (muted || !ensure()) return;
