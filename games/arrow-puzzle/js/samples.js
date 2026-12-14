@@ -581,13 +581,15 @@
   function buildTabs() {
     elTabs.innerHTML = '';
     BOARDS.forEach(function (d, i) {
+      /* 탭에는 그 판을 실제로 재 본 값(화살표 수·처음 열린 수)을 적는다 */
+      var m = measure(toBoard(d));
       var b = document.createElement('button');
       b.type = 'button';
       b.className = 'smp-tab';
       b.setAttribute('role', 'tab');
       b.style.setProperty('--tab-color', d.color);
       b.innerHTML = '<span class="smp-tab-name"><i class="smp-dot"></i>' + d.label.replace(' 시작', '') + '</span>' +
-        '<span class="smp-tab-num">' + d.arrows.length + '개 · ' + d.spec.free + '열림</span>';
+        '<span class="smp-tab-num">' + m.arrows + '개 · ' + m.free + '열림</span>';
       b.addEventListener('click', function () { loadBoard(i); });
       elTabs.appendChild(b);
     });
