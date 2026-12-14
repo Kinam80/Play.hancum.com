@@ -721,7 +721,7 @@
       im.onload = function () {
         art.img = im; art.ok = true;
         measureGemArt(art);
-        gemTints = {}; gemSprites = {}; gemSpriteN = 0; thumbGemSprites = {}; thumbGemCount = 0;
+        gemTints = {}; gemTintN = 0; gemSprites = {}; gemSpriteN = 0; thumbGemSprites = {}; thumbGemCount = 0;
         if (G && layers.gctx) drawAllGems();
         refreshGemChips();
       };
@@ -765,10 +765,13 @@
 
   var GEM_PX = CELL + GEM_PAD * 2;
   var gemTints = {};
-  /* 도안 색으로 다시 칠한 보석 그림 (칸 크기로 한 번만 만들어 캐시) */
+  var gemTintN = 0;
+  /* 도안 색으로 다시 칠한 보석 그림 (칸 크기로 한 번만 만들어 캐시).
+     도안을 여러 개 오가도 메모리가 쌓이지 않게 220색을 넘으면 비운다. */
   function gemPaint(hex) {
     var cv = gemTints[hex];
     if (cv) return cv;
+    if (gemTintN > 220) { gemTints = {}; gemTintN = 0; gemSprites = {}; gemSpriteN = 0; }
     cv = document.createElement('canvas');
     cv.width = cv.height = GEM_PX;
     gemTints[hex] = cv;
@@ -805,6 +808,7 @@
       d[i + 2] = o[2] + (255 - o[2]) * w;
     }
     c.putImageData(id, 0, 0);
+    gemTintN++;
     return cv;
   }
 
