@@ -1324,26 +1324,26 @@
   var MODES = [
     {
       id: 'easy', name: '이지', en: 'Easy', emoji: '🟢', accent: '#3FA96B',
-      arrows: [40, 58], size: [20, 22], free: 5, freeRatio: 0.13, depth: [9, 12],
-      maxLen: 3, kinds: { straight: 3, L: 7, S: 4, U: 1, stair: 2 },
+      arrows: [40, 56], size: [24, 30], free: 6, freeRatio: 0.13, depth: [8, 11], hardCap: 8,
+      maxLen: 6, minLen: 4, bodyCap: 24, kinds: { straight: 1, L: 6, S: 5, U: 1, stair: 3 },
       shapes: ['heart', 'round', 'square', 'house', 'hexagon', 'crown', 'apple', 'diamond']
     },
     {
       id: 'normal', name: '노멀', en: 'Normal', emoji: '🟡', accent: '#D9A441',
-      arrows: [60, 78], size: [24, 26], free: 5, freeRatio: 0.10, depth: [13, 16],
-      maxLen: 3, kinds: { straight: 2, L: 7, S: 4, U: 1, stair: 2 },
+      arrows: [60, 74], size: [28, 36], free: 6, freeRatio: 0.075, depth: [11, 15], hardCap: 8,
+      maxLen: 6, minLen: 4, bodyCap: 24, kinds: { straight: 1, L: 6, S: 5, U: 1, stair: 3 },
       shapes: ['round', 'crown', 'hexagon', 'heart', 'house', 'square', 'apple']
     },
     {
       id: 'hard', name: '하드', en: 'Hard', emoji: '🟠', accent: '#E08A3C',
-      arrows: [80, 98], size: [28, 30], free: 6, freeRatio: 0.085, depth: [18, 21],
-      maxLen: 3, kinds: { straight: 2, L: 7, S: 4, U: 1, stair: 2 },
+      arrows: [80, 94], size: [33, 38], free: 8, freeRatio: 0.085, depth: [13, 17], hardCap: 10,
+      maxLen: 6, minLen: 4, bodyCap: 24, kinds: { straight: 1, L: 6, S: 5, U: 1, stair: 3 },
       shapes: ['hexagon', 'crown', 'square', 'round', 'house', 'heart']
     },
     {
       id: 'hell', name: '헬', en: 'Hell', emoji: '🔴', accent: '#D4483F',
-      arrows: [100, 114], size: [32, 32], free: 6, freeRatio: 0.07, depth: [25, 28],
-      maxLen: 3, kinds: { straight: 2, L: 7, S: 4, U: 1, stair: 2 },
+      arrows: [100, 102], size: [38, 40], free: 8, freeRatio: 0.08, depth: [14, 18], hardCap: 10,
+      maxLen: 6, minLen: 4, bodyCap: 24, kinds: { straight: 1, L: 6, S: 5, U: 1, stair: 3 },
       shapes: ['crown', 'square', 'hexagon', 'round', 'house', 'heart']
     }
   ];
@@ -1363,30 +1363,30 @@
     var arrows = at(m.arrows), depthT = at(m.depth);
     return {
       mode: m.id, mi: mi, n: n,
-      arrows: arrows, free: m.free, freeMaxRatio: m.freeRatio,
+      arrows: arrows, free: m.free, freeMaxRatio: m.freeRatio, hardCap: m.hardCap,
       depth: depthT + 22, depthTarget: depthT,
       size: at(m.size), seed: 5000 + mi * 1000 + n * 131, attempt: 0,
       shapes: [m.shapes[(n - 1) % m.shapes.length]],
-      maxLen: m.maxLen, kinds: m.kinds
+      maxLen: m.maxLen, minLen: m.minLen, bodyCap: m.bodyCap, kinds: m.kinds
     };
   }
 
   /* ---------------------------------------------------------- 미리 빚은 판 읽기
      판은 빌드할 때 한 번 빚어(js/stages-*.js) 두고, 화면에서는 글자만 풀어
      그린다. 화살표 하나는 글자 4~6개로 적는다.
-       [걸음 수][머리 x][머리 y][방향][뒤로 걷는 방향 …]  (36진 글자)
+       [걸음 수][머리 x][머리 y][방향][뒤로 걷는 방향 …]  (62진 글자 — 판이 36칸을 넘어도 된다)
      ------------------------------------------------------------------ */
-  var B36 = '0123456789abcdefghijklmnopqrstuvwxyz';
-  function b36(c) { return B36.indexOf(c); }
-  function n36(v) { return B36.charAt(v); }
+  var B64 = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_';
+  function b64(c) { return B64.indexOf(c); }
+  function n64(v) { return B64.charAt(v); }
 
   function encodeStage(st) {
     var out = st.w + '/' + st.shape + '/';
     for (var i = 0; i < st.arrows.length; i++) {
       var a = st.arrows[i], c = a.cells, head = c[c.length - 1];
-      var part = n36(c.length - 1) + n36(head[0]) + n36(head[1]) + n36(dirIndex(a.dir));
+      var part = n64(c.length - 1) + n64(head[0]) + n64(head[1]) + n64(dirIndex(a.dir));
       for (var k = c.length - 2; k >= 0; k--) {
-        part += n36(dirIndex([c[k][0] - c[k + 1][0], c[k][1] - c[k + 1][1]]));
+        part += n64(dirIndex([c[k][0] - c[k + 1][0], c[k][1] - c[k + 1][1]]));
       }
       out += part;
     }
@@ -1407,12 +1407,12 @@
     var occ = new Int16Array(w * h); occ.fill(-1);
     var arrows = [], p = 0;
     while (p + 3 < body.length) {
-      var steps = b36(body.charAt(p)), hx = b36(body.charAt(p + 1)),
-          hy = b36(body.charAt(p + 2)), di = b36(body.charAt(p + 3));
+      var steps = b64(body.charAt(p)), hx = b64(body.charAt(p + 1)),
+          hy = b64(body.charAt(p + 2)), di = b64(body.charAt(p + 3));
       p += 4;
       var cells = [[hx, hy]];
       for (var s = 0; s < steps; s++) {
-        var d = BDIR[b36(body.charAt(p))]; p++;
+        var d = BDIR[b64(body.charAt(p))]; p++;
         var prev = cells[0];
         cells.unshift([prev[0] + d[0], prev[1] + d[1]]);
       }
@@ -1496,8 +1496,10 @@
     return {
       arrows: arrows, free: free, freeRatio: free / arrows,
       freeMax: Math.max(free, Math.min(arrows - 1, Math.round(arrows * ratio))),
+      hardCap: Math.max(1, spec.hardCap === undefined ? Math.round(arrows * 0.25) : (spec.hardCap | 0)),
       depth: Math.max(2, spec.depth | 0),
       bent: spec.bent === undefined ? 0.72 : spec.bent,
+      wCells: spec.wCells === undefined ? 0.42 : spec.wCells,
       size: Math.max(9, spec.size | 0)
     };
   }
@@ -1506,6 +1508,8 @@
     return {
       seg: spec.seg || [1, 3],
       maxLen: spec.maxLen || 3,
+      minLen: spec.minLen || 2,
+      bodyCap: spec.bodyCap || 48,
       kinds: spec.kinds || BENCH_KINDS,
       shapes: spec.shapes || BENCH_SHAPES
     };
@@ -1555,17 +1559,27 @@
   /* 머리(hx,hy)에서 dir 쪽으로 나가는 화살표의 몸통 후보를 모두 만든다.
      마지막 한 걸음의 방향이 곧 화살표가 향하는 방향이므로, 몸통은 머리에서
      뒤로 걸어 만든다(곧게 이어 가거나 왼쪽·오른쪽으로 꺾는다). */
-  function collectBodies(st, hx, hy, d, maxLen, out) {
+  function collectBodies(st, hx, hy, d, maxLen, out, minLen, cap) {
     var w = st.w, h = st.h, mask = st.mask, occ = st.occ;
     var cells = [[hx, hy]], seen = {};
+    var lo = minLen === undefined ? 2 : minLen;
+    var lim = cap === undefined ? 1e9 : cap;
     seen[hy * w + hx] = 1;
+    /* 첫 자식 순서를 섞어, 몸통이 늘 곧게 뻗는 쪽으로만 나오지 않게 한다 */
+    var pick = [0, 1, 2];
+    if (rng01(st) < 0.5) { pick = [1, 0, 2]; }
+    if (rng01(st) < 0.5) { pick = [pick[0], pick[2], pick[1]]; }
 
-    function walkBack(prevDir) {
+    function walkBack(prevDir, turned) {
       var n = cells.length;
-      if (n >= 2) out.push({ cells: cells.slice(), dir: BDIR[d] });
-      if (n >= maxLen) return;
+      if (n >= lo) {
+        out.push({ cells: cells.slice(), dir: BDIR[d], turns: turned });
+        if (out.length >= lim) return true;
+      }
+      if (n >= maxLen) return false;
       var cur = cells[n - 1];
-      for (var t = 0; t < 3; t++) {
+      for (var pi = 0; pi < 3; pi++) {
+        var t = pick[pi];
         if (n === 1 && t > 0) break;          /* 첫 걸음은 반드시 마지막 걸음의 반대쪽 */
         var nd = t === 0 ? prevDir : turn(prevDir, t === 1 ? 1 : -1);
         var nx = cur[0] - BDIR[nd][0], ny = cur[1] - BDIR[nd][1];
@@ -1574,16 +1588,18 @@
         if (!mask[idx] || occ[idx] >= 0 || seen[idx]) continue;
         seen[idx] = 1;
         cells.push([nx, ny]);
-        walkBack(nd);
+        var stop = walkBack(nd, turned + (t === 0 ? 0 : 1));
         cells.pop();
         seen[idx] = 0;
+        if (stop) return true;
       }
+      return false;
     }
-    walkBack(d);
+    walkBack(d, 0);
   }
 
   /* 몸통 후보 하나를 실제로 놓을 수 있는지 보고, 놓았을 때의 값을 잰다 */
-  function evalDenseBody(st, cells, d, rayMap) {
+  function evalDenseBody(st, cells, d, rayMap, turns) {
     var w = st.w, h = st.h, occ = st.occ;
     var i, head = cells[cells.length - 1];
 
@@ -1624,6 +1640,7 @@
     return {
       cells: cells, dir: d, blocks: blocks, freeBlocks: freeBlocks,
       maxBlockedDepth: maxBD, newDepth: maxBD + 1, rayLen: rayLen, maskRun: maskRun,
+      turns: turns === undefined ? 0 : turns,
       bent: !straightPath(cells)
     };
   }
@@ -1632,6 +1649,7 @@
   function denseCandidates(st) {
     var w = st.w, h = st.h, mask = st.mask, occ = st.occ;
     var rayMap = {}, i, r;
+    buildNearMap(st);
     for (i = 0; i < st.arrows.length; i++) {
       var ray = st.arrows[i].ray;
       for (r = 0; r < ray.length; r++) {
@@ -1652,9 +1670,9 @@
           }
           if (!clear) continue;
           bodies.length = 0;
-          collectBodies(st, x0, y, d, st.tier.maxLen, bodies);
+          collectBodies(st, x0, y, d, st.tier.maxLen, bodies, st.tier.minLen, st.tier.bodyCap);
           for (var b = 0; b < bodies.length; b++) {
-            var cand = evalDenseBody(st, bodies[b].cells, bodies[b].dir, rayMap);
+            var cand = evalDenseBody(st, bodies[b].cells, bodies[b].dir, rayMap, bodies[b].turns);
             if (cand) out.push(cand);
           }
         }
@@ -1663,23 +1681,44 @@
     return out;
   }
 
-  /* 다른 화살표와 얼마나 떨어져 있는지 (0~12) — 판에 고르게 퍼뜨리는 데 쓴다 */
+  /* 다른 화살표와 얼마나 떨어져 있는지 (0~12) — 판에 고르게 퍼뜨리는 데 쓴다.
+     판이 바뀔 때마다 한 번씩 만드는 '가까운 화살표까지의 거리' 지도(st.near)를 읽는다. */
   function denseSpread(st, cells) {
-    var w = st.w, h = st.h, best = 12;
+    if (!st.near) buildNearMap(st);
+    var best = 12;
     for (var c = 0; c < cells.length; c++) {
-      for (var dy = -12; dy <= 12; dy++) {
-        if (Math.abs(dy) >= best) continue;
-        for (var dx = -12; dx <= 12; dx++) {
-          if (Math.abs(dx) >= best) continue;
-          var nx = cells[c][0] + dx, ny = cells[c][1] + dy;
+      var v = st.near[cells[c][1] * st.w + cells[c][0]];
+      if (v < best) best = v;
+      if (best <= 1) break;
+    }
+    return best;
+  }
+
+  /* 빈 칸마다 '가장 가까운 화살표 칸까지의 거리' (8방향 = 체비쇼프, 12에서 자름) */
+  function buildNearMap(st) {
+    var w = st.w, h = st.h, near = new Int16Array(w * h);
+    var q = [], i, n = w * h;
+    for (i = 0; i < n; i++) {
+      if (st.occ[i] >= 0) { near[i] = 0; q.push(i); } else near[i] = 99;
+    }
+    var head = 0;
+    while (head < q.length) {
+      var cur = q[head++], cx = cur % w, cy = (cur - cx) / w, d = near[cur];
+      if (d >= 12) continue;
+      for (var dy = -1; dy <= 1; dy++) {
+        for (var dx = -1; dx <= 1; dx++) {
+          if (!dx && !dy) continue;
+          var nx = cx + dx, ny = cy + dy;
           if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
-          if (st.occ[ny * w + nx] < 0) continue;
-          var m = Math.max(Math.abs(dx), Math.abs(dy));
-          if (m < best) best = m;
+          var ni = ny * w + nx;
+          if (near[ni] <= d + 1) continue;
+          near[ni] = d + 1;
+          q.push(ni);
         }
       }
     }
-    return best;
+    st.near = near;
+    return near;
   }
 
   /* 사슬의 첫 화살표 — 아무것도 막지 않고(열린 화살표), 다음 고리를 걸 앞길이 판
@@ -1694,7 +1733,8 @@
         if (c.blocks.length) continue;         /* 아무것도 막지 않아야 스스로 열린 화살표다 */
         if (c.maskRun < 3) continue;            /* 다음 고리를 걸 앞길이 모양 안쪽으로 이어져야 한다 */
         var sc = Math.min(c.maskRun, 9) * 1.4 + denseSpread(st, c.cells) * 0.8
-               + Math.min(c.rayLen, 9) * 0.15 + rng() * 0.9;
+               + Math.min(c.rayLen, 9) * 0.15 + c.cells.length * 0.5
+               + Math.min(c.turns, 3) * 0.4 + rng() * 0.9;
         if (sc > bestSc) { bestSc = sc; best = c; }
       }
       if (!best) break;
@@ -1705,6 +1745,12 @@
   /* 열린 화살표 하나만 막는 자리 중에서, 가장 얕은 사슬을 늘리는 자리를 고른다
      → 사슬이 고르게 자라고, 열린 화살표 수는 처음 값 그대로 유지된다. */
   function pickDenseLink(st, cands, ctx) {
+    /* 열린 화살표가 목표보다 많으면, 열린 둘 이상을 한몸으로 막는 자리를 먼저 쓴다
+       → 사슬 둘이 하나로 합쳐져 열린 수가 줄고 사슬이 깊어진다. */
+    if (st.freeCount > ctx.free) {
+      var mg = collectMerges(st, cands, ctx);
+      if (mg) return mg;
+    }
     /* 아직 채울 것이 남아 있으면, 다음 고리를 또 걸 수 있는 자리(앞길이 모양 안쪽으로
        이어지는 자리)를 먼저 찾고, 없으면 느슨하게 다시 고른다. */
     var strict = st.arrows.length + 1 < ctx.arrows;
@@ -1718,7 +1764,7 @@
      아무것도 막지 않는 화살표를 놓아 새 사슬을 시작한다(열린 수 +1).
      둘 다 판이 풀리는 구조는 그대로다(막는 쪽은 언제나 나중에 놓인 화살표). */
   function collectReset(st, cands, ctx) {
-    var hardCap = Math.round(ctx.arrows * 0.25);
+    var hardCap = ctx.hardCap || Math.round(ctx.arrows * 0.25);
     for (var rule = 0; rule < 4; rule++) {
       var best = null, bestSc = -1e9, i;
       for (i = 0; i < cands.length; i++) {
@@ -1726,7 +1772,7 @@
         if (c.newDepth > ctx.depth) continue;
         if (!resetRule(st, ctx, rule, c, hardCap)) continue;
         var sc = Math.min(c.maskRun, 20) * 2.0 + denseSpread(st, c.cells) * 0.6
-               - c.freeBlocks * 0.4 + rng01(st) * 0.8;
+               - c.freeBlocks * 0.4 + c.cells.length * 0.4 + rng01(st) * 0.8;
         if (sc > bestSc) { bestSc = sc; best = c; }
       }
       if (best) return best;
@@ -1748,7 +1794,7 @@
     var wMask = ctx.wMask === undefined ? 1.2 : ctx.wMask;
     var wSpread = ctx.wSpread === undefined ? 0.5 : ctx.wSpread;
     var wBent = ctx.wBent === undefined ? 0.5 : ctx.wBent;
-    var wCells = ctx.wCells === undefined ? 0.1 : ctx.wCells;
+    var wCells = ctx.wCells === undefined ? 0.42 : ctx.wCells;
     for (i = 0; i < cands.length; i++) {
       var c = cands[i];
       if (c.freeBlocks !== 1) continue;
@@ -1759,7 +1805,7 @@
       if (tip < 0) continue;
       var sc = Math.min(c.maskRun, 20) * wMask + denseSpread(st, c.cells) * wSpread
              + Math.min(c.rayLen, 8) * 0.1 + (c.bent ? wBent : 0)
-             - c.cells.length * wCells + rng01(st) * 0.8;
+             + c.cells.length * wCells + Math.min(c.turns, 3) * 0.42 + rng01(st) * 0.8;
       if (!byTip[tip] || sc > byTip[tip].sc) byTip[tip] = { cand: c, sc: sc };
     }
     var best = null, bestDepth = 1e9, bestSc = -1e9;
@@ -1856,7 +1902,16 @@
     var shapes = tier.shapes;
     var shapeName = shapes[((seed + attempt) % shapes.length + shapes.length) % shapes.length];
     var mk = maskOf(shapeName, w, h);
-    /* 화살표가 들어갈 자리가 모자라면 판이 넉넉한 모양으로 바꾼다 (화살표 하나에 5칸꼴) */
+    /* 화살표 하나가 5~6칸이라 판이 넉넉해야 한다.
+       같은 모양을 몇 칸씩 키워 가며 '화살표 수 × 10.2칸' 이상 되는 판을 찾는다
+       (셉이 얇은 모양(사과·다이아)에서 화살표가 모자라 앞 스테이지보다 적어지는 일을 막는다). */
+    var needCells = Math.round(ctx.arrows * 10.2);
+    var grown = 0;
+    while (mk.list.length < needCells && grown < 6) {
+      w += 1; h += 1; grown += 1;
+      mk = maskOf(shapeName, w, h);
+    }
+    /* 그래도 자리가 모자라면 판이 넉넉한 모양으로 바꾼다 */
     if (mk.list.length < ctx.arrows * 5) {
       var alt = ['square', 'round', 'hexagon', 'crown', 'house', 'diamond', 'heart', 'star'];
       for (var ai = 0; ai < alt.length; ai++) {
@@ -1928,6 +1983,21 @@
       var sc = Math.min(cand.rayLen, 7) * 0.45 + cand.cells.length * 0.12 + rng() * 1.0;
       if (bf === mode) sc += 0.35;
       if (sc > bestScore) { bestScore = sc; best = cand; }
+    }
+    return best;
+  }
+
+  /* 열린 화살표 둘 이상을 한몸으로 막는 자리 — 사슬을 합친다 (열린 수 -2 이상) */
+  function collectMerges(st, cands, ctx) {
+    var best = null, bestSc = -1e9;
+    for (var i = 0; i < cands.length; i++) {
+      var c = cands[i];
+      if (c.freeBlocks < 2) continue;
+      if (c.newDepth > ctx.depth) continue;
+      var sc = c.freeBlocks * 2.2 + Math.min(c.maskRun, 18) * 0.5
+             + c.cells.length * 0.3 + Math.min(c.turns, 3) * 0.3
+             + denseSpread(st, c.cells) * 0.2 + rng01(st) * 0.7;
+      if (sc > bestSc) { bestSc = sc; best = c; }
     }
     return best;
   }

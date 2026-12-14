@@ -50,17 +50,17 @@
    --------------------------------------------------------------------- */
 var BOARDS = [
   { key: 'easy', label: '이지 시작', en: 'Easy Start', emoji: '🟢', color: '#3FA96B', tries: 14,
-    spec: { arrows: 40, free: 5, depth: 40, depthTarget: 8, size: 20, maxLen: 3, seed: 4101,
-            shapes: ['heart'], freeMaxRatio: 0.06 } },
+    spec: { arrows: 40, free: 6, depth: 40, depthTarget: 8, size: 24, maxLen: 6, minLen: 4, seed: 4101,
+            shapes: ['heart'], freeMaxRatio: 0.13 } },
   { key: 'normal', label: '노멀 시작', en: 'Normal Start', emoji: '🟡', color: '#D9A441', tries: 14,
-    spec: { arrows: 60, free: 5, depth: 40, depthTarget: 13, size: 24, maxLen: 3, seed: 4207,
-            shapes: ['round'], freeMaxRatio: 0.06 } },
+    spec: { arrows: 60, free: 6, depth: 40, depthTarget: 12, size: 28, maxLen: 6, minLen: 4, seed: 4207,
+            shapes: ['round'], freeMaxRatio: 0.075 } },
   { key: 'hard', label: '하드 시작', en: 'Hard Start', emoji: '🟠', color: '#E0793C', tries: 14,
-    spec: { arrows: 80, free: 4, depth: 40, depthTarget: 17, size: 28, maxLen: 3, seed: 9001,
-            shapes: ['hexagon'], freeMaxRatio: 0.05 } },
+    spec: { arrows: 80, free: 8, depth: 40, depthTarget: 14, size: 33, maxLen: 6, minLen: 4, seed: 9001,
+            shapes: ['hexagon'], freeMaxRatio: 0.085 } },
   { key: 'hell', label: '헬 시작', en: 'Hell Start', emoji: '🔴', color: '#D64545', tries: 18,
-    spec: { arrows: 100, free: 4, depth: 40, depthTarget: 25, size: 32, maxLen: 3, seed: 16,
-            shapes: ['crown'], freeMaxRatio: 0.06 } }
+    spec: { arrows: 100, free: 8, depth: 40, depthTarget: 16, size: 38, maxLen: 6, minLen: 4, seed: 16,
+            shapes: ['crown'], freeMaxRatio: 0.08 } }
 ];
 
 var $ = function (id) { return document.getElementById(id); };
@@ -102,7 +102,8 @@ function build() {
     lines.push("    key: '" + b.key + "', label: '" + b.label + "', en: '" + b.en + "', emoji: '" + b.emoji + "', color: '" + b.color + "',");
     lines.push('    spec: { arrows: ' + s.arrows + ', free: ' + s.free + ', depth: ' + s.depth +
       ', depthTarget: ' + (s.depthTarget === undefined ? s.depth : s.depthTarget) +
-      ', size: ' + s.size + ', seed: ' + s.seed + ', attempt: ' + st.attempt +
+      ', size: ' + s.size + ', maxLen: ' + (s.maxLen || 3) + ', minLen: ' + (s.minLen || 2) +
+      ', seed: ' + s.seed + ', attempt: ' + st.attempt +
       ', shapes: [' + (s.shapes || []).map(function (n) { return "'" + n + "'"; }).join(', ') + ']' +
       ', freeMaxRatio: ' + (s.freeMaxRatio === undefined ? 0.06 : s.freeMaxRatio) + ' },');
     lines.push("    shape: '" + st.shape + "', shapeName: '" + (APGen.SHAPE_NAME[st.shape] || st.shape) + "', w: " + st.w + ', h: ' + st.h + ',');
