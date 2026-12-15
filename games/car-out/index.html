@@ -4,14 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#eef2f8">
-<meta name="robots" content="noindex,nofollow">
 <title>주차장 탈출 — 차를 톡 눌러 막힌 주차장을 비우는 퍼즐</title>
 <meta name="description" content="빽빽하게 주차된 차들을 톡 눌러 하나씩 도로로 빼내는 퍼즐. 차가 바라보는 쪽 앞길이 트여 있으면 그대로 탈출하고, 막혀 있으면 부딪혀요. 8판 맛보기.">
+<meta property="og:title" content="주차장 탈출 — 차를 톡 눌러 막힌 주차장을 비우는 퍼즐">
+<meta property="og:description" content="차가 바라보는 쪽으로만 달려 나가는 주차장 퍼즐. 빽빽한 주차장에서 차를 하나씩 빼내 8판을 모두 비워 보세요.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://play.hancum.com/games/car-out/">
+<meta property="og:site_name" content="Play.hancum">
+<meta property="og:locale" content="ko_KR">
+<meta name="twitter:card" content="summary">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23eef2f8'/%3E%3Crect x='20' y='34' width='60' height='34' rx='9' fill='%238fd6c5'/%3E%3Crect x='28' y='42' width='22' height='18' rx='5' fill='%23cfe3f2'/%3E%3Ccircle cx='32' cy='70' r='5' fill='%2332414f'/%3E%3Ccircle cx='68' cy='70' r='5' fill='%2332414f'/%3E%3Cpath d='M74 51h10M80 47l4 4-4 4' stroke='%23fff8e1' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="styles.css?v=20261215a">
+<link rel="stylesheet" href="../../invite.css?v=20261213a">
 <link rel="stylesheet" href="../../exit.css?v=20261213a">
 </head>
 <body>
@@ -45,6 +52,10 @@
       <div class="hud-stat bump" id="hudBumpWrap" aria-label="부딪힌 횟수">
         <span>부딪힘</span><b id="hudBump">0</b>
       </div>
+      <button class="invite-btn is-icon" data-invite="car-out" data-tone="cream" aria-label="친구에게 초대하기" title="친구에게 초대하기">
+        <span class="invite-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.6 13.4a4.5 4.5 0 0 0 6.4 0l2.2-2.2a4.5 4.5 0 0 0-6.4-6.4L11.6 6"/><path d="M13.4 10.6a4.5 4.5 0 0 0-6.4 0l-2.2 2.2a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/></svg></span>
+        <span class="invite-label">친구에게 초대하기</span>
+      </button>
     </div>
   </header>
 
@@ -105,6 +116,10 @@
     <div class="clear-stars" id="clearStars" aria-label="별점"></div>
     <p class="clear-praise" id="clearPraise"></p>
     <p class="clear-record" id="clearRecord"></p>
+    <button class="invite-btn clear-invite" data-invite="car-out" data-tone="cream">
+      <span class="invite-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.6 13.4a4.5 4.5 0 0 0 6.4 0l2.2-2.2a4.5 4.5 0 0 0-6.4-6.4L11.6 6"/><path d="M13.4 10.6a4.5 4.5 0 0 0-6.4 0l-2.2 2.2a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/></svg></span>
+      <span class="invite-label">친구에게 공유하기</span>
+    </button>
     <div class="clear-actions">
       <button class="btn ghost" id="btnClearList">목록</button>
       <button class="btn ghost" id="btnClearAgain">다시하기</button>
@@ -120,5 +135,7 @@
 <script src="js/audio.js?v=20261215a" defer></script>
 <script src="js/store.js?v=20261215a" defer></script>
 <script src="js/app.js?v=20261215b" defer></script>
+<script src="../../invite.js?v=20261215c" defer></script>
+<script src="../../visits.js?v=20261215c" data-game="car-out" defer></script>
 </body>
 </html>

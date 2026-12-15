@@ -2027,6 +2027,462 @@
     ctx.fillText('?', cx, cy + Math.min(W, H) * 0.012);
   }
 
+  /* ------------------------------------------------------------ 캔버스: 주차장 탈출 */
+  function carOutBadge() {
+    try {
+      var raw = JSON.parse(localStorage.getItem('co.save.v1') || 'null');
+      if (!raw || typeof raw !== 'object' || !raw.cleared) return '';
+      var n = Object.keys(raw.cleared).length;
+      if (n >= 1) return '🚗 ' + n + '판 클리어';
+    } catch (e) { return ''; }
+    return '';
+  }
+
+  var CO_TINTS = ['#5FC9B0', '#FF9C7D', '#6FB2EA', '#FFD35C', '#AB8FE6', '#F47F9C', '#93CF6B'];
+
+  /* 카드 썸네일 — 파스텔 아스팔트 주차장. 아래층 한 대가 빈 통로를 지나 위로 빠져나갔다가,
+     다음 판처럼 제자리에 다시 들어온다. 차는 자기 앞면(흰 화살촉)으로만 간다. */
+  function paintCarOutThumb(canvas, animate) {
+    if (!canvas) return;
+    var rect = canvas.getBoundingClientRect();
+    var W = Math.max(2, Math.round(rect.width));
+    var H = Math.max(2, Math.round(rect.height));
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    var ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    var box = Math.min(W, H);
+    var colsN = 4, rowsN = 5;                 /* 4칸 × 5칸 — 위 두 줄 · 차로 · 아래 두 줄 */
+    var lx = W * 0.075, ly = H * 0.085;
+    var lw = W * 0.85, lh = H * 0.83;
+    var cw = lw / colsN, ch = lh / rowsN;
+    var carW = cw * 0.70, carL = ch * 1.72;
+
+    /* 차 한 대 — x,y 는 차체 왼쪽 위, front 는 'up' | 'down' */
+    function drawCar(x, y, w, h, color, front, alpha) {
+      var rr = Math.min(w, h) * 0.26;
+      if (alpha !== 1) ctx.globalAlpha = alpha;
+
+      roundRect(ctx, x, y + Math.max(1, w * 0.07), w, h, rr);
+      ctx.fillStyle = 'rgba(38,52,68,.12)';
+      ctx.fill();
+
+      roundRect(ctx, x, y, w, h, rr);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.lineWidth = Math.max(1, w * 0.030);
+      ctx.strokeStyle = shade(color, -0.44);
+      ctx.stroke();
+
+      /* 차체 위쪽 밝은 빛 · 아래쪽 그늘 */
+      ctx.save();
+      roundRect(ctx, x, y, w, h, rr);
+      ctx.clip();
+      var side = ctx.createLinearGradient(x, y, x + w, y + h * 0.15);
+      side.addColorStop(0, 'rgba(255,255,255,.34)');
+      side.addColorStop(0.5, 'rgba(255,255,255,.06)');
+      side.addColorStop(1, 'rgba(28,42,58,.09)');
+      ctx.fillStyle = side;
+      ctx.fillRect(x, y, w, h);
+
+      /* 지붕 */
+      var roofH = h * 0.44, roofY = y + (h - roofH) / 2;
+      roundRect(ctx, x + w * 0.07, roofY, w * 0.86, roofH, rr * 0.7);
+      ctx.fillStyle = shade(color, -0.12);
+      ctx.fill();
+
+      /* 앞뒤 유리 */
+      var glassH = h * 0.085;
+      ctx.fillStyle = '#cfe6f6';
+      roundRect(ctx, x + w * 0.11, roofY - glassH * 1.25, w * 0.78, glassH, glassH * 0.5);
+      ctx.fill();
+      ctx.fillStyle = '#b9d8ee';
+      roundRect(ctx, x + w * 0.11, roofY + roofH + glassH * 0.25, w * 0.78, glassH, glassH * 0.5);
+      ctx.fill();
+      ctx.restore();
+
+      /* 바퀴 */
+      ctx.fillStyle = '#2c3743';
+      var wh = h * 0.13, ww = w * 0.13;
+      [0.26, 0.74].forEach(function (t) {
+        roundRect(ctx, x - ww * 0.45, y + h * t - wh / 2, ww, wh, wh * 0.42);
+        ctx.fill();
+        roundRect(ctx, x + w - ww * 0.55, y + h * t - wh / 2, ww, wh, wh * 0.42);
+        ctx.fill();
+      });
+
+      /* 헤드라이트 — 앞면 */
+      var hy = front === 'up' ? y + h * 0.035 : y + h * 0.965 - h * 0.075;
+      ctx.fillStyle = '#fff7d2';
+      [0.20, 0.80].forEach(function (t) {
+        roundRect(ctx, x + w * t - w * 0.13, hy, w * 0.26, h * 0.045, h * 0.02);
+        ctx.fill();
+      });
+
+      /* 앞면 화살촉 */
+      var ax = x + w / 2;
+      var ay = front === 'up' ? y + h * 0.175 : y + h * 0.825;
+      var as = w * 0.20;
+      ctx.strokeStyle = 'rgba(255,255,255,.95)';
+      ctx.lineWidth = Math.max(1.6, w * 0.085);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      if (front === 'up') {
+        ctx.moveTo(ax - as, ay + as * 0.8);
+        ctx.lineTo(ax, ay - as * 0.5);
+        ctx.lineTo(ax + as, ay + as * 0.8);
+      } else {
+        ctx.moveTo(ax - as, ay - as * 0.8);
+        ctx.lineTo(ax, ay + as * 0.5);
+        ctx.lineTo(ax + as, ay - as * 0.8);
+      }
+      ctx.stroke();
+
+      ctx.globalAlpha = 1;
+    }
+
+    /* 주차 칸 — c: 열, upper: 위층이면 true */
+    function stall(c, upper) {
+      return {
+        x: lx + cw * c + (cw - carW) / 2,
+        y: ly + (upper ? ch * 0.10 : ch * 3.18)
+      };
+    }
+
+    var parked = [
+      { c: 0, upper: true, color: CO_TINTS[4], front: 'down' },
+      { c: 1, upper: true, color: CO_TINTS[2], front: 'down' },
+      { c: 3, upper: true, color: CO_TINTS[3], front: 'down' },
+      { c: 0, upper: false, color: CO_TINTS[1], front: 'up' },
+      { c: 1, upper: false, color: CO_TINTS[6], front: 'up' },
+      { c: 3, upper: false, color: CO_TINTS[5], front: 'up' }
+    ];
+
+    /* 통로(3열)로 빠져나가는 차 */
+    var runner = { x: lx + cw * 2 + (cw - carW) / 2, y0: ly + ch * 3.18 };
+    var runDist = runner.y0 - (ly - carL - ch * 0.25);
+
+    function render(t) {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+
+      /* 바깥 바닥 */
+      ctx.fillStyle = '#eef3fa';
+      ctx.fillRect(0, 0, W, H);
+
+      /* 아스팔트 — 파스텔 회청 */
+      roundRect(ctx, lx, ly, lw, lh, box * 0.06);
+      var asph = ctx.createLinearGradient(lx, ly, lx + lw * 0.4, ly + lh);
+      asph.addColorStop(0, '#e7eef8');
+      asph.addColorStop(0.55, '#d6dfec');
+      asph.addColorStop(1, '#c7d2e2');
+      ctx.fillStyle = asph;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.75)';
+      ctx.lineWidth = Math.max(1.4, box * 0.011);
+      ctx.stroke();
+
+      /* 칸 구분선 — 위·아래 주차 줄 */
+      ctx.strokeStyle = 'rgba(255,255,255,.80)';
+      ctx.lineWidth = Math.max(1.2, box * 0.008);
+      ctx.lineCap = 'round';
+      [1, 2, 3].forEach(function (c) {
+        var gx = lx + cw * c;
+        ctx.beginPath();
+        ctx.moveTo(gx, ly + ch * 0.10);
+        ctx.lineTo(gx, ly + ch * 0.10 + carL * 1.06);
+        ctx.moveTo(gx, ly + ch * 3.18);
+        ctx.lineTo(gx, ly + ch * 3.18 + carL * 1.06);
+        ctx.stroke();
+      });
+
+      /* 가운데 차로 — 점선 */
+      ctx.setLineDash([box * 0.045, box * 0.036]);
+      ctx.strokeStyle = 'rgba(255,255,255,.66)';
+      ctx.lineWidth = Math.max(1.2, box * 0.009);
+      ctx.beginPath();
+      ctx.moveTo(lx + cw * 0.08, ly + ch * 2.5);
+      ctx.lineTo(lx + lw - cw * 0.08, ly + ch * 2.5);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      /* 빠져나가는 차의 정도 */
+      var period = 5400;
+      var ph = animate ? ((t % period) / period) : 0;
+      var e = 0, alpha = 1, arrow = 0;
+      if (ph < 0.12) {
+        e = 0;
+      } else if (ph < 0.54) {
+        var u = (ph - 0.12) / 0.42;
+        e = u * u * (3 - 2 * u);
+      } else if (ph < 0.74) {
+        e = 1;
+        arrow = 1 - Math.abs((ph - 0.64) / 0.10);
+      } else if (ph < 0.86) {
+        e = 0;
+        alpha = (ph - 0.74) / 0.12;            /* 다음 차가 들어온다 */
+      }
+
+      /* 통로 끝 출구 표시 */
+      if (arrow > 0) {
+        var ax2 = lx + cw * 2.5, ay2 = ly + ch * 2.0;
+        ctx.globalAlpha = 0.30 + 0.45 * Math.max(0, arrow);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = Math.max(2, box * 0.018);
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(ax2 - box * 0.055, ay2 + box * 0.02);
+        ctx.lineTo(ax2, ay2 - box * 0.045);
+        ctx.lineTo(ax2 + box * 0.055, ay2 + box * 0.02);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+
+      for (var i = 0; i < parked.length; i++) {
+        var c1 = parked[i];
+        var s1 = stall(c1.c, c1.upper);
+        drawCar(s1.x, s1.y, carW, carL, c1.color, c1.front, 1);
+      }
+
+      drawCar(runner.x, runner.y0 - runDist * e, carW, carL, CO_TINTS[0], 'up', alpha);
+    }
+
+    if (!animate) { render(0); return; }
+    function tick(ts) {
+      render(ts);
+      window.requestAnimationFrame(tick);
+    }
+    window.requestAnimationFrame(tick);
+  }
+
+  /* ------------------------------------------------------------ 캔버스: 나사 풀기 */
+  function screwJamBadge() {
+    try {
+      var raw = JSON.parse(localStorage.getItem('sj.save.v1') || 'null');
+      if (!raw || typeof raw !== 'object' || !raw.cleared) return '';
+      var n = raw.cleared.length || 0;
+      if (n >= 1) return '🔩 ' + n + '판 완료';
+    } catch (e) { return ''; }
+    return '';
+  }
+
+  var SJ_TINTS = ['#C9E2F6', '#CDEBD9', '#FBDBC6'];
+  var SJ_SCREWS = ['#E2554B', '#3D7BD3', '#E3A81F', '#43A263', '#8A5FD4', '#DE6595'];
+
+  /* 카드 썸네일 — 크림 판 위에 겹친 반투명 아크릴 판 세 장과 색 나사.
+     맨 위 판의 나사 하나가 돌아 빠져나가 구멍이 남았다가 다시 잠긴다. */
+  function paintScrewJamThumb(canvas, animate) {
+    if (!canvas) return;
+    var rect = canvas.getBoundingClientRect();
+    var W = Math.max(2, Math.round(rect.width));
+    var H = Math.max(2, Math.round(rect.height));
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    var ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    var box = Math.min(W, H);
+    var TAU = Math.PI * 2;
+    var screwR = box * 0.038;
+
+    /* 판 세 장 — 아래(넓음) → 위(좁음) */
+    var plates = [
+      { x: W * 0.10, y: H * 0.47, w: W * 0.80, h: H * 0.29, tint: SJ_TINTS[2] },
+      { x: W * 0.16, y: H * 0.31, w: W * 0.66, h: H * 0.23, tint: SJ_TINTS[1] },
+      { x: W * 0.24, y: H * 0.15, w: W * 0.50, h: H * 0.20, tint: SJ_TINTS[0] }
+    ];
+
+    /* 판마다 다른 자리에 박힌 나사 (판 번호, 판 안 비율 x·y, 색) */
+    var screws = [
+      { p: 0, ax: 0.05, ay: 0.16, ci: 0 },
+      { p: 0, ax: 0.93, ay: 0.80, ci: 4 },
+      { p: 1, ax: 0.93, ay: 0.18, ci: 3 },
+      { p: 1, ax: 0.10, ay: 0.86, ci: 2 },
+      { p: 2, ax: 0.10, ay: 0.14, ci: 1 },
+      { p: 2, ax: 0.91, ay: 0.16, ci: 0 },
+      { p: 2, ax: 0.80, ay: 0.88, ci: 3 }
+    ];
+
+    function plate(p, alpha) {
+      var r = Math.min(p.w, p.h) * 0.16;
+      if (alpha !== 1) ctx.globalAlpha = alpha;
+
+      /* 그림자 — 흐림 없이 여러 겹 */
+      for (var k = 4; k >= 1; k--) {
+        roundRect(ctx, p.x, p.y + box * 0.007 * k, p.w, p.h, r);
+        ctx.fillStyle = 'rgba(74,58,40,' + (0.030 * k) + ')';
+        ctx.fill();
+      }
+
+      roundRect(ctx, p.x, p.y, p.w, p.h, r);
+      ctx.fillStyle = p.tint;
+      ctx.fill();
+
+      ctx.save();
+      roundRect(ctx, p.x, p.y, p.w, p.h, r);
+      ctx.clip();
+      var g = ctx.createLinearGradient(0, p.y, 0, p.y + p.h);
+      g.addColorStop(0, 'rgba(255,255,255,.64)');
+      g.addColorStop(0.40, 'rgba(255,255,255,.16)');
+      g.addColorStop(0.74, 'rgba(255,255,255,.02)');
+      g.addColorStop(1, 'rgba(86,68,48,.14)');
+      ctx.fillStyle = g;
+      ctx.fillRect(p.x, p.y, p.w, p.h);
+
+      var sh = ctx.createLinearGradient(p.x, p.y + p.h, p.x + p.w, p.y);
+      sh.addColorStop(0, 'rgba(255,255,255,0)');
+      sh.addColorStop(0.46, 'rgba(255,255,255,0)');
+      sh.addColorStop(0.52, 'rgba(255,255,255,.36)');
+      sh.addColorStop(0.58, 'rgba(255,255,255,0)');
+      ctx.fillStyle = sh;
+      ctx.fillRect(p.x, p.y, p.w, p.h);
+      ctx.restore();
+
+      /* 유리 두께 — 안쪽 흰 테 + 바깥 색 테 */
+      roundRect(ctx, p.x + box * 0.006, p.y + box * 0.006, p.w - box * 0.012, p.h - box * 0.012, r);
+      ctx.strokeStyle = 'rgba(255,255,255,.64)';
+      ctx.lineWidth = Math.max(1, box * 0.008);
+      ctx.stroke();
+      roundRect(ctx, p.x, p.y, p.w, p.h, r);
+      ctx.strokeStyle = shade(p.tint, -0.22);
+      ctx.lineWidth = Math.max(1, box * 0.006);
+      ctx.stroke();
+
+      ctx.globalAlpha = 1;
+    }
+
+    function hole(x, y, alpha) {
+      ctx.globalAlpha = alpha;
+      ctx.beginPath();
+      ctx.arc(x, y, screwR * 1.10, 0, TAU);
+      ctx.fillStyle = 'rgba(84,68,50,.17)';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(x, y, screwR * 1.10, 0, TAU);
+      ctx.strokeStyle = 'rgba(255,255,255,.72)';
+      ctx.lineWidth = Math.max(1, box * 0.007);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    function screwHead(x, y, color, turn, alpha) {
+      var r = screwR;
+      ctx.globalAlpha = alpha;
+
+      var g = ctx.createRadialGradient(x - r * 0.36, y - r * 0.42, r * 0.16, x, y, r);
+      g.addColorStop(0, shade(color, 0.34));
+      g.addColorStop(0.62, color);
+      g.addColorStop(1, shade(color, -0.30));
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, TAU);
+      ctx.fillStyle = g;
+      ctx.fill();
+      ctx.lineWidth = Math.max(1, r * 0.16);
+      ctx.strokeStyle = shade(color, -0.44);
+      ctx.stroke();
+
+      /* 십자 홈 */
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(turn);
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgba(38,30,22,.42)';
+      ctx.lineWidth = Math.max(1, r * 0.30);
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.58, 0); ctx.lineTo(r * 0.58, 0);
+      ctx.moveTo(0, -r * 0.58); ctx.lineTo(0, r * 0.58);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,.62)';
+      ctx.lineWidth = Math.max(1, r * 0.11);
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.58, -r * 0.11); ctx.lineTo(r * 0.58, -r * 0.11);
+      ctx.stroke();
+      ctx.restore();
+
+      /* 반사광 */
+      ctx.beginPath();
+      ctx.arc(x - r * 0.32, y - r * 0.36, r * 0.28, 0, TAU);
+      ctx.fillStyle = 'rgba(255,255,255,.62)';
+      ctx.fill();
+
+      ctx.globalAlpha = 1;
+    }
+
+    function render(t) {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+
+      /* 크림 판 + 은은한 점 격자 */
+      var bg = ctx.createLinearGradient(0, 0, 0, H);
+      bg.addColorStop(0, '#fffdf9');
+      bg.addColorStop(1, '#f7f0e2');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = 'rgba(120,100,76,.12)';
+      var step = box * 0.088;
+      for (var yy = step * 0.6; yy < H; yy += step) {
+        for (var xx = step * 0.6; xx < W; xx += step) {
+          ctx.beginPath();
+          ctx.arc(xx, yy, Math.max(0.7, box * 0.0045), 0, TAU);
+          ctx.fill();
+        }
+      }
+
+      /* 위에서 아래로 판 세 장 */
+      for (var pi = 0; pi < plates.length; pi++) plate(plates[pi], 0.94);
+
+      /* 빠져나가는 나사 하나 (맨 위 판 오른쪽 위) — period 안에서 돌아 빠지고 다시 잠긴다 */
+      var period = 4600;
+      var ph = animate ? ((t % period) / period) : 0;
+      var pull = 0, spin = 0, gone = 0;
+      if (ph < 0.16) {
+        pull = 0;
+      } else if (ph < 0.46) {
+        var v = (ph - 0.16) / 0.30;
+        pull = v * v * (3 - 2 * v);
+        spin = v * 2.4;
+      } else if (ph < 0.78) {
+        pull = 1; spin = 2.4; gone = 1;
+      } else {
+        var w2 = (ph - 0.78) / 0.22;
+        pull = 1 - w2 * w2 * (3 - 2 * w2);
+        spin = (1 - w2) * 2.4;
+      }
+      /* pull: 나사가 풀려 떠오르는 정도(gone 이면 사라짐) */
+
+      for (var si = 0; si < screws.length; si++) {
+        var sc = screws[si];
+        var pl = plates[sc.p];
+        var sx = pl.x + pl.w * sc.ax;
+        var sy = pl.y + pl.h * sc.ay;
+        var isRunner = (sc.p === 2 && sc.ax === 0.91 && sc.ay === 0.16);
+
+        hole(sx, sy, sc.p === 2 ? 1 : 0.75);
+
+        if (isRunner) {
+          if (gone) continue;                       /* 빠져나가 구멍만 남는다 */
+          var lift = pull * box * 0.075;
+          screwHead(sx + lift * 0.52, sy - lift * 0.85,
+                    SJ_SCREWS[sc.ci], spin, 1 - pull * 0.35);
+        } else {
+          screwHead(sx, sy, SJ_SCREWS[sc.ci], 0, 1);
+        }
+      }
+    }
+
+    if (!animate) { render(0); return; }
+    function tick(ts) {
+      render(ts);
+      window.requestAnimationFrame(tick);
+    }
+    window.requestAnimationFrame(tick);
+  }
+
   /* ------------------------------------------------------------ 카드 만들기 */
   function tagsHtml(categories) {
     if (!categories || !categories.length) return '';
@@ -2043,6 +2499,8 @@
       : (game.preview && game.preview.kind === 'watermelon') ? watermelonBadge()
       : (game.preview && game.preview.kind === 'arrow-puzzle') ? arrowBadge()
       : (game.preview && game.preview.kind === 'tangle-untie') ? tangleBadge()
+      : (game.preview && game.preview.kind === 'car-out') ? carOutBadge()
+      : (game.preview && game.preview.kind === 'screw-jam') ? screwJamBadge()
       : statusBadge(p);
     var a = document.createElement('a');
     a.className = 'game-card featured';
@@ -2269,6 +2727,8 @@
       else if (item.game.preview && item.game.preview.kind === 'gem-stitch') paintGemThumb(item.canvas, item.game.preview, animate);
       else if (item.game.preview && item.game.preview.kind === 'arrow-puzzle') paintArrowThumb(item.canvas, animate);
       else if (item.game.preview && item.game.preview.kind === 'tangle-untie') paintTangleThumb(item.canvas, animate);
+      else if (item.game.preview && item.game.preview.kind === 'car-out') paintCarOutThumb(item.canvas, animate);
+      else if (item.game.preview && item.game.preview.kind === 'screw-jam') paintScrewJamThumb(item.canvas, animate);
       else paintStitchThumb(item.canvas, item.game.preview, animate);
     } else {
       paintSoonThumb(item.canvas);

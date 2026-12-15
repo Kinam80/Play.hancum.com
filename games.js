@@ -145,5 +145,33 @@ const GAMES = [
     href: './games/tangle-untie/',
     cta: '바로 플레이',
     preview: { kind: 'tangle-untie' }
+  },
+
+  {
+    id: 'car-out',
+    status: 'live',
+    emoji: '🚗',
+    title: '주차장 탈출',
+    subtitle: 'CAR OUT',
+    desc: '빽빽하게 주차된 차들을 톡 눌러 하나씩 도로로 빼내세요. 차는 자기 앞면(헤드라이트·화살촉)이 바라보는 쪽으로만 달려 나가고, 앞이 막혀 있으면 부딪힙니다. 네 칸짜리 작은 주차장에서 기둥과 긴 차가 섞인 판까지, 모두 풀 수 있는 맛보기 8판.',
+    categories: ['퍼즐'],
+    meta: ['맛보기 8판', '한 손 조작', '자동 저장'],
+    href: './games/car-out/',
+    cta: '바로 플레이',
+    preview: { kind: 'car-out' }
+  },
+
+  {
+    id: 'screw-jam',
+    status: 'live',
+    emoji: '🔩',
+    title: '나사 풀기',
+    subtitle: 'SCREW JAM',
+    desc: '겹쳐 놓은 반투명 아크릴 판을 색깔 나사로 고정한 퍼즐. 가려지지 않은 나사를 톡 눌러 같은 색 상자에 담으면 판이 아래로 스르르 떨어져 아래층이 드러납니다. 맞는 상자가 없으면 임시 구멍 다섯 칸에 잠시 두고, 상자가 열리면 저절로 올라갑니다.',
+    categories: ['퍼즐', '힐링'],
+    meta: ['겹친 판 8스테이지', '임시 구멍 5칸', '자동 저장'],
+    href: './games/screw-jam/',
+    cta: '바로 플레이',
+    preview: { kind: 'screw-jam' }
   }
 ];

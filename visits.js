@@ -1,8 +1,8 @@
 /* =====================================================================
    Play.hancum — 게임별 접속 수
    ---------------------------------------------------------------------
-   · 게임 8종(cross-stitch, gem-stitch, runebreak, merge-kingdom, water-sort,
-     watermelon, arrow-puzzle, tangle-untie) 각각의 접속 수를 무료 카운터
+   · 게임 10종(cross-stitch, gem-stitch, runebreak, merge-kingdom, water-sort,
+     watermelon, arrow-puzzle, tangle-untie, car-out, screw-jam) 각각의 접속 수를 무료 카운터
      API(Abacus)에 셉니다. 서버 없이 정적 페이지에서 바로 동작합니다.
    · 대문 방문자 수(portal.js)와 같은 네임스페이스(play-hancum)를 쓰고,
      키만 게임별로 나눕니다 — game-{slug}. 대문의 누적(total)·오늘(day-...)과
