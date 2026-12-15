@@ -105,10 +105,16 @@ def plate_screws(plate):
 # ------------------------------------------------------------------ 판 상태
 
 class Board:
-    """한 판의 상태 — 게임 화면과 같은 순서로 움직인다."""
+    """한 판의 상태 — 게임 화면과 같은 순서로 움직인다.
 
-    def __init__(self, stage):
+    temp_slots 를 주면 임시 구멍을 그만큼만 쓸 수 있는 판으로 본다.
+    (빚을 때 '이 판은 임시 구멍 몇 칸이 있어야 풀리는가'를 재는 데 쓴다 —
+     화면은 언제나 TEMP_SLOTS=5 로 둔다.)
+    """
+
+    def __init__(self, stage, temp_slots=None):
         self.stage = stage
+        self.temp_slots = TEMP_SLOTS if temp_slots is None else temp_slots
         self.plates = stage["plates"]
         self.screws = stage["screws"]
         self.queue = stage["queue"]
@@ -156,14 +162,14 @@ class Board:
             return False
         if self.placeable(self.screws[i]["color"]):
             return True
-        return len(self.temp) < TEMP_SLOTS
+        return len(self.temp) < self.temp_slots
 
     def candidates(self):
         return [i for i in range(self.n) if self.can_tap(i)]
 
     def dead(self):
         """임시 구멍이 꽉 찼고 열린 상자에 넣을 나사가 하나도 없음"""
-        if len(self.temp) < TEMP_SLOTS:
+        if len(self.temp) < self.temp_slots:
             return False
         return not any(self.placeable(self.screws[i]["color"]) for i in range(self.n) if self.visible(i))
 
@@ -212,10 +218,14 @@ class Board:
             self.status = "win"
         elif self.dead():
             self.status = "fail"
-        return {"dest": dest, "box": k, "moved": moved, "fall": fell}
+        return {"dest": dest, "box": k, "color": color, "moved": moved, "fall": fell}
 
     def untap(self, i, info):
-        """tap() 되돌리기 (솔버 전용)"""
+        """tap() 되돌리기 (솔버 전용)
+
+        임시 구멍은 '마지막 칸'이 아니라 **그때 넣은 색**을 하나 덜어 낸다 —
+        사이에 자동 이동이 일어나면 칸 순서가 바뀌어 마지막 칸을 지우면 색이 어긋난다.
+        """
         self.moves -= 1
         for b, c in reversed(info["moved"]):
             self.boxes[b][1] -= 1
@@ -223,7 +233,11 @@ class Board:
         if info["dest"] == "box":
             self.boxes[info["box"]][1] -= 1
         else:
-            self.temp.pop()
+            want = info.get("color")
+            for k in range(len(self.temp) - 1, -1, -1):
+                if self.temp[k] == want:
+                    self.temp.pop(k)
+                    break
         if info["fall"] is not None:
             self.fallen[info["fall"]] = False
         self.taken[i] = False
@@ -234,9 +248,9 @@ class Cap(Exception):
     pass
 
 
-def solve(stage, cap=400000):
+def solve(stage, cap=400000, temp_slots=None):
     """나사 번호 순서(누르는 차례)를 찾는다. 못 찾으면 (None, 노드 수)."""
-    b = Board(stage)
+    b = Board(stage, temp_slots)
     n = b.n
     path = []
     seen = set()
@@ -296,9 +310,79 @@ def solve(stage, cap=400000):
     return None, nodes[0]
 
 
-def replay(stage, order):
+def solve_fast(stage, cap=120000, temp_slots=None):
+    """빠른 솔버 — 같은 색·같은 효과의 수를 하나만 본다(대칭 가지치기).
+
+    정답이 있으면 반드시 진짜 정답을 돌려준다(찾은 차례를 replay 로 다시 확인해야 한다).
+    다만 대칭을 쳐내므로 '정답이 없음'을 증명하지는 못한다 — 빚을 때 난이도(임시 구멍을
+    몇 칸 써야 풀리는가)를 재는 데 쓴다. 시간이 정해져 있어 큰 판에서도 멈춘다.
+    """
+    b = Board(stage, temp_slots)
+    n = b.n
+    path = []
+    seen = set()
+    nodes = [0]
+
+    def key():
+        m = 0
+        for i in range(n):
+            if b.taken[i]:
+                m |= 1 << i
+        return (m, tuple(x[1] for x in b.boxes), tuple(sorted(b.temp)))
+
+    def order_candidates():
+        best = {}
+        for i in b.candidates():
+            s = b.screws[i]
+            own = b.pl_screws[s["plate"]]
+            left = sum(1 for t in own if not b.taken[t])
+            last = left == 1
+            place = b.placeable(s["color"])
+            g = (s["color"], last, place)
+            score = (0 if place else 1, 0 if last else 1, left, i)
+            if g not in best or score < best[g][0]:
+                best[g] = (score, i)
+        out = sorted(best.values())
+        return [i for _s, i in out]
+
+    def rec():
+        nodes[0] += 1
+        if nodes[0] > cap:
+            raise Cap()
+        if b.status == "win":
+            return True
+        k = key()
+        if k in seen:
+            return False
+        cands = order_candidates()
+        if not cands:
+            seen.add(k)
+            return False
+        for i in cands:
+            info = b.tap(i)
+            if info is None:
+                continue
+            path.append(i)
+            if b.status == "win":
+                return True
+            if b.status == "play" and rec():
+                return True
+            path.pop()
+            b.untap(i, info)
+        seen.add(k)
+        return False
+
+    try:
+        if rec():
+            return path, nodes[0]
+    except Cap:
+        return None, nodes[0]
+    return None, nodes[0]
+
+
+def replay(stage, order, temp_slots=None):
     """주어진 차례가 실제로 클리어까지 가는지 다시 해 본다. (ok, 이유)"""
-    b = Board(stage)
+    b = Board(stage, temp_slots)
     for step, i in enumerate(order):
         if b.status != "play":
             return False, "step %d: status=%s" % (step, b.status)
