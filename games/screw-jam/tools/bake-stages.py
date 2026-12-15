@@ -353,7 +353,7 @@ def write_js(path, stages):
         "   screws: [x(칸), y(칸), color, plate]  ·  queue: 상자 색 순서\n"
         "   ===================================================================== */\n"
         "window.SJ_DATA = {\n"
-        "  v: '20261215a',\n"
+        "  v: '20261215b',\n"
         "  cell: %d,\n"
         "  origin: %d,\n"
         "  board: %d,\n"
