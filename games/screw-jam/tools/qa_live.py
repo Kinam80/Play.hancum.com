@@ -68,7 +68,7 @@ def main():
         page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
         page.on('pageerror', lambda e: errors.append('pageerror: %s' % e))
         page.on('response', lambda r: bad.append('%s %s' % (r.status, r.url)) if r.status >= 400 else None)
-        page.on('request', lambda r: track.append(r.url) if ('abacus' in r.url or 'counter' in r.url) else None)
+        page.on('request', lambda r: track.append(r.url) if '/hit/' in r.url else None)
         page.goto(URL, wait_until='networkidle')
         page.wait_for_timeout(700)
 
@@ -117,8 +117,9 @@ def main():
         href = page.get_attribute('.portal-exit', 'href')
         check(href == '../../', '← 전체 게임 링크: %s' % href)
 
-        print('[6] 방문자 카운터(Abacus) 호출 없음')
-        check(len(track) == 0 or all('notrack' in u for u in track), 'notrack=1 에서 카운터 요청 %d건' % len(track))
+        print('[6] 방문자 카운터(Abacus) 증가 없음')
+        # notrack=1 이면 visits.js 는 /hit/(증가) 대신 /get/(읽기)만 부른다
+        check(len(track) == 0, '증가 요청(/hit/) %d건 — notrack=1 에서는 읽기만' % len(track))
 
         print('[7] 콘솔 오류')
         check(len(errors) == 0, '콘솔 오류 %d건' % len(errors))
