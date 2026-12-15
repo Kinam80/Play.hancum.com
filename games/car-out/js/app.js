@@ -50,7 +50,7 @@
   /* ------------------------------------------------- 모드별 판 데이터
      판은 모드마다 파일이 따로 있다(js/stages-<모드>.js, 100판씩).
      처음에는 지금 모드 파일만 받고, 모드를 바꿀 때 그 파일을 받아 온다. */
-  var DATA_V = '20261215d';
+  var DATA_V = '20261215e';
   var DATA_LOADING = {};
 
   function total() { return (global.CarOutGen && CarOutGen.TOTAL) || 100; }

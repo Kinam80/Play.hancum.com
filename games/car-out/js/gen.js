@@ -15,6 +15,19 @@
           깊게 자라게 한다. 열려 있는 차의 수 = 처음에 바로 나갈 수 있는
           차의 수 = 판의 난이도.
 
+   2026-12-15 3차 — 교차 얽힘(90° 인터락) 강화
+     · 판이 쉽게 느껴지던 두 가지를 고쳤다.
+       1) 같은 방향 차가 나란히 서고 바깥을 향해 있어 겉부터 톡톡 누르면 빠졌다
+          → 놓을 자리를 고를 때 **막으려는 차와 수직(90°)으로 교차하는 자리**에
+            큰 점수를 주고, 같은 방향으로 옆에 붙는 자리에는 감점을 준다.
+            사슬이 이어질 때마다 축이 번갈아 서므로 사슬이 지그재그로 얽힌다.
+       2) 처음 열린 차가 5~6대라 시작부터 줄줄이 빠졌다
+          → 목표 열린 차 수를 쉬움 3~4 · 노멀 3 · 하드 2~3 · 헬 2~3 으로 낮췄다.
+     · 머리가 바깥 테두리가 아니라 판 안쪽을 향하는 자리(앞길이 긴 자리)를
+       좋아한다. 앞길이 길면 뒤에 놓이는 차가 막을 기회가 많아 사슬이 깊어진다.
+     · analyze() 가 90° 막힘 비율·나란한 막힘 비율·옆에 붙은 같은 방향 차를
+       함께 세고, buildBest 가 그중 가장 얽힌 판을 고른다.
+
    2026-12-15 2차 — 자동차 대수 대폭 상향(15·25·35·45~50대)
      · BANDS 의 차 수를 쉬움 15~20 · 노멀 25~30 · 하드 35~40 · 헬 45~50 으로 올리고
        격자·기둥·깊이를 그에 맞춰 다시 잡았다(빈 칸 비율 40~46%).
@@ -51,6 +64,67 @@
 
   var KINDS = ['sedan', 'suv', 'van', 'truck', 'bus'];
 
+  /* 얽힘 점수 — 놓을 자리를 고를 때 더하는 값. 크면 그만큼 더 얽힌다. */
+  var TANGLE = {
+    cross: 30,     /* 막으려는 차와 90° 로 교차하는 자리 (클수록 지그재그 사슬) */
+    parallel: 14,  /* 같은 방향으로 막는 자리 (나란히 줄 서는 판) */
+    beside: 20,    /* 같은 방향 차 옆에 나란히 붙는 자리 */
+    inward: 14,    /* 머리가 판 안쪽을 향하는 자리(앞길 3칸 이상) */
+    shortPath: 30, /* 머리가 테두리 바로 앞을 보는 자리(앞길 1칸) */
+    multi: 18,     /* 한 자리로 두 대 이상을 동시에 막는 자리 */
+    look: 46,      /* 이 차를 놓은 뒤 사슬을 이어 갈 수 있는가 (아래 설명) */
+    lookMore: 9,   /* 이어 갈 자리가 여러 곳이면 그만큼 더 */
+    dead: 55,      /* 놓고 나면 사슬을 이을 데가 없는 자리 */
+    weight: 6      /* buildBest 가 판을 고를 때 90° 막힘 비율에 주는 무게 */
+  };
+
+  /* ------------------------------------------------------------------
+     사슬이 막다른 골목에 들지 않게 하는 계산.
+
+     차는 놓는 순간 '머리에서 주차장 밖까지'가 비어 있어야 한다. 그래서
+     지금 사슬 끝(열린 차)의 앞길을 가로지르는 차를 놓으려면, 그 차가 선
+     줄(가로 혹은 세로)이 테두리까지 통째로 비어 있어야 한다. 판이 차오를수록
+     그런 빈 줄이 사라져 사슬이 끊긴다.
+
+     그래서 놓기 전에 미리 센다 — 이 차를 놓으면 그 차의 앞길 칸들 중
+     몇 칸이 '수직으로 테두리까지 뚫린 칸'인가(look). 하나도 없으면 그 차는
+     사슬의 마지막 차가 되고, 그만큼 열린 차가 하나 늘어난다.
+     ------------------------------------------------------------------ */
+  function rayTables(grid, w, h) {
+    var up = [], dn = [], lf = [], rt = [], r, c, run;
+    for (r = 0; r < h; r++) {
+      up.push(new Array(w)); dn.push(new Array(w));
+      lf.push(new Array(w)); rt.push(new Array(w));
+    }
+    for (c = 0; c < w; c++) {
+      run = true;
+      for (r = 0; r < h; r++) { up[r][c] = run; if (grid[r][c]) run = false; }
+      run = true;
+      for (r = h - 1; r >= 0; r--) { dn[r][c] = run; if (grid[r][c]) run = false; }
+    }
+    for (r = 0; r < h; r++) {
+      run = true;
+      for (c = 0; c < w; c++) { lf[r][c] = run; if (grid[r][c]) run = false; }
+      run = true;
+      for (c = w - 1; c >= 0; c--) { rt[r][c] = run; if (grid[r][c]) run = false; }
+    }
+    return { up: up, dn: dn, lf: lf, rt: rt };
+  }
+
+  /* 이 차를 놓은 뒤, 그 차의 앞길을 수직으로 가로지를 수 있는 칸이 몇 개인가 */
+  function crossLook(R, path, ax, w, h) {
+    var n = 0;
+    for (var i = 0; i < path.length; i++) {
+      var r = path[i][0], c = path[i][1];
+      if (ax === 'h') {
+        if ((r > 0 && R.up[r][c]) || (r < h - 1 && R.dn[r][c])) n++;
+      } else {
+        if ((c > 0 && R.lf[r][c]) || (c < w - 1 && R.rt[r][c])) n++;
+      }
+    }
+    return n;
+  }
+
   /* ---------------------------------------------------------------- 난수 */
   function mulberry32(a) {
     return function () {
@@ -83,6 +157,9 @@
     }
     return out;
   }
+
+  /* 이웃 칸 넷 */
+  var N4 = [[-1, 0], [1, 0], [0, -1], [0, 1]];
 
   function bbox(car) {
     var cs = cellList(car), r0 = 99, c0 = 99, r1 = -1, c1 = -1;
@@ -144,6 +221,7 @@
     /* 막힘 깊이 — 이 차를 막고 있는 차들 중 가장 깊은 것 + 1 */
     var depth = new Array(cars.length);
     var blockers = [];
+    var pairs = 0, crossPairs = 0, crossBlocked = 0;
     for (i = 0; i < cars.length; i++) {
       var set = {};
       var p2 = pathOf(cars[i], w, h);
@@ -158,6 +236,37 @@
         }
       }
       blockers.push(set);
+    }
+    /* 얽힘 성적 — 90° 로 막는가, 같은 방향으로 막는가 */
+    var axOf = function (idx) { return DIRS[cars[idx].dir].ax; };
+    for (i = 0; i < cars.length; i++) {
+      var anyCross = false;
+      for (var bk in blockers[i]) {
+        pairs++;
+        if (axOf(+bk) !== axOf(i)) { crossPairs++; anyCross = true; }
+      }
+      if (anyCross) crossBlocked++;
+    }
+    /* 옆에 나란히 붙은 같은 방향 차 */
+    var besideCnt = 0;
+    for (i = 0; i < cars.length; i++) {
+      var hit = false, cl = cellList(cars[i]);
+      for (j = 0; j < cl.length && !hit; j++) {
+        for (k = 0; k < 4; k++) {
+          var nr = cl[j][0] + N4[k][0], nc = cl[j][1] + N4[k][1];
+          if (nr < 0 || nr >= h || nc < 0 || nc >= w) continue;
+          for (var q = 0; q < cars.length; q++) {
+            if (q === i || axOf(q) !== axOf(i)) continue;
+            var side = DIRS[cars[i].dir].ax === 'v' ? (nc !== cl[j][1]) : (nr !== cl[j][0]);
+            if (!side) continue;
+            var cq = cellList(cars[q]), onIt = false;
+            for (var m2 = 0; m2 < cq.length; m2++) if (cq[m2][0] === nr && cq[m2][1] === nc) onIt = true;
+            if (onIt) { hit = true; break; }
+          }
+          if (hit) break;
+        }
+      }
+      if (hit) besideCnt++;
     }
     function dOf(i2, seen) {
       if (depth[i2] != null) return depth[i2];
@@ -178,7 +287,15 @@
       freeList: freeAtStart,
       depth: maxDepth,
       solved: order.length === cars.length,
-      order: order
+      order: order,
+      pairs: pairs,
+      cross: crossPairs,
+      crossRatio: pairs ? crossPairs / pairs : 0,
+      crossBlocked: crossBlocked,
+      crossBlockedRatio: cars.length ? crossBlocked / cars.length : 0,
+      beside: besideCnt,
+      besideRatio: cars.length ? besideCnt / cars.length : 0,
+      perCar: cars.length ? pairs / cars.length : 0
     };
   }
 
@@ -249,7 +366,22 @@
                   if (!blocks[own[oi]]) { blocks[own[oi]] = true; list.push(own[oi]); }
                 }
               }
-              out.push({ r: rr, c: cc, len: len, dir: dir, body: body, path: path, blocks: list });
+              /* 옆에 나란히 붙는 같은 방향 차 — 가로·세로가 엇갈려야 얽힌다 */
+              var besideSet = {}, besideCnt = 0;
+              for (k = 0; k < body.length; k++) {
+                for (var bd = 0; bd < 4; bd++) {
+                  var nr2 = body[k][0] + N4[bd][0], nc2 = body[k][1] + N4[bd][1];
+                  if (nr2 < 0 || nr2 >= h || nc2 < 0 || nc2 >= w) continue;
+                  var gv = grid[nr2][nc2];
+                  if (gv <= 0) continue;
+                  var oid = gv - 1;
+                  if (DIRS[cars[oid].dir].ax !== DIRS[dir].ax) continue;
+                  var sideOff = DIRS[dir].ax === 'v' ? (nc2 !== body[k][1]) : (nr2 !== body[k][0]);
+                  if (sideOff && !besideSet[oid]) { besideSet[oid] = true; besideCnt++; }
+                }
+              }
+              out.push({ r: rr, c: cc, len: len, dir: dir, ax: DIRS[dir].ax,
+                         body: body, path: path, blocks: list, beside: besideCnt });
             }
           }
         }
@@ -257,10 +389,20 @@
       return out;
     }
 
+    var T = spec.tangle || TANGLE;
     var guard = 0;
+    var relax = 1;
     while (cars.length < spec.cars && guard++ < spec.cars * 16) {
+      /* 판이 차오를수록 '안쪽을 향하기'·'나란히 붙지 않기'는 조금씩 풀어 준다.
+         마지막 몇 대는 빈 자리가 거의 없어서, 그대로 밀면 판을 다 못 채운다.
+         90° 교차는 끝까지 그대로 본다(그게 이 판의 성질이다). */
+      relax = 1 - (spec.relax == null ? 0.55 : spec.relax) * (cars.length / spec.cars);
       var pool = candidates();
       if (!pool.length) break;
+      var rays = rayTables(grid, w, h);
+      for (var pk = 0; pk < pool.length; pk++) {
+        pool[pk].look = crossLook(rays, pool[pk].path, pool[pk].ax, w, h);
+      }
       var openNow = Object.keys(freeDepth).length;
       var best = null, bestScore = -1e9;
 
@@ -271,32 +413,64 @@
           var dv = freeDepth[cd.blocks[j]];
           if (dv != null) { nb++; nDep = Math.max(nDep, dv); }
         }
+        if (spec.dbg) cd._nb = nb;
+
+        /* ---- 얽힘 점수: 이 자리가 얼마나 꼬여 있는가 ----
+           · 막으려는 차와 90° 로 교차하면 사슬이 축을 바꾸며 지그재그로 자란다
+           · 같은 방향(평행)으로 막거나 옆에 붙으면 나란히 줄 선 판이 된다
+           · 앞길이 길면 머리가 판 안쪽을 향해 뒤에 놓일 차가 막을 기회가 많다 */
+        var crossN = 0, parN = 0;
+        for (j = 0; j < cd.blocks.length; j++) {
+          if (DIRS[cars[cd.blocks[j]].dir].ax === cd.ax) parN++; else crossN++;
+        }
+        var pl = cd.path.length;
+        var tb = crossN * T.cross - parN * T.parallel - cd.beside * T.beside;
+        if (pl >= 3) tb += (T.inward + Math.min(pl - 3, 3) * 3) * relax;
+        else if (pl <= 1) tb -= T.shortPath * relax;
+        if (cd.blocks.length >= 2) tb += T.multi;
+        /* 놓고 나서도 사슬을 이어 갈 수 있는 자리인가 */
+        if (cd.look) tb += T.look + Math.min(cd.look - 1, 4) * T.lookMore;
+        else tb -= T.dead;
+
         var sc;
         if (nb === 1) {
-          /* 사슬을 한 칸 깊게 — 가장 깊은 끝에서 이어 자란다 */
-          var dep = nDep;
+          /* 사슬을 한 칸 깊게 — 가장 깊은 끝에서 이어 자란다.
+             깊이 가산에는 상한을 둔다(depCap). 상한이 없으면 사슬이 깊어진 뒤로는
+             어떤 자리도 '사슬 잇기'의 점수를 이기지 못해, 두 사슬을 합쳐
+             열린 차를 줄이는 수(220)를 아예 고르지 않는다. */
+          var dep = Math.min(nDep, spec.depCap == null ? 12 : spec.depCap);
           sc = focus ? 70 + dep * 7 : 100 - dep * 6;
           sc += Math.min(cd.path.length, 6) * 3;
           sc += (cd.len === 3 ? len3 : -len3 * 0.5);
           if (cd.blocks.length > 1) sc -= focus ? 8 : 25;
         } else if (nb >= 2) {
-          /* 두 사슬을 하나로 — 열린 수를 줄인다. 목표보다 열려 있으면
-             이것이 가장 값진 수다(열린 수를 실제로 되돌린다). */
-          sc = (openNow > freeTarget) ? 220 + nb * 8 : 5;
+          /* 두 사슬을 하나로 — 열린 차를 실제로 줄이는 유일한 수다.
+             목표보다 열려 있으면 사슬 잇기보다 훨씬 비싸게 친다. */
+          sc = (openNow > freeTarget) ? 420 + nb * 12 : 5;
           sc += Math.min(cd.path.length, 4) * 2;
         } else {
-          /* 새 사슬 — 예산 안에서만 연다. 남은 자리(R)로 지금 열린 수를
-             목표까지 다시 줄일 수 있어야 한다(합치기 한 번에 하나씩). */
+          /* 새 사슬 — 목표보다 열린 차가 많아지지 않게 연다. 남은 자리(R)로
+             지금 열린 수를 목표까지 다시 줄일 수 있어야 한다(합치기 한 번에 하나씩).
+             빈 자리가 거의 없어 사슬을 이을 데가 없을 때만 slack 만큼 넘긴다. */
           var R = spec.cars - cars.length - 1;
           var need = (openNow + 1) - freeTarget;
           if (need > R) continue;
+          var slack = spec.slack == null ? 1 : spec.slack;
+          if (openNow >= freeTarget + slack) continue;
           sc = (openNow >= freeTarget)
             ? 30 + Math.min(cd.path.length, 3) * 2
             : 95 + Math.min(cd.path.length, 5) * 6;
           sc += (cd.len === 3 ? len3 : -len3 * 0.5);
         }
+        sc += tb;
         sc += rng() * 10;
         if (sc > bestScore) { bestScore = sc; best = cd; }
+      }
+      if (spec.dbg) {
+        (spec.dbg === true ? (buildOne._log = buildOne._log || []) : spec.dbg).push(
+          { i: cars.length, open: Object.keys(freeDepth).length,
+            nb: best ? best._nb : -1, pool: pool.length,
+            ext: pool.filter(function (p) { return p._nb === 1; }).length });
       }
       if (!best) break;
 
@@ -360,33 +534,33 @@
   var TOTAL = 100;
 
   var BANDS = {
-    /* 쉬움 — 차 15~20대. 빈 칸이 조금씩 줄고 사슬은 4~7겹. */
+    /* 쉬움 — 차 15~20대 · 열린 차 3~4대. 빈 칸이 조금씩 줄고 사슬은 4~8겹. */
     easy: [
-      { n0: 1,  n1: 25,  w: 7,  h: 10, cars: [15, 15], free: 5, pillars: 0, depth: [4, 4], lenMax: 3, len3: -4 },
-      { n0: 26, n1: 50,  w: 7,  h: 10, cars: [16, 16], free: 5, pillars: 0, depth: [4, 5], lenMax: 3, len3: -4 },
-      { n0: 51, n1: 75,  w: 8,  h: 10, cars: [18, 18], free: 5, pillars: 1, depth: [5, 6], lenMax: 3, len3: -4 },
-      { n0: 76, n1: 100, w: 9,  h: 10, cars: [20, 20], free: 5, pillars: 1, depth: [6, 7], lenMax: 3, len3: -4 }
+      { n0: 1,  n1: 25,  w: 7,  h: 10, cars: [15, 15], free: 4, pillars: 0, depth: [4, 5], lenMax: 3, len3: -4 },
+      { n0: 26, n1: 50,  w: 7,  h: 10, cars: [16, 16], free: 4, pillars: 0, depth: [6, 6], lenMax: 3, len3: -4 },
+      { n0: 51, n1: 75,  w: 8,  h: 10, cars: [18, 18], free: 3, pillars: 1, depth: [7, 7], lenMax: 3, len3: -4 },
+      { n0: 76, n1: 100, w: 9,  h: 10, cars: [20, 20], free: 3, pillars: 1, depth: [9, 9], lenMax: 3, len3: -4 }
     ],
-    /* 노멀 — 차 25~30대. 기둥 둘, 사슬 7~11겹. */
+    /* 노멀 — 차 25~30대 · 열린 차 3대. 기둥 둘, 사슬 9~13겹. */
     normal: [
-      { n0: 1,  n1: 25,  w: 9,  h: 12, cars: [25, 25], free: 5, pillars: 2, depth: [7, 8],   lenMax: 3, len3: -6 },
-      { n0: 26, n1: 50,  w: 10, h: 11, cars: [26, 26], free: 5, pillars: 2, depth: [8, 9],   lenMax: 3, len3: -6 },
-      { n0: 51, n1: 75,  w: 10, h: 12, cars: [28, 28], free: 5, pillars: 2, depth: [9, 10],  lenMax: 3, len3: -6 },
-      { n0: 76, n1: 100, w: 11, h: 12, cars: [30, 30], free: 5, pillars: 2, depth: [10, 11], lenMax: 3, len3: -6 }
+      { n0: 1,  n1: 25,  w: 9,  h: 12, cars: [25, 25], free: 3, pillars: 2, depth: [9, 9],   lenMax: 3, len3: -6 },
+      { n0: 26, n1: 50,  w: 10, h: 12, cars: [26, 26], free: 3, pillars: 2, depth: [11, 11], lenMax: 3, len3: -6 },
+      { n0: 51, n1: 75,  w: 10, h: 13, cars: [28, 28], free: 3, pillars: 2, depth: [13, 13], lenMax: 3, len3: -6 },
+      { n0: 76, n1: 100, w: 11, h: 14, cars: [30, 30], free: 3, pillars: 2, depth: [15, 15], lenMax: 3, len3: -6 }
     ],
-    /* 하드 — 차 35~40대. 기둥 둘~셋, 사슬 11~15겹. 차는 모두 두 칸짜리. */
+    /* 하드 — 차 35~40대 · 열린 차 2~3대. 기둥 둘~셋, 사슬 16~22겹. 차는 두 칸짜리. */
     hard: [
-      { n0: 1,  n1: 25,  w: 11, h: 14, cars: [35, 35], free: 5, pillars: 2, depth: [11, 12], lenMax: 2, len3: 0 },
-      { n0: 26, n1: 50,  w: 11, h: 15, cars: [36, 36], free: 5, pillars: 2, depth: [12, 13], lenMax: 2, len3: 0 },
-      { n0: 51, n1: 75,  w: 12, h: 15, cars: [38, 38], free: 5, pillars: 3, depth: [13, 14], lenMax: 2, len3: 0 },
-      { n0: 76, n1: 100, w: 12, h: 16, cars: [40, 40], free: 5, pillars: 3, depth: [14, 15], lenMax: 2, len3: 0 }
+      { n0: 1,  n1: 25,  w: 12, h: 16, cars: [35, 35], free: 2, pillars: 2, depth: [18, 18], lenMax: 2, len3: 0 },
+      { n0: 26, n1: 50,  w: 12, h: 17, cars: [36, 36], free: 2, pillars: 2, depth: [20, 20], lenMax: 2, len3: 0 },
+      { n0: 51, n1: 75,  w: 13, h: 17, cars: [38, 38], free: 2, pillars: 3, depth: [22, 22], lenMax: 2, len3: 0 },
+      { n0: 76, n1: 100, w: 13, h: 19, cars: [40, 40], free: 2, pillars: 3, depth: [24, 24], lenMax: 2, len3: 0 }
     ],
-    /* 헬 — 차 45~50대. 열린 차는 다섯, 사슬 15~21겹. 더 빽빽하면 생성기가 멈춘다. */
+    /* 헬 — 차 45~50대 · 열린 차 2~3대. 사슬 22~32겹. 더 빽빽하면 생성기가 막다른 골목에 든다. */
     hell: [
-      { n0: 1,  n1: 25,  w: 13, h: 17, cars: [45, 45], free: 5, pillars: 3, depth: [15, 16], lenMax: 2, len3: 0 },
-      { n0: 26, n1: 50,  w: 13, h: 17, cars: [46, 46], free: 5, pillars: 3, depth: [16, 17], lenMax: 2, len3: 0 },
-      { n0: 51, n1: 75,  w: 13, h: 19, cars: [48, 48], free: 5, pillars: 4, depth: [17, 18], lenMax: 2, len3: 0 },
-      { n0: 76, n1: 100, w: 13, h: 19, cars: [50, 50], free: 5, pillars: 4, depth: [18, 20], lenMax: 2, len3: 0 }
+      { n0: 1,  n1: 25,  w: 14, h: 18, cars: [45, 45], free: 2, pillars: 3, depth: [22, 22], lenMax: 2, len3: 0 },
+      { n0: 26, n1: 50,  w: 14, h: 19, cars: [46, 46], free: 2, pillars: 2, depth: [24, 24], lenMax: 2, len3: 0 },
+      { n0: 51, n1: 75,  w: 14, h: 20, cars: [48, 48], free: 2, pillars: 3, depth: [26, 26], lenMax: 2, len3: 0 },
+      { n0: 76, n1: 100, w: 14, h: 21, cars: [50, 50], free: 2, pillars: 3, depth: [28, 28], lenMax: 2, len3: 0 }
     ]
   };
 
@@ -426,12 +600,7 @@
     var best = null, bestScore = -1e9, t;
     tries = tries || 24;
     for (t = 0; t < tries; t++) {
-      var s = buildOne({
-        w: spec.w, h: spec.h, cars: spec.cars, free: spec.free,
-        pillars: spec.pillars, lenMin: spec.lenMin || 2, lenMax: spec.lenMax || 3,
-        len3: spec.len3 || 0, focus: spec.focus,
-        seed: (spec.seed + t * 7919) >>> 0
-      });
+      var s = buildOne(Object.assign({}, spec, { seed: (spec.seed + t * 7919) >>> 0 }));
       if (s.cars.length < spec.cars) continue;
       var a = analyze(s);
       if (!a.solved) continue;
@@ -441,6 +610,12 @@
       score -= Math.abs(a.depth - spec.depth) * 5;
       if (a.depth < spec.depth) score -= (spec.depth - a.depth) * 2;
       if (a.free < 2) score -= 20;
+      /* 같은 목표를 채운 판이 여럿이면 그중 가장 얽힌 판을 쓴다 */
+      var T2 = spec.tangle || TANGLE;
+      score += a.crossRatio * (T2.weight * 50);      /* 90° 막힘 비율 */
+      score += a.crossBlockedRatio * 120;            /* 수직으로 막힌 차의 비율 */
+      score -= a.besideRatio * 90;                   /* 옆에 붙은 같은 방향 차 */
+      score += Math.min(a.perCar, 3) * 10;           /* 차당 막는 차 */
       if (!best || score > bestScore) { best = { stage: s, stats: a }; bestScore = score; }
     }
     return best;
