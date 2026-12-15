@@ -24,7 +24,7 @@
   var NS = 'play-hancum';
   var KEY_PREFIX = 'game-';
   var FLAG_PREFIX = 'ph.gvisit.';      // 게임별 마지막으로 센 날짜
-  var TIMEOUT = 7000;
+  var TIMEOUT = 9000;
 
   /* ------------------------------------------------------------ 자동화 판별 */
   // 테스트·자동화 브라우저인지. 참이면 접속 수를 절대 올리지 않는다.
@@ -60,8 +60,25 @@
 
   function keyOf(slug) { return KEY_PREFIX + slug; }
 
+  function delay(ms) {
+    return new Promise(function (resolve) { setTimeout(resolve, ms); });
+  }
+
+  // 429(레이트 리밋)일 때 얼마나 쉬었다 다시 부를지 — 서버가 준 Retry-After(ms)를 먼저 믿는다
+  function retryAfter(res) {
+    var ms = 1500;
+    try {
+      var v = parseInt(res.headers.get('retry-after'), 10);
+      if (isFinite(v) && v > 0) ms = Math.min(3000, Math.max(400, v));
+    } catch (e) {}
+    return ms;
+  }
+
   // 짧은 타임아웃을 건 JSON 요청. 실패하면 reject. missingIsZero 면 404(아직 한 번도 안 센 키)를 0 으로 본다.
-  function request(path, missingIsZero) {
+  // 레이트 리밋(429)에 걸리면 한 번만 쉬었다 다시 부른다 — 여러 탭·같은 IP의 다른 방문자가 겹칠 때
+  // 카드 숫자가 '—' 로 남지 않게.
+  function request(path, missingIsZero, triesLeft) {
+    if (typeof triesLeft !== 'number') triesLeft = 1;
     if (typeof fetch !== 'function') return Promise.reject(new Error('no fetch'));
     var ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
     var timer = null;
@@ -73,6 +90,11 @@
       if (res.status === 404) {
         if (missingIsZero) return 0;
         throw new Error('http 404');
+      }
+      if (res.status === 429 && triesLeft > 0) {
+        return delay(retryAfter(res)).then(function () {
+          return request(path, missingIsZero, triesLeft - 1);
+        });
       }
       if (!res.ok) throw new Error('http ' + res.status);
       return res.json();
