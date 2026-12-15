@@ -112,7 +112,7 @@
       screws: st.screws.map(function (a, i) {
         return { i: i, x: cellX(a[0]), y: cellX(a[1]), color: a[2], plate: a[3], taken: false, cover: [] };
       }),
-      boxes: st.queue.map(function (c) { return { color: c, filled: 0 }; }),
+      boxes: st.queue.map(function (c) { return { color: c, filled: 0, landed: 0 }; }),
       temp: [null, null, null, null, null],
       moves: 0,
       autoMoved: 0,
@@ -709,21 +709,26 @@
       var cardIndex = openBoxes().indexOf(box);
       var sockEl = socketEl(box, box.filled);
       var rect = sockEl.getBoundingClientRect();
+      var slotIndex = box.filled;
       box.filled++;
       SJSfx.drill();
       strike(sc, from);
       flyTo(from, rect, D.colors[sc.color], function () {
         SJSfx.seat();
+        box.landed = Math.max(box.landed, slotIndex + 1);
+        syncBoxes();
         popEl(sockEl);
       });
       if (box.filled >= BOX_SLOTS) closeBox(box, cardIndex);
     } else {
       var hrect = holeRect(slot);
-      S.temp[slot] = { color: sc.color };
+      S.temp[slot] = { color: sc.color, arrived: false };
       SJSfx.drill();
       strike(sc, from);
       flyTo(from, hrect, D.colors[sc.color], function () {
         SJSfx.park();
+        if (S.temp[slot]) S.temp[slot].arrived = true;
+        syncTemp();
         popHole(slot);
       });
     }
@@ -800,18 +805,22 @@
         S.temp[ti] = null;
         b.filled++;
         S.autoMoved++;
+        var autoSlot = b.filled - 1;
+        var autoBox = b;
         SJSfx.lift();
-        (function (box, sockEl, fromRect) {
+        (function (box, sockEl, fromRect, aBox, aSlot) {
           flyTo({ x: fromRect.left + fromRect.width / 2, y: fromRect.top + fromRect.height / 2 },
             sockEl.getBoundingClientRect(), D.colors[box.color], function () {
               SJSfx.seat();
+              aBox.landed = Math.max(aBox.landed, aSlot + 1);
+              syncBoxes();
               popEl(sockEl);
             });
           S.sparks.push({
             x: fromRect.left + fromRect.width / 2, y: fromRect.top + fromRect.height / 2,
             t: 0, dur: 320, color: D.colors[box.color]
           });
-        })(b, sockEl, hrect);
+        })(b, sockEl, hrect, autoBox, autoSlot);
         if (b.filled >= BOX_SLOTS) closeBox(b, cardIndex);
         did = true;
         break;
@@ -912,8 +921,8 @@
     }
     var snap = S.undoStack.pop();
     S.undoLeft--;
-    S.boxes.forEach(function (b, i) { b.filled = snap.boxes[i]; });
-    S.temp = snap.temp.map(function (c) { return c == null ? null : { color: c }; });
+    S.boxes.forEach(function (b, i) { b.filled = snap.boxes[i]; b.landed = snap.boxes[i]; });
+    S.temp = snap.temp.map(function (c) { return c == null ? null : { color: c, arrived: true }; });
     S.screws.forEach(function (sc, i) { sc.taken = snap.taken[i]; });
     S.plates.forEach(function (p, i) {
       var wasFallen = snap.fallen[i];
@@ -970,13 +979,11 @@
       var sockets = card.querySelectorAll('.socket');
       for (var j = 0; j < BOX_SLOTS; j++) {
         var s = sockets[j];
-        var on = j < b.filled;
-        if (on !== s.classList.contains('on')) {
-          s.classList.toggle('on', on);
-          s.style.setProperty('--c', color);
-        } else if (on) {
-          s.style.setProperty('--c', color);
-        }
+        var on = j < b.landed;
+        var pending = !on && j < b.filled;
+        if (on !== s.classList.contains('on')) s.classList.toggle('on', on);
+        if (pending !== s.classList.contains('pending')) s.classList.toggle('pending', pending);
+        if (on || pending) s.style.setProperty('--c', color);
       }
       card.classList.toggle('is-full', b.filled >= BOX_SLOTS);
     }
@@ -1000,13 +1007,14 @@
       if (!h) continue;
       var t = S.temp[i];
       if (t) n++;
-      if (h.dataset.on !== (t ? '1' : '0')) {
-        h.dataset.on = t ? '1' : '0';
-        h.classList.toggle('on', !!t);
-        if (t) h.style.setProperty('--c', D.colors[t.color]);
-      } else if (t) {
-        h.style.setProperty('--c', D.colors[t.color]);
+      var on = !!(t && t.arrived !== false);
+      var pending = !!(t && t.arrived === false);
+      if (h.dataset.on !== (on ? '1' : '0')) {
+        h.dataset.on = on ? '1' : '0';
+        h.classList.toggle('on', on);
       }
+      h.classList.toggle('pending', pending);
+      if (t) h.style.setProperty('--c', D.colors[t.color]);
     }
     $('tempCount').textContent = n + ' / ' + TEMP_SLOTS;
     el.holeEls.forEach(function (h) { h.classList.toggle('full', n >= TEMP_SLOTS); });
@@ -1180,7 +1188,7 @@
       return {
         stage: S.data.n, idx: S.idx, status: S.status, moves: S.moves,
         temp: S.temp.map(function (t) { return t ? t.color : null; }),
-        boxes: S.boxes.map(function (b) { return { color: b.color, filled: b.filled }; }),
+        boxes: S.boxes.map(function (b) { return { color: b.color, filled: b.filled, landed: b.landed }; }),
         taken: S.screws.map(function (sc) { return sc.taken; }),
         fallen: S.plates.map(function (p) { return p.fallen; }),
         flyers: S.flyers.length, undoLeft: S.undoLeft, undoDepth: S.undoStack.length, autoMoved: S.autoMoved,
