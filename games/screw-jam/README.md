@@ -57,6 +57,7 @@ games/screw-jam/
   tools/bake-stages.py  판 빚기 → 검사 → js/stages.js
   tools/verify-stages.py 빚은 판 다시 검사 (구조·정답·새로 풀기·막힘 판정)
   tools/qa_local.py   390×844 실제 탭 검사 + 스크린샷 (qa-shots/)
+  tools/qa_live.py    라이브(play.hancum.com) 실제 탭 검사 (qa-live/)
   tools/qa_sheet.py   8판을 한 장에 모아 보기 (검토용)
 ```
 
@@ -68,6 +69,9 @@ python3 tools/bake-stages.py       # 스테이지 다시 빚고 검사 → js/st
 python3 tools/verify-stages.py     # 빚은 판 독립 검사
 LD_LIBRARY_PATH=/workspace/.libs/root/usr/lib/x86_64-linux-gnu \
   python3 tools/qa_local.py        # 브라우저 실제 탭 검사 (저장소 뿌리에서 http 서버)
+LD_LIBRARY_PATH=/workspace/.libs/root/usr/lib/x86_64-linux-gnu \
+  python3 tools/qa_live.py         # 라이브 주소에서 같은 검사
+# 검사 스크린샷(qa-shots/, qa-live/)은 .gitignore 로 저장소에 올리지 않습니다.
 ```
 
 판 구성은 `tools/bake-stages.py` 의 `STAGE_SPECS`(층과 판 크기)에서 바꿉니다.
