@@ -50,7 +50,7 @@
   /* ------------------------------------------------- 모드별 판 데이터
      판은 모드마다 파일이 따로 있다(js/stages-<모드>.js, 100판씩).
      처음에는 지금 모드 파일만 받고, 모드를 바꿀 때 그 파일을 받아 온다. */
-  var DATA_V = '20261215c';
+  var DATA_V = '20261215d';
   var DATA_LOADING = {};
 
   function total() { return (global.CarOutGen && CarOutGen.TOTAL) || 100; }
@@ -640,17 +640,17 @@
     roundRect(ctx, -hl + U * 0.025, -hw * 0.72, U * 0.05, hw * 1.44, U * 0.02);
     ctx.fill();
 
-    /* 헤드라이트 */
+    /* 헤드라이트 — 작은 칸(25px)에서도 점처럼 뭉개지지 않게 최소 크기를 준다 */
     var hx = hl - U * 0.085;
     var hy = hw * 0.56;
-    var lw = U * 0.075, lh = U * 0.17;
+    var lw = Math.max(2.5, U * 0.105), lh = Math.max(4.2, U * 0.2);
     for (i = 0; i < 2; i++) {
       var ly = (i === 0 ? -1 : 1) * hy - lh / 2;
       ctx.fillStyle = '#fff7d2';
       roundRect(ctx, hx - lw, ly, lw, lh, lh * 0.38);
       ctx.fill();
       ctx.strokeStyle = 'rgba(126,102,50,.55)';
-      ctx.lineWidth = 1;
+      ctx.lineWidth = Math.max(1, U * 0.02);
       ctx.stroke();
     }
 
@@ -662,20 +662,22 @@
       ctx.fill();
     }
 
-    /* 나아가는 방향 화살촉 */
-    var arrowX = (kind === 'truck' || kind === 'bus') ? hl * 0.46 : hl * 0.62;
-    var as = U * 0.11;
+    /* 나아가는 방향 화살촉 — 작은 칸에서도 또렷하게: 최소 크기를 주고,
+       밝은 차체 위에서도 보이게 뒤에 어두운 테를 한 번 깔아 준다. */
+    var arrowX = (kind === 'truck' || kind === 'bus') ? hl * 0.46 : hl * 0.58;
+    var as = Math.max(4.0, U * 0.165);
     ctx.save();
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = Math.max(1.8, U * 0.05);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    ctx.shadowColor = 'rgba(28,42,58,.4)';
-    ctx.shadowBlur = U * 0.06;
     ctx.beginPath();
-    ctx.moveTo(arrowX - as * 0.6, -as * 0.8);
-    ctx.lineTo(arrowX + as * 0.6, 0);
-    ctx.lineTo(arrowX - as * 0.6, as * 0.8);
+    ctx.moveTo(arrowX - as * 0.62, -as * 0.82);
+    ctx.lineTo(arrowX + as * 0.62, 0);
+    ctx.lineTo(arrowX - as * 0.62, as * 0.82);
+    ctx.lineWidth = Math.max(2.5, U * 0.085) + Math.max(1.8, U * 0.05);
+    ctx.strokeStyle = 'rgba(26,38,56,.42)';
+    ctx.stroke();
+    ctx.lineWidth = Math.max(2.5, U * 0.085);
+    ctx.strokeStyle = '#ffffff';
     ctx.stroke();
     ctx.restore();
   }

@@ -15,6 +15,14 @@
           깊게 자라게 한다. 열려 있는 차의 수 = 처음에 바로 나갈 수 있는
           차의 수 = 판의 난이도.
 
+   2026-12-15 2차 — 자동차 대수 대폭 상향(15·25·35·45~50대)
+     · BANDS 의 차 수를 쉬움 15~20 · 노멀 25~30 · 하드 35~40 · 헬 45~50 으로 올리고
+       격자·기둥·깊이를 그에 맞춰 다시 잡았다(빈 칸 비율 40~46%).
+     · 새 사슬을 '예산' 안에서만 열게 했다(NEW: need <= 남은 자리). 예전 규칙으로는
+       35대 위 판이 30대 근처에서 멈춰 목표 대수에 닿지 않았다.
+     · 두 사슬을 한 번에 막는 수(합치기)를 목표보다 열려 있을 때 가장 값지게 본다.
+     · buildBest 의 깊이 가중치를 올려(5/겹) 목표 깊이 근처로 모이게 했다.
+
    2026-12-15 — 네 모드 400판으로 넓히면서 바꾼 것
      · 목표를 (차 수 · 처음 열린 차 수 · 사슬 깊이 · 격자)로 적고, 목표에
        가장 가까운 판을 여러 번 빚어 골라 쓴다(buildBest).
@@ -272,13 +280,19 @@
           sc += (cd.len === 3 ? len3 : -len3 * 0.5);
           if (cd.blocks.length > 1) sc -= focus ? 8 : 25;
         } else if (nb >= 2) {
-          /* 두 사슬을 하나로 — 열린 수를 줄인다 */
-          sc = (openNow > freeTarget) ? 70 + nb * 8 : 5;
+          /* 두 사슬을 하나로 — 열린 수를 줄인다. 목표보다 열려 있으면
+             이것이 가장 값진 수다(열린 수를 실제로 되돌린다). */
+          sc = (openNow > freeTarget) ? 220 + nb * 8 : 5;
           sc += Math.min(cd.path.length, 4) * 2;
         } else {
-          /* 새 사슬 — 목표(freeTarget)까지만 연다 */
-          if (openNow >= freeTarget) continue;
-          sc = 95 + Math.min(cd.path.length, 5) * 6;
+          /* 새 사슬 — 예산 안에서만 연다. 남은 자리(R)로 지금 열린 수를
+             목표까지 다시 줄일 수 있어야 한다(합치기 한 번에 하나씩). */
+          var R = spec.cars - cars.length - 1;
+          var need = (openNow + 1) - freeTarget;
+          if (need > R) continue;
+          sc = (openNow >= freeTarget)
+            ? 30 + Math.min(cd.path.length, 3) * 2
+            : 95 + Math.min(cd.path.length, 5) * 6;
           sc += (cd.len === 3 ? len3 : -len3 * 0.5);
         }
         sc += rng() * 10;
@@ -346,33 +360,33 @@
   var TOTAL = 100;
 
   var BANDS = {
-    /* 쉬움 — 차가 크고 빈 칸이 많다. 열린 차 4대, 사슬은 1~4겹. */
+    /* 쉬움 — 차 15~20대. 빈 칸이 조금씩 줄고 사슬은 4~7겹. */
     easy: [
-      { n0: 1,  n1: 25,  w: 5, h: 6, cars: [8, 9],   free: 4, pillars: 0, depth: [1, 2], lenMax: 3, len3: -4 },
-      { n0: 26, n1: 50,  w: 5, h: 7, cars: [9, 10],  free: 4, pillars: 0, depth: [2, 2], lenMax: 3, len3: -4 },
-      { n0: 51, n1: 75,  w: 6, h: 7, cars: [10, 11], free: 4, pillars: 1, depth: [2, 3], lenMax: 3, len3: -4 },
-      { n0: 76, n1: 100, w: 6, h: 8, cars: [11, 13], free: 4, pillars: 1, depth: [3, 4], lenMax: 3, len3: -4 }
+      { n0: 1,  n1: 25,  w: 7,  h: 10, cars: [15, 15], free: 5, pillars: 0, depth: [4, 4], lenMax: 3, len3: -4 },
+      { n0: 26, n1: 50,  w: 7,  h: 10, cars: [16, 16], free: 5, pillars: 0, depth: [4, 5], lenMax: 3, len3: -4 },
+      { n0: 51, n1: 75,  w: 8,  h: 10, cars: [18, 18], free: 5, pillars: 1, depth: [5, 6], lenMax: 3, len3: -4 },
+      { n0: 76, n1: 100, w: 9,  h: 10, cars: [20, 20], free: 5, pillars: 1, depth: [6, 7], lenMax: 3, len3: -4 }
     ],
-    /* 노멀 — 열린 차가 셋으로 줄고 사슬이 5~8겹. 기둥 하나씩. */
+    /* 노멀 — 차 25~30대. 기둥 둘, 사슬 7~11겹. */
     normal: [
-      { n0: 1,  n1: 25,  w: 6, h: 8, cars: [14, 14], free: 3, pillars: 1, depth: [5, 5], lenMax: 3, len3: -6 },
-      { n0: 26, n1: 50,  w: 7, h: 9, cars: [14, 15], free: 3, pillars: 2, depth: [5, 6], lenMax: 3, len3: -6 },
-      { n0: 51, n1: 75,  w: 7, h: 10, cars: [15, 16], free: 3, pillars: 2, depth: [6, 7], lenMax: 3, len3: -6 },
-      { n0: 76, n1: 100, w: 8, h: 10, cars: [16, 16], free: 3, pillars: 2, depth: [7, 8], lenMax: 3, len3: -6 }
+      { n0: 1,  n1: 25,  w: 9,  h: 12, cars: [25, 25], free: 5, pillars: 2, depth: [7, 8],   lenMax: 3, len3: -6 },
+      { n0: 26, n1: 50,  w: 10, h: 11, cars: [26, 26], free: 5, pillars: 2, depth: [8, 9],   lenMax: 3, len3: -6 },
+      { n0: 51, n1: 75,  w: 10, h: 12, cars: [28, 28], free: 5, pillars: 2, depth: [9, 10],  lenMax: 3, len3: -6 },
+      { n0: 76, n1: 100, w: 11, h: 12, cars: [30, 30], free: 5, pillars: 2, depth: [10, 11], lenMax: 3, len3: -6 }
     ],
-    /* 하드 — 차가 더 늘고 기둥 셋, 사슬 9~12겹. 열린 차는 여전히 셋. */
+    /* 하드 — 차 35~40대. 기둥 둘~셋, 사슬 11~15겹. 차는 모두 두 칸짜리. */
     hard: [
-      { n0: 1,  n1: 25,  w: 8, h: 10, cars: [18, 18], free: 3, pillars: 2, depth: [9, 9],  lenMax: 3, len3: -8 },
-      { n0: 26, n1: 50,  w: 8, h: 11, cars: [18, 19], free: 3, pillars: 3, depth: [9, 10], lenMax: 3, len3: -8 },
-      { n0: 51, n1: 75,  w: 9, h: 11, cars: [19, 20], free: 3, pillars: 3, depth: [10, 11], lenMax: 3, len3: -8 },
-      { n0: 76, n1: 100, w: 9, h: 12, cars: [20, 21], free: 3, pillars: 3, depth: [11, 12], lenMax: 3, len3: -8 }
+      { n0: 1,  n1: 25,  w: 11, h: 14, cars: [35, 35], free: 5, pillars: 2, depth: [11, 12], lenMax: 2, len3: 0 },
+      { n0: 26, n1: 50,  w: 11, h: 15, cars: [36, 36], free: 5, pillars: 2, depth: [12, 13], lenMax: 2, len3: 0 },
+      { n0: 51, n1: 75,  w: 12, h: 15, cars: [38, 38], free: 5, pillars: 3, depth: [13, 14], lenMax: 2, len3: 0 },
+      { n0: 76, n1: 100, w: 12, h: 16, cars: [40, 40], free: 5, pillars: 3, depth: [14, 15], lenMax: 2, len3: 0 }
     ],
-    /* 헬 — 열린 차 2대, 빽빽한 큰 판, 사슬 13~18겹. 차는 모두 두 칸짜리. */
+    /* 헬 — 차 45~50대. 열린 차는 다섯, 사슬 15~21겹. 더 빽빽하면 생성기가 멈춘다. */
     hell: [
-      { n0: 1,  n1: 25,  w: 9, h: 12,  cars: [21, 21], free: 2, pillars: 3, depth: [13, 14], lenMax: 2, len3: 0 },
-      { n0: 26, n1: 50,  w: 9, h: 13,  cars: [21, 22], free: 2, pillars: 3, depth: [14, 15], lenMax: 2, len3: 0 },
-      { n0: 51, n1: 75,  w: 9, h: 13,  cars: [22, 23], free: 2, pillars: 4, depth: [15, 16], lenMax: 2, len3: 0 },
-      { n0: 76, n1: 100, w: 10, h: 13, cars: [23, 24], free: 2, pillars: 4, depth: [16, 18], lenMax: 2, len3: 0 }
+      { n0: 1,  n1: 25,  w: 13, h: 17, cars: [45, 45], free: 5, pillars: 3, depth: [15, 16], lenMax: 2, len3: 0 },
+      { n0: 26, n1: 50,  w: 13, h: 17, cars: [46, 46], free: 5, pillars: 3, depth: [16, 17], lenMax: 2, len3: 0 },
+      { n0: 51, n1: 75,  w: 13, h: 19, cars: [48, 48], free: 5, pillars: 4, depth: [17, 18], lenMax: 2, len3: 0 },
+      { n0: 76, n1: 100, w: 13, h: 19, cars: [50, 50], free: 5, pillars: 4, depth: [18, 20], lenMax: 2, len3: 0 }
     ]
   };
 
@@ -424,8 +438,8 @@
       var score = 0;
       score -= Math.abs(a.cars - spec.cars) * 40;
       score -= Math.abs(a.free - spec.free) * 12;
-      score -= Math.abs(a.depth - spec.depth) * 2.5;
-      if (a.depth < spec.depth) score -= (spec.depth - a.depth) * 1.5;
+      score -= Math.abs(a.depth - spec.depth) * 5;
+      if (a.depth < spec.depth) score -= (spec.depth - a.depth) * 2;
       if (a.free < 2) score -= 20;
       if (!best || score > bestScore) { best = { stage: s, stats: a }; bestScore = score; }
     }

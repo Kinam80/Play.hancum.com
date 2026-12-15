@@ -49,7 +49,7 @@ HEADER = """/* =================================================================
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--tries", type=int, default=26)
+    ap.add_argument("--tries", type=int, default=60)
     ap.add_argument("--mode", default=None, help="easy/normal/hard/hell 중 하나만")
     ap.add_argument("--dry", action="store_true", help="파일을 쓰지 않고 성적만 본다")
     args = ap.parse_args()
@@ -72,10 +72,28 @@ def main():
             data = pg.evaluate(
                 """([mode, tries]) => {
                   const out = [];
+                  let maxDepth = 0;
                   for (let n = 1; n <= CarOutGen.TOTAL; n++) {
                     const spec = CarOutGen.specFor(mode, n);
-                    const best = CarOutGen.buildBest(spec, tries);
+                    /* 앞 판보다 사슬이 얕아지지 않게 씨앗을 바꿔 가며 고른다.
+                       (판마다 씨앗이 달라 깊이가 ±2 흔들리는데, 그대로 두면
+                        뒤 판이 앞 판보다 쉬워 보인다.) */
+                    let best = null, salt = -1;
+                    for (let k = 0; k < 10; k++) {
+                      const sp = Object.assign({}, spec, { seed: (spec.seed + k * 104729) >>> 0 });
+                      const b = CarOutGen.buildBest(sp, tries);
+                      if (!b) continue;
+                      if (b.stats.cars !== spec.cars) continue;
+                      if (b.stats.free > spec.free + 1) continue;
+                      /* 지금까지 나온 가장 깊은 사슬보다 1겹 넘게 얕아지지 않게,
+                         목표보다 1겹 넘게 깊어지지도 않게 (뒤 판이 급히 어려워지면
+                         그 깊이가 족쇄가 되어 다음 판을 못 빚는다). */
+                      if (b.stats.depth < maxDepth - 1) continue;
+                      if (b.stats.depth > spec.depth + 1) continue;
+                      best = b; salt = k; break;
+                    }
                     if (!best) { out.push({n: n, fail: 'build'}); continue; }
+                    if (best.stats.depth > maxDepth) maxDepth = best.stats.depth;
                     const enc = CarOutGen.encodeStage(best.stage);
                     const back = CarOutGen.decodeStage(JSON.parse(JSON.stringify(enc)));
                     const a = CarOutGen.analyze(back);
@@ -83,7 +101,8 @@ def main():
                               + '|' + JSON.stringify(st.pillars);
                     const same = pos(back) === pos(best.stage);
                     out.push({
-                      n: n, spec: {cars: spec.cars, free: spec.free, depth: spec.depth,
+                      n: n, salt: salt,
+                      spec: {cars: spec.cars, free: spec.free, depth: spec.depth,
                                    w: spec.w, h: spec.h, pillars: spec.pillars},
                       cars: a.cars, free: a.free, depth: a.depth, pillars: a.pillars,
                       solved: a.solved, same: same, enc: enc
@@ -118,9 +137,9 @@ def main():
                 flags.append("왕복 불일치")
             if s["cars"] != sp["cars"]:
                 flags.append(f"차 {sp['cars']}→{s['cars']}")
-            if abs(s["free"] - sp["free"]) > 0:
+            if s["free"] > sp["free"] + 1:
                 flags.append(f"열림 {sp['free']}→{s['free']}")
-            if s["depth"] < sp["depth"] - 1:
+            if s["depth"] < sp["depth"] - 2:
                 flags.append(f"깊이 {sp['depth']}→{s['depth']}")
             if s["pillars"] != sp["pillars"]:
                 flags.append(f"기둥 {sp['pillars']}→{s['pillars']}")

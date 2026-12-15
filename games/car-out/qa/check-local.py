@@ -26,7 +26,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 GAME = os.path.dirname(HERE)                 # games/car-out
 REPO = os.path.dirname(os.path.dirname(GAME))
 PORT = 8971
-OUT = "/workspace/work-car-out-400/shots"
+OUT = "/workspace/work-car-out-45/shots"
 os.makedirs(OUT, exist_ok=True)
 
 ENV = {"LD_LIBRARY_PATH": "/workspace/.libs/root/usr/lib/x86_64-linux-gnu"}
@@ -36,6 +36,9 @@ BASE = ("https://play.hancum.com/games/car-out/?notrack=1" if LIVE
         else f"http://127.0.0.1:{PORT}/games/car-out/?qa=1")
 
 MODES = [("easy", "쉬움"), ("normal", "노멀"), ("hard", "하드"), ("hell", "헬")]
+# 모드별 1판 차 대수 (2026-12-15 대수 상향: 15 · 25 · 35 · 45)
+FIRST_CARS = {"easy": 15, "normal": 25, "hard": 35, "hell": 45}
+LAST_CARS = {"easy": 20, "normal": 30, "hard": 40, "hell": 50}
 
 if not LIVE:
     class Handler(http.server.SimpleHTTPRequestHandler):
@@ -148,8 +151,8 @@ def main():
         hs = page.evaluate("CODebug.state()")
         chipNow = page.evaluate("() => document.getElementById('modeName').textContent")
         print("헬 1판:", json.dumps(hs, ensure_ascii=False), "· 칩", chipNow)
-        if hs["cars"] != 21:
-            fails.append(f"헬 1판 차가 21대가 아니다: {hs['cars']}")
+        if hs["cars"] != 45:
+            fails.append(f"헬 1판 차가 45대가 아니다: {hs['cars']}")
         if chipNow != "헬":
             fails.append(f"모드 칩이 헬로 안 바뀌었다: {chipNow}")
         page.screenshot(path=os.path.join(OUT, "local-hell-1.png"))
@@ -159,9 +162,9 @@ def main():
         page.wait_for_timeout(700)
         h100 = page.evaluate("CODebug.state()")
         print("헬 100판:", json.dumps(h100, ensure_ascii=False))
-        if h100["cars"] != 24:
-            fails.append(f"헬 100판 차가 24대가 아니다: {h100['cars']}")
-        if h100["cell"] < 28:
+        if h100["cars"] != 50:
+            fails.append(f"헬 100판 차가 50대가 아니다: {h100['cars']}")
+        if h100["cell"] < 24:
             fails.append(f"헬 100판 칸이 너무 작다: {h100['cell']:.1f}px")
         page.screenshot(path=os.path.join(OUT, "local-hell-100.png"))
 
@@ -170,8 +173,8 @@ def main():
         page.wait_for_timeout(600)
         st = page.evaluate("CODebug.state()")
         print("쉬움 1판:", json.dumps(st, ensure_ascii=False))
-        if st["cars"] != 8:
-            fails.append(f"쉬움 1판 차가 8대가 아니다: {st['cars']}")
+        if st["cars"] != 15:
+            fails.append(f"쉬움 1판 차가 15대가 아니다: {st['cars']}")
 
         # 막힌 차 탭 → 부딪힘
         blocked = page.evaluate("""() => {
@@ -235,8 +238,11 @@ def main():
                 shot = os.path.join(OUT, f"local-{mid}-{n}.png")
                 page.screenshot(path=shot)
                 print(f"{label} {n}판: {s['w']}x{s['h']} · 차 {s['cars']} · 칸 {s['cell']:.1f}px · 넘침 {s['scrollW']}")
-                if s["left"] != s["cars"] or s["cars"] < 8:
+                if s["left"] != s["cars"] or s["cars"] < 15:
                     fails.append(f"{label} {n}판이 제대로 열리지 않았다")
+                want = FIRST_CARS[mid] if n == 1 else LAST_CARS[mid]
+                if s["cars"] != want:
+                    fails.append(f"{label} {n}판 차가 {want}대가 아니다: {s['cars']}")
                 if s["scrollW"] != s["innerW"]:
                     fails.append(f"{label} {n}판 가로 넘침")
 
