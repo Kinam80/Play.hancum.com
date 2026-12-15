@@ -373,13 +373,14 @@
       ctx.save();
       ctx.translate(ctr.x + cell * 0.04, ctr.y + cell * 0.09);
       ctx.rotate(ANGLE[car.dir]);
+      ctx.translate(offPx, 0);   /* 그림자도 차와 같은 앞면 방향으로 */
       ctx.drawImage(SPR.shadow, -L * 0.56, -Wd * 0.66, L * 1.12, Wd * 1.32);
       ctx.restore();
     }
 
     ctx.translate(ctr.x, ctr.y);
     ctx.rotate(ANGLE[car.dir] + tilt);
-    ctx.translate(0, offPx);
+    ctx.translate(offPx, 0);   /* 로컬 +X = 차 앞면(헤드라이트·화살촉) 방향 */
 
     drawBody(L, Wd, car, t);
 
