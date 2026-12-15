@@ -14,6 +14,15 @@
           그 뒤로는 지금 열려 있는 차 하나를 막는 자리에만 놓아 사슬을
           깊게 자라게 한다. 열려 있는 차의 수 = 처음에 바로 나갈 수 있는
           차의 수 = 판의 난이도.
+
+   2026-12-15 — 네 모드 400판으로 넓히면서 바꾼 것
+     · 목표를 (차 수 · 처음 열린 차 수 · 사슬 깊이 · 격자)로 적고, 목표에
+       가장 가까운 판을 여러 번 빚어 골라 쓴다(buildBest).
+     · 사슬을 '가장 깊은 끝'에서 이어 자라게 한다(focus). 예전에는 얕은
+       끝부터 고르게 길러 깊이가 차 수 ÷ 열린 수 근처에서 멈췄는데,
+       이제는 한 사슬을 끝까지 밀어 깊이가 목표까지 올라간다.
+     · 열린 차는 목표 수까지만 연다 — 새 사슬을 여는 자리는 목표에 못
+       미쳤을 때만 쓴다. 그래서 '열린 차 2대'인 헬 판도 실제로 2대다.
    ===================================================================== */
 (function (global) {
   'use strict';
@@ -31,6 +40,8 @@
     '#5fc9b0', '#ff9c7d', '#6fb2ea', '#ffd35c', '#ab8fe6',
     '#f47f9c', '#93cf6b', '#e8bd83', '#55c0d3', '#e08262'
   ];
+
+  var KINDS = ['sedan', 'suv', 'van', 'truck', 'bus'];
 
   /* ---------------------------------------------------------------- 난수 */
   function mulberry32(a) {
@@ -75,10 +86,10 @@
   }
 
   function makeGrid(w, h) {
-    var g = [], r;
+    var g = [], r, c;
     for (r = 0; r < h; r++) {
       var row = [];
-      for (var c = 0; c < w; c++) row.push(0);
+      for (c = 0; c < w; c++) row.push(0);
       g.push(row);
     }
     return g;
@@ -124,8 +135,6 @@
 
     /* 막힘 깊이 — 이 차를 막고 있는 차들 중 가장 깊은 것 + 1 */
     var depth = new Array(cars.length);
-    var byId = cars.length;
-    /* 지금 판(grid) 기준으로 막는 관계를 모은다 */
     var blockers = [];
     for (i = 0; i < cars.length; i++) {
       var set = {};
@@ -142,14 +151,14 @@
       }
       blockers.push(set);
     }
-    function dOf(i, seen) {
-      if (depth[i] != null) return depth[i];
-      if (seen[i]) return 0;
-      seen[i] = true;
+    function dOf(i2, seen) {
+      if (depth[i2] != null) return depth[i2];
+      if (seen[i2]) return 0;
+      seen[i2] = true;
       var mx = 0, any = false;
-      for (var k in blockers[i]) { any = true; mx = Math.max(mx, dOf(+k, seen)); }
-      depth[i] = any ? mx + 1 : 0;
-      return depth[i];
+      for (var kk in blockers[i2]) { any = true; mx = Math.max(mx, dOf(+kk, seen)); }
+      depth[i2] = any ? mx + 1 : 0;
+      return depth[i2];
     }
     var maxDepth = 0;
     for (i = 0; i < cars.length; i++) maxDepth = Math.max(maxDepth, dOf(i, {}));
@@ -161,8 +170,7 @@
       freeList: freeAtStart,
       depth: maxDepth,
       solved: order.length === cars.length,
-      order: order,
-      byId: byId
+      order: order
     };
   }
 
@@ -171,21 +179,21 @@
     var w = spec.w, h = spec.h;
     var rng = mulberry32(spec.seed);
     var grid = makeGrid(w, h);
-    var pillars = [];
-    var cars = [];
+    var pillars = [], cars = [];
     var pathOwners = {};            /* 'r*w+c' → 그 칸을 앞길로 쓰는 차 번호들 */
-    var freeSet = {};               /* 지금 앞길이 빈 차 */
-    var depthOf = [];
-    var chain = [];                 /* 사슬 번호 → 지금 열려 있는 끝 차 번호 */
+    var freeDepth = {};             /* 지금 앞길이 빈 차 → 지금까지 쌓인 깊이 */
     var lenMin = spec.lenMin || 2, lenMax = spec.lenMax || 3;
-    var i, r, c, l;
+    var len3 = spec.len3 || 0;      /* 3칸 차에 주는 가산점(음수면 2칸 차를 더 고른다) */
+    var freeTarget = spec.free || 3;
+    var focus = spec.focus == null ? 1 : spec.focus;
+    var i, k;
 
     /* 기둥 — 차가 놓이기 전에 자리를 잡아 둔다. 기둥은 영영 안 움직이므로
        앞길 검사에서 그냥 '막힌 칸'으로 취급된다. */
     for (i = 0; i < (spec.pillars || 0); i++) {
       var tries = 0, placed = false;
-      while (tries++ < 60 && !placed) {
-        r = Math.floor(rng() * h); c = Math.floor(rng() * w);
+      while (tries++ < 90 && !placed) {
+        var r = Math.floor(rng() * h), c = Math.floor(rng() * w);
         if (grid[r][c]) continue;
         /* 가장자리에 붙은 기둥은 답답해 보이므로 안쪽에만 */
         if (r === 0 || c === 0 || r === h - 1 || c === w - 1) continue;
@@ -203,7 +211,7 @@
           for (var rr = 0; rr < h; rr++) {
             for (var cc = 0; cc < w; cc++) {
               /* 몸통 */
-              var body = [], ok = true, k;
+              var body = [], ok = true;
               for (k = 0; k < len; k++) {
                 var br = rr + d.dr * k, bc = cc + d.dc * k;
                 if (br < 0 || br >= h || bc < 0 || bc >= w) { ok = false; break; }
@@ -241,195 +249,200 @@
       return out;
     }
 
-    function minFreeDepth() {
-      var m = 1e9;
-      for (var id in freeSet) if (freeSet[id]) m = Math.min(m, depthOf[+id] || 0);
-      return m === 1e9 ? 0 : m;
-    }
+    var guard = 0;
+    while (cars.length < spec.cars && guard++ < spec.cars * 16) {
+      var pool = candidates();
+      if (!pool.length) break;
+      var openNow = Object.keys(freeDepth).length;
+      var best = null, bestScore = -1e9;
 
-    for (var step = 0; step < spec.cars; step++) {
-      var pool = candidates(), ci;
-      var wantRoot = step < spec.chains;
-
-      /* 후보마다 '무엇을 막는지'와 '제 앞길이 얼마나 남았는지'를 붙인다 */
-      for (ci = 0; ci < pool.length; ci++) {
-        var cd0 = pool[ci];
-        cd0.freeBlocks = 0; cd0.fbId = -1;
-        for (var bj = 0; bj < cd0.blocks.length; bj++) {
-          if (freeSet[cd0.blocks[bj]]) { cd0.freeBlocks++; cd0.fbId = cd0.blocks[bj]; }
+      for (var ci = 0; ci < pool.length; ci++) {
+        var cd = pool[ci];
+        var nb = 0, nDep = -1, j;
+        for (j = 0; j < cd.blocks.length; j++) {
+          var dv = freeDepth[cd.blocks[j]];
+          if (dv != null) { nb++; nDep = Math.max(nDep, dv); }
         }
+        var sc;
+        if (nb === 1) {
+          /* 사슬을 한 칸 깊게 — 가장 깊은 끝에서 이어 자란다 */
+          var dep = nDep;
+          sc = focus ? 70 + dep * 7 : 100 - dep * 6;
+          sc += Math.min(cd.path.length, 6) * 3;
+          sc += (cd.len === 3 ? len3 : -len3 * 0.5);
+          if (cd.blocks.length > 1) sc -= focus ? 8 : 25;
+        } else if (nb >= 2) {
+          /* 두 사슬을 하나로 — 열린 수를 줄인다 */
+          sc = (openNow > freeTarget) ? 70 + nb * 8 : 5;
+          sc += Math.min(cd.path.length, 4) * 2;
+        } else {
+          /* 새 사슬 — 목표(freeTarget)까지만 연다 */
+          if (openNow >= freeTarget) continue;
+          sc = 95 + Math.min(cd.path.length, 5) * 6;
+          sc += (cd.len === 3 ? len3 : -len3 * 0.5);
+        }
+        sc += rng() * 10;
+        if (sc > bestScore) { bestScore = sc; best = cd; }
       }
-
-      var picks = [], total = 0;
-      if (wantRoot) {
-        /* 사슬의 끝 — 아무도 막지 않는 차로 사슬을 연다 */
-        for (ci = 0; ci < pool.length; ci++) {
-          var cr = pool[ci];
-          if (cr.blocks.length !== 0) continue;
-          var wr = cr.path.length >= 2 ? 1.2 : (cr.path.length === 1 ? 1 : 0.5);
-          if (cr.len === 3) wr *= (w >= 7 ? 0.95 : 0.7);
-          picks.push({ cd: cr, w: wr }); total += wr;
-        }
-      } else {
-        /* 지금 열려 있는 차들 — 얕은 것부터 고르게 자라게 */
-        var tips = [];
-        for (var tid in freeSet) {
-          if (!freeSet[tid]) continue;
-          var tcar = cars[+tid];
-          if (!tcar) continue;
-          if (pathOf(tcar, w, h).length < 1) continue;   /* 가장자리에 붙어 영영 못 막는 끝 */
-          tips.push(+tid);
-        }
-        tips.sort(function (a, b) { return (depthOf[a] || 0) - (depthOf[b] || 0); });
-
-        for (var ti = 0; ti < tips.length && !picks.length; ti++) {
-          var tip = tips[ti];
-          for (ci = 0; ci < pool.length; ci++) {
-            var ct = pool[ci];
-            if (ct.fbId !== tip) continue;
-            /* 이 차를 놓으면 그 끝을 막는다. 자기 앞길이 길수록 사슬이 더 자란다. */
-            var wt = (ct.freeBlocks === 1 ? 1 : 0.4) * (ct.blocks.length === 1 ? 1 : 0.45);
-            wt *= ct.path.length >= 3 ? 1.5 : (ct.path.length === 2 ? 1.2 : (ct.path.length === 1 ? 0.75 : 0.3));
-            if (ct.len === 3) wt *= (w >= 7 ? 0.95 : 0.7);
-            picks.push({ cd: ct, w: wt }); total += wt;
-          }
-        }
-
-        /* 막을 끝이 없으면 이미 막힌 차만 막아 열린 수를 늘리지 않는다 */
-        if (!picks.length) {
-          for (ci = 0; ci < pool.length; ci++) {
-            var cb = pool[ci];
-            if (!cb.blocks.length || cb.freeBlocks) continue;
-            var wb = 0.6 * (cb.path.length >= 2 ? 1 : 0.4);
-            picks.push({ cd: cb, w: wb }); total += wb;
-          }
-        }
-        /* 그래도 없으면 새 사슬 (열린 차 +1) */
-        if (!picks.length) {
-          for (ci = 0; ci < pool.length; ci++) {
-            var cn = pool[ci];
-            if (cn.blocks.length) continue;
-            var wn = cn.path.length >= 2 ? 0.5 : 0.2;
-            picks.push({ cd: cn, w: wn }); total += wn;
-          }
-        }
-      }
-      if (!picks.length) break;
-
-      var roll = rng() * total, chosen = picks[picks.length - 1];
-      for (ci = 0; ci < picks.length; ci++) {
-        roll -= picks[ci].w;
-        if (roll <= 0) { chosen = picks[ci]; break; }
-      }
-      var pick = chosen.cd;
+      if (!best) break;
 
       /* 놓기 */
       var id = cars.length;
-      var car = { r: pick.r, c: pick.c, len: pick.len, dir: pick.dir };
-      cars.push(car);
-      for (i = 0; i < pick.body.length; i++) grid[pick.body[i][0]][pick.body[i][1]] = id + 1;
-      for (i = 0; i < pick.path.length; i++) {
-        var kk = keyOf(pick.path[i][0], pick.path[i][1]);
+      cars.push({ r: best.r, c: best.c, len: best.len, dir: best.dir });
+      for (i = 0; i < best.body.length; i++) grid[best.body[i][0]][best.body[i][1]] = id + 1;
+      for (i = 0; i < best.path.length; i++) {
+        var kk = keyOf(best.path[i][0], best.path[i][1]);
         (pathOwners[kk] || (pathOwners[kk] = [])).push(id);
       }
-      var dep = 0;
-      for (i = 0; i < pick.blocks.length; i++) dep = Math.max(dep, (depthOf[pick.blocks[i]] || 0) + 1);
-      depthOf[id] = dep;
-      freeSet[id] = true;
-      for (i = 0; i < pick.blocks.length; i++) delete freeSet[pick.blocks[i]];
+      var dep2 = 0;
+      for (i = 0; i < best.blocks.length; i++) {
+        if (freeDepth[best.blocks[i]] != null) dep2 = Math.max(dep2, freeDepth[best.blocks[i]] + 1);
+        delete freeDepth[best.blocks[i]];
+      }
+      freeDepth[id] = dep2;
     }
 
     /* 색·차종 — 이웃한 차와 같은 색이 붙지 않게 */
-    var used = {};
     for (i = 0; i < cars.length; i++) {
-      var nb = {};
-      var cells = cellList(cars[i]);
-      for (var j = 0; j < cells.length; j++) {
-        for (var di2 = 0; di2 < 4; di2++) {
-          var dd = DIRS[DIR_LIST[di2]];
-          var nr = cells[j][0] + dd.dr, nc = cells[j][1] + dd.dc;
+      var nbcol = {}, cells2 = cellList(cars[i]);
+      for (var j2 = 0; j2 < cells2.length; j2++) {
+        for (var dj = 0; dj < 4; dj++) {
+          var dd = DIRS[DIR_LIST[dj]];
+          var nr = cells2[j2][0] + dd.dr, nc = cells2[j2][1] + dd.dc;
           if (nr < 0 || nr >= h || nc < 0 || nc >= w) continue;
-          for (var j2 = 0; j2 < cars.length; j2++) {
-            if (j2 === i) continue;
-            var cs2 = cellList(cars[j2]);
-            for (var m2 = 0; m2 < cs2.length; m2++) {
-              if (cs2[m2][0] === nr && cs2[m2][1] === nc) nb[cars[j2].color] = true;
+          for (var j3 = 0; j3 < cars.length; j3++) {
+            if (j3 === i) continue;
+            var cs3 = cellList(cars[j3]);
+            for (var m3 = 0; m3 < cs3.length; m3++) {
+              if (cs3[m3][0] === nr && cs3[m3][1] === nc) nbcol[cars[j3].color] = true;
             }
           }
         }
       }
-      var tries2 = 0, pickCol = COLORS[Math.floor(rng() * COLORS.length)];
-      while (tries2++ < 20 && nb[pickCol]) pickCol = COLORS[Math.floor(rng() * COLORS.length)];
-      cars[i].color = pickCol;
-      used[pickCol] = true;
-      cars[i].kind = pickKind(cars[i], rng);
+      var tcol = 0, col = COLORS[Math.floor(rng() * COLORS.length)];
+      while (tcol++ < 20 && nbcol[col]) col = COLORS[Math.floor(rng() * COLORS.length)];
+      cars[i].color = col;
+      var roll = rng();
+      cars[i].kind = cars[i].len === 3
+        ? (roll < 0.42 ? 'bus' : (roll < 0.8 ? 'truck' : 'van'))
+        : (roll < 0.52 ? 'sedan' : (roll < 0.82 ? 'suv' : 'van'));
     }
 
-    var stage = { w: w, h: h, cars: cars, pillars: pillars };
-    return stage;
+    return { w: w, h: h, cars: cars, pillars: pillars };
   }
 
-  function pickKind(car, rng) {
-    var roll = rng();
-    if (car.len === 3) return roll < 0.42 ? 'bus' : (roll < 0.8 ? 'truck' : 'van');
-    return roll < 0.52 ? 'sedan' : (roll < 0.82 ? 'suv' : 'van');
-  }
-
-  /* --------------------------------------------------- 스테이지 설계표
-     8판 맛보기: 쉬움 2 · 노멀 2 · 하드 2 · 헬 2 (포털 확정 난이도 계단의
-     앞부분만 잘라 온 느낌). 손이 익으면 빽빽한 판에서 스캔하는 재미. */
-  var TIERS = [
-    { id: 'easy', name: '쉬움', dot: '#4fae7c' },
-    { id: 'normal', name: '노멀', dot: '#e0a23c' },
-    { id: 'hard', name: '하드', dot: '#e0703c' },
-    { id: 'hell', name: '헬', dot: '#d6455a' }
+  /* --------------------------------------------------- 네 모드 · 100판씩
+     포털 공통 난이도 계단(notes/play-hancum-difficulty-template.md)을 이
+     게임의 축(차 수 · 처음 열린 차 수 · 사슬 깊이 · 격자)으로 옮긴 표다.
+     한 줄이 곧 'n0~n1 판'이고, 차 수와 깊이는 그 구간 안에서 조금씩 오른다.
+     실측으로 채울 수 있는 양을 확인하고 적은 값이라, 400판 모두 목표대로
+     빚어진다(tools/bake-stages.py 가 스스로 검사한다). */
+  var MODES = [
+    { id: 'easy',   name: '쉬움', dot: '#4fae7c', accent: '#4FAE7C' },
+    { id: 'normal', name: '노멀', dot: '#e0a23c', accent: '#E0A23C' },
+    { id: 'hard',   name: '하드', dot: '#e0703c', accent: '#E0703C' },
+    { id: 'hell',   name: '헬',   dot: '#d6455a', accent: '#D6455A' }
   ];
+  var TOTAL = 100;
 
-  var SPECS = [
-    { n: 1, tier: 'easy', w: 4, h: 5, cars: 7, chains: 3, lenMin: 2, lenMax: 2, pillars: 0, seed: 20261215, note: '네 칸짜리 작은 주차장' },
-    { n: 2, tier: 'easy', w: 5, h: 5, cars: 9, chains: 3, lenMin: 2, lenMax: 2, pillars: 0, seed: 20261217, note: '한 줄 더 늘어난 주차장' },
-    { n: 3, tier: 'normal', w: 5, h: 6, cars: 11, chains: 3, lenMin: 2, lenMax: 3, pillars: 1, seed: 20261221, note: '기둥 하나, 긴 차 등장' },
-    { n: 4, tier: 'normal', w: 6, h: 6, cars: 13, chains: 3, lenMin: 2, lenMax: 3, pillars: 1, seed: 20261225, note: '사슬이 다섯 겹' },
-    { n: 5, tier: 'hard', w: 6, h: 7, cars: 14, chains: 3, lenMin: 2, lenMax: 3, pillars: 2, seed: 20261231, note: '빽빽해진 주차장' },
-    { n: 6, tier: 'hard', w: 6, h: 8, cars: 15, chains: 2, lenMin: 2, lenMax: 3, pillars: 2, seed: 20270101, note: '열린 차가 둘뿐' },
-    { n: 7, tier: 'hell', w: 7, h: 9, cars: 17, chains: 2, lenMin: 2, lenMax: 3, pillars: 2, seed: 20270107, note: '가장 넓고 빽빽한 판' },
-    { n: 8, tier: 'hell', w: 7, h: 9, cars: 18, chains: 2, lenMin: 2, lenMax: 3, pillars: 3, seed: 20270111, note: '마지막 — 사슬이 아홉 겹' }
-  ];
+  var BANDS = {
+    /* 쉬움 — 차가 크고 빈 칸이 많다. 열린 차 4대, 사슬은 1~4겹. */
+    easy: [
+      { n0: 1,  n1: 25,  w: 5, h: 6, cars: [8, 9],   free: 4, pillars: 0, depth: [1, 2], lenMax: 3, len3: -4 },
+      { n0: 26, n1: 50,  w: 5, h: 7, cars: [9, 10],  free: 4, pillars: 0, depth: [2, 2], lenMax: 3, len3: -4 },
+      { n0: 51, n1: 75,  w: 6, h: 7, cars: [10, 11], free: 4, pillars: 1, depth: [2, 3], lenMax: 3, len3: -4 },
+      { n0: 76, n1: 100, w: 6, h: 8, cars: [11, 13], free: 4, pillars: 1, depth: [3, 4], lenMax: 3, len3: -4 }
+    ],
+    /* 노멀 — 열린 차가 셋으로 줄고 사슬이 5~8겹. 기둥 하나씩. */
+    normal: [
+      { n0: 1,  n1: 25,  w: 6, h: 8, cars: [14, 14], free: 3, pillars: 1, depth: [5, 5], lenMax: 3, len3: -6 },
+      { n0: 26, n1: 50,  w: 7, h: 9, cars: [14, 15], free: 3, pillars: 2, depth: [5, 6], lenMax: 3, len3: -6 },
+      { n0: 51, n1: 75,  w: 7, h: 10, cars: [15, 16], free: 3, pillars: 2, depth: [6, 7], lenMax: 3, len3: -6 },
+      { n0: 76, n1: 100, w: 8, h: 10, cars: [16, 16], free: 3, pillars: 2, depth: [7, 8], lenMax: 3, len3: -6 }
+    ],
+    /* 하드 — 차가 더 늘고 기둥 셋, 사슬 9~12겹. 열린 차는 여전히 셋. */
+    hard: [
+      { n0: 1,  n1: 25,  w: 8, h: 10, cars: [18, 18], free: 3, pillars: 2, depth: [9, 9],  lenMax: 3, len3: -8 },
+      { n0: 26, n1: 50,  w: 8, h: 11, cars: [18, 19], free: 3, pillars: 3, depth: [9, 10], lenMax: 3, len3: -8 },
+      { n0: 51, n1: 75,  w: 9, h: 11, cars: [19, 20], free: 3, pillars: 3, depth: [10, 11], lenMax: 3, len3: -8 },
+      { n0: 76, n1: 100, w: 9, h: 12, cars: [20, 21], free: 3, pillars: 3, depth: [11, 12], lenMax: 3, len3: -8 }
+    ],
+    /* 헬 — 열린 차 2대, 빽빽한 큰 판, 사슬 13~18겹. 차는 모두 두 칸짜리. */
+    hell: [
+      { n0: 1,  n1: 25,  w: 9, h: 12,  cars: [21, 21], free: 2, pillars: 3, depth: [13, 14], lenMax: 2, len3: 0 },
+      { n0: 26, n1: 50,  w: 9, h: 13,  cars: [21, 22], free: 2, pillars: 3, depth: [14, 15], lenMax: 2, len3: 0 },
+      { n0: 51, n1: 75,  w: 9, h: 13,  cars: [22, 23], free: 2, pillars: 4, depth: [15, 16], lenMax: 2, len3: 0 },
+      { n0: 76, n1: 100, w: 10, h: 13, cars: [23, 24], free: 2, pillars: 4, depth: [16, 18], lenMax: 2, len3: 0 }
+    ]
+  };
 
-  function specFor(n) {
-    for (var i = 0; i < SPECS.length; i++) if (SPECS[i].n === n) return SPECS[i];
-    return SPECS[SPECS.length - 1];
+  function modeIndex(id) {
+    for (var i = 0; i < MODES.length; i++) if (MODES[i].id === id) return i;
+    return 0;
+  }
+  function modeOf(id) { return MODES[modeIndex(id)]; }
+
+  function lerp(a, b, t) { return a + (b - a) * t; }
+
+  function specFor(mode, n) {
+    var id = modeOf(mode).id;
+    var bands = BANDS[id], band = bands[bands.length - 1], i;
+    for (i = 0; i < bands.length; i++) {
+      if (n >= bands[i].n0 && n <= bands[i].n1) { band = bands[i]; break; }
+    }
+    var span = Math.max(1, band.n1 - band.n0);
+    var t = Math.max(0, Math.min(1, (n - band.n0) / span));
+    var mi = modeIndex(id);
+    return {
+      mode: id, n: n,
+      w: band.w, h: band.h,
+      cars: Math.round(lerp(band.cars[0], band.cars[1], t)),
+      free: band.free,
+      pillars: band.pillars,
+      depth: Math.round(lerp(band.depth[0], band.depth[1], t)),
+      lenMin: 2, lenMax: band.lenMax, len3: band.len3,
+      focus: 1,
+      /* 씨앗 — 모드·판마다 겹치지 않게 */
+      seed: ((mi * 100000) + n * 7919 + 20261215) >>> 0
+    };
   }
 
-  function tierOf(id) {
-    for (var i = 0; i < TIERS.length; i++) if (TIERS[i].id === id) return TIERS[i];
-    return TIERS[0];
-  }
-
-  /* 목표에 가장 가까운 판 하나를 고른다 (차 수 → 열린 수 → 깊이 순) */
+  /* 목표에 가장 가까운 판 하나를 고른다 */
   function buildBest(spec, tries) {
     var best = null, bestScore = -1e9, t;
-    tries = tries || 90;
+    tries = tries || 24;
     for (t = 0; t < tries; t++) {
-      var s = buildOne({ w: spec.w, h: spec.h, cars: spec.cars, chains: spec.chains, lenMin: spec.lenMin, lenMax: spec.lenMax, pillars: spec.pillars, seed: (spec.seed + t * 7919) >>> 0 });
+      var s = buildOne({
+        w: spec.w, h: spec.h, cars: spec.cars, free: spec.free,
+        pillars: spec.pillars, lenMin: spec.lenMin || 2, lenMax: spec.lenMax || 3,
+        len3: spec.len3 || 0, focus: spec.focus,
+        seed: (spec.seed + t * 7919) >>> 0
+      });
+      if (s.cars.length < spec.cars) continue;
       var a = analyze(s);
+      if (!a.solved) continue;
       var score = 0;
-      score -= Math.abs(a.cars - spec.cars) * 6;
-      score -= Math.abs(a.free - spec.chains) * 5;
-      score += Math.min(a.depth, 14) * 0.8;
-      if (a.cars < spec.cars) score -= 3;
-      if (a.free < 2) score -= 8;
+      score -= Math.abs(a.cars - spec.cars) * 40;
+      score -= Math.abs(a.free - spec.free) * 12;
+      score -= Math.abs(a.depth - spec.depth) * 2.5;
+      if (a.depth < spec.depth) score -= (spec.depth - a.depth) * 1.5;
+      if (a.free < 2) score -= 20;
       if (!best || score > bestScore) { best = { stage: s, stats: a }; bestScore = score; }
     }
     return best;
   }
 
+  /* 개발용 — 판 데이터 파일이 없을 때 그 자리에서 빚는다 */
+  function generate(mode, n) {
+    var spec = specFor(mode, n);
+    var best = buildBest(spec, 8);
+    return best ? best.stage : null;
+  }
+
   /* ---------------------------------------------------- 글자로 줄이기
-     판 데이터는 stages.js 에 들어가므로 짧게 적는다.
+     판 데이터는 stages-<모드>.js 에 들어가므로 짧게 적는다.
        cars: [r, c, len, 방향(0=위 1=아래 2=왼 3=오), 차종, 색]
        pillars: [[r,c], …]                                                     */
-  var KINDS = ['sedan', 'suv', 'van', 'truck', 'bus'];
-
   function encodeStage(stage) {
     return {
       w: stage.w,
@@ -459,8 +472,9 @@
     DIR_LIST: DIR_LIST,
     COLORS: COLORS,
     KINDS: KINDS,
-    TIERS: TIERS,
-    SPECS: SPECS,
+    MODES: MODES,
+    TOTAL: TOTAL,
+    BANDS: BANDS,
     cellList: cellList,
     headOf: headOf,
     pathOf: pathOf,
@@ -469,7 +483,9 @@
     buildOne: buildOne,
     buildBest: buildBest,
     specFor: specFor,
-    tierOf: tierOf,
+    generate: generate,
+    modeIndex: modeIndex,
+    modeOf: modeOf,
     encodeStage: encodeStage,
     decodeStage: decodeStage,
     mulberry32: mulberry32

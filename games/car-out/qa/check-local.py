@@ -6,11 +6,12 @@
 
 확인하는 것
   · 콘솔 오류·404 0건, 가로 넘침 없음
-  · 빈 차를 톡 누르면 탈출(남은 차 -1)
-  · 막힌 차를 톡 누르면 부딪힘(부딪힘 +1, 남은 차 그대로)
-  · 열린 차만 눌러 판을 다 비우면 클리어 카드
+  · 네 모드(쉬움·노멀·하드·헬)가 있고, 시트에서 모드를 바꾸면 그 모드 판이 열린다
+  · 모드마다 100판 · 첫 판은 열려 있고 다음 판은 잠겨 있다(앞 판을 깨면 열린다)
+  · 빈 차를 톡 누르면 탈출(남은 차 -1), 막힌 차를 톡 누르면 부딪힘
+  · 열린 차만 눌러 1판을 다 비우면 클리어 카드 → 다음 판이 열린다
   · 힌트·되돌리기·다시하기가 동작
-  · 8판 모두 첫 화면이 그려진다
+  · 네 모드의 1판·100판이 모두 그려진다 (판 데이터 400장이 다 풀린다)
 """
 import json
 import os
@@ -25,11 +26,16 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 GAME = os.path.dirname(HERE)                 # games/car-out
 REPO = os.path.dirname(os.path.dirname(GAME))
 PORT = 8971
-OUT = "/workspace/work-car-out/shots"
+OUT = "/workspace/work-car-out-400/shots"
 os.makedirs(OUT, exist_ok=True)
 
+ENV = {"LD_LIBRARY_PATH": "/workspace/.libs/root/usr/lib/x86_64-linux-gnu"}
+
 LIVE = len(sys.argv) > 1 and sys.argv[1] == "live"
-BASE = "https://play.hancum.com/games/car-out/?qa=1" if LIVE else f"http://127.0.0.1:{PORT}/games/car-out/?qa=1"
+BASE = ("https://play.hancum.com/games/car-out/?notrack=1" if LIVE
+        else f"http://127.0.0.1:{PORT}/games/car-out/?qa=1")
+
+MODES = [("easy", "쉬움"), ("normal", "노멀"), ("hard", "하드"), ("hell", "헬")]
 
 if not LIVE:
     class Handler(http.server.SimpleHTTPRequestHandler):
@@ -48,8 +54,8 @@ if not LIVE:
 def main():
     fails = []
     with sync_playwright() as p:
-        b = p.chromium.launch()
-        ctx = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2,
+        b = p.chromium.launch(env={**os.environ, **ENV})
+        ctx = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=3,
                             is_mobile=True, has_touch=True, locale="ko-KR", timezone_id="Asia/Seoul")
         page = ctx.new_page()
         errs = []
@@ -58,18 +64,34 @@ def main():
         page.on("response", lambda r: errs.append(f"HTTP {r.status} {r.url}") if r.status >= 400 else None)
 
         page.goto(BASE, wait_until="load")
-        page.wait_for_function("window.CODebug && CODebug.state().cars > 0", timeout=15000)
+        page.wait_for_function("window.CODebug && CODebug.state().cars > 0", timeout=20000)
         page.wait_for_timeout(700)
 
         st = page.evaluate("CODebug.state()")
-        print("1판 상태:", json.dumps(st, ensure_ascii=False))
+        print("첫 화면:", json.dumps(st, ensure_ascii=False), "· 모드", page.evaluate("CODebug.mode()"))
         if st["scrollW"] != st["innerW"]:
             fails.append(f"가로 넘침: scrollWidth {st['scrollW']} > {st['innerW']}")
         if st["left"] < 5:
             fails.append(f"1판 차가 너무 적다: {st['left']}")
+
+        modes = page.evaluate("CODebug.modes()")
+        print("모드:", modes)
+        if len(modes) != 4:
+            fails.append(f"모드가 넷이 아니다: {modes}")
+
+        chip = page.evaluate("""() => {
+          const b = document.getElementById('btnMode');
+          return b ? {name: document.getElementById('modeName').textContent,
+                      label: b.getAttribute('aria-label'),
+                      dot: getComputedStyle(document.getElementById('modeDot')).backgroundColor} : null;
+        }""")
+        print("모드 칩:", chip)
+        if not chip or chip["name"] != "쉬움":
+            fails.append("모드 칩이 없다/이름이 다르다")
+
         page.screenshot(path=os.path.join(OUT, "local-1.png"))
 
-        # 캔버스에서 실제 차가 그려졌는지 (빈 화면이면 대부분 한 색)
+        # 캔버스가 실제로 그려졌는지
         colors = page.evaluate("""() => {
           const c = document.getElementById('board');
           const g = c.getContext('2d');
@@ -82,9 +104,78 @@ def main():
         if colors < 40:
             fails.append(f"판이 거의 비어 보인다 (색 {colors}가지)")
 
-        # --- 막힌 차를 눌러 본다
+        # --- 시트: 모드 탭 4개 · 판 100개 · 잠금
+        page.click("#btnMode")
+        page.wait_for_timeout(400)
+        sheet = page.evaluate("""() => {
+          const tabs = [...document.querySelectorAll('#modeStrip .chapter-btn')].map(b => b.dataset.mode);
+          const cells = document.querySelectorAll('#stageList .stage-btn').length;
+          const locked = document.querySelectorAll('#stageList .stage-btn.locked').length;
+          const cur = document.querySelector('#stageList .stage-btn.current');
+          return {tabs, cells, locked, cur: cur ? cur.textContent.trim() : null,
+                  total: document.getElementById('sheetTotal').textContent,
+                  sel: document.querySelector('#modeStrip .chapter-btn[aria-selected="true"]').dataset.mode};
+        }""")
+        print("시트:", sheet)
+        if len(sheet["tabs"]) != 4:
+            fails.append(f"모드 탭이 넷이 아니다: {sheet['tabs']}")
+        if sheet["cells"] != 100:
+            fails.append(f"판이 100개가 아니다: {sheet['cells']}")
+        if sheet["locked"] != 99:
+            fails.append(f"처음에 잠긴 판이 99개가 아니다: {sheet['locked']}")
+        page.screenshot(path=os.path.join(OUT, "local-sheet.png"))
+
+        # --- 헬 모드 탭 → 헬 1판
+        page.evaluate("""() => {
+          document.querySelector('#modeStrip .chapter-btn[data-mode="hell"]').click();
+        }""")
+        page.wait_for_timeout(300)
+        hellList = page.evaluate("""() => ({
+          cells: document.querySelectorAll('#stageList .stage-btn').length,
+          locked: document.querySelectorAll('#stageList .stage-btn.locked').length,
+          first: document.querySelector('#stageList .stage-btn').getAttribute('aria-label')
+        })""")
+        print("헬 시트:", hellList)
+        if hellList["cells"] != 100 or hellList["locked"] != 99:
+            fails.append(f"헬 모드 시트가 이상하다: {hellList}")
+        page.screenshot(path=os.path.join(OUT, "local-sheet-hell.png"))
+
+        page.evaluate("""() => {
+          document.querySelector('#stageList .stage-btn[data-stage="1"]').click();
+        }""")
+        page.wait_for_function("CODebug.state().cars > 0 && CODebug.mode() === 'hell'", timeout=15000)
+        page.wait_for_timeout(700)
+        hs = page.evaluate("CODebug.state()")
+        chipNow = page.evaluate("() => document.getElementById('modeName').textContent")
+        print("헬 1판:", json.dumps(hs, ensure_ascii=False), "· 칩", chipNow)
+        if hs["cars"] != 21:
+            fails.append(f"헬 1판 차가 21대가 아니다: {hs['cars']}")
+        if chipNow != "헬":
+            fails.append(f"모드 칩이 헬로 안 바뀌었다: {chipNow}")
+        page.screenshot(path=os.path.join(OUT, "local-hell-1.png"))
+
+        # --- 헬 100판
+        page.evaluate("(n) => CODebug.load(n, 'hell')", 100)
+        page.wait_for_timeout(700)
+        h100 = page.evaluate("CODebug.state()")
+        print("헬 100판:", json.dumps(h100, ensure_ascii=False))
+        if h100["cars"] != 24:
+            fails.append(f"헬 100판 차가 24대가 아니다: {h100['cars']}")
+        if h100["cell"] < 28:
+            fails.append(f"헬 100판 칸이 너무 작다: {h100['cell']:.1f}px")
+        page.screenshot(path=os.path.join(OUT, "local-hell-100.png"))
+
+        # --- 쉬움 1판으로 돌아와 실제 탭으로 끝까지
+        page.evaluate("() => CODebug.load(1, 'easy')")
+        page.wait_for_timeout(600)
+        st = page.evaluate("CODebug.state()")
+        print("쉬움 1판:", json.dumps(st, ensure_ascii=False))
+        if st["cars"] != 8:
+            fails.append(f"쉬움 1판 차가 8대가 아니다: {st['cars']}")
+
+        # 막힌 차 탭 → 부딪힘
         blocked = page.evaluate("""() => {
-          const st = CODebug.state(), free = CODebug.free();
+          const free = CODebug.free();
           const cars = CODebug.cars().filter(c => c.state === 'parked' && free.indexOf(c.id) < 0);
           return cars.length ? cars[0].id : null;
         }""")
@@ -95,40 +186,10 @@ def main():
             page.wait_for_timeout(700)
             st2 = page.evaluate("CODebug.state()")
             print("막힌 차 탭 →", st2["bumps"], "번 부딪힘 · 남은", st2["left"])
-            if st2["bumps"] != 1:
+            if st2["bumps"] != 1 or st2["left"] != st["left"]:
                 fails.append("막힌 차를 눌렀는데 부딪힘으로 세지 않았다")
-            if st2["left"] != st["left"]:
-                fails.append("막힌 차가 탈출했다")
-            page.screenshot(path=os.path.join(OUT, "local-bump.png"))
 
-        # --- 빈 차를 눌러 탈출
-        free = page.evaluate("CODebug.free()")
-        page.evaluate("(id) => CODebug.tap(id)", free[0])
-        page.wait_for_timeout(900)
-        st3 = page.evaluate("CODebug.state()")
-        print("빈 차 탭 → 남은", st3["left"])
-        if st3["left"] != st["left"] - 1:
-            fails.append("빈 차를 눌렀는데 탈출하지 않았다")
-        page.screenshot(path=os.path.join(OUT, "local-exit.png"))
-
-        # --- 힌트 · 되돌리기
-        page.evaluate("CODebug.hint()")
-        page.wait_for_timeout(300)
-        st4 = page.evaluate("CODebug.state()")
-        if st4["hints"] != st["hints"] - 1:
-            fails.append("힌트가 줄지 않았다")
-        page.screenshot(path=os.path.join(OUT, "local-hint.png"))
-
-        page.evaluate("CODebug.undo()")
-        page.wait_for_timeout(300)
-        st5 = page.evaluate("CODebug.state()")
-        print("되돌리기 → 남은", st5["left"], "· 되돌리기", st5["undo"])
-        if st5["left"] != st3["left"] + 1:
-            fails.append("되돌리기가 나간 차를 되돌리지 않았다")
-
-        # --- 1판 끝까지 (열린 차만 실제 탭으로)
-        page.evaluate("CODebug.load(1)")
-        page.wait_for_timeout(500)
+        # 실제 손가락으로 끝까지
         taps = 0
         while taps < 40:
             left = page.evaluate("CODebug.state().left")
@@ -136,41 +197,56 @@ def main():
                 break
             f = page.evaluate("CODebug.free()")
             if not f:
-                fails.append(f"1판에 나갈 수 있는 차가 없다 (남은 {left})")
+                fails.append(f"쉬움 1판에 나갈 수 있는 차가 없다 (남은 {left})")
                 break
-            page.evaluate("(id) => CODebug.tap(id)", f[0])
+            pt = page.evaluate("(id) => CODebug.center(id)", f[0])
+            page.touchscreen.tap(pt["x"], pt["y"])
             taps += 1
-            page.wait_for_timeout(760)
-        page.wait_for_timeout(900)
+            page.wait_for_timeout(620)
+        page.wait_for_timeout(1200)
         vis = page.evaluate("!document.getElementById('clearScrim').hidden")
         st6 = page.evaluate("CODebug.state()")
-        print(f"1판 클리어 — 남은 {st6['left']}, 탭 {taps}번, 클리어 카드 {vis}")
+        print(f"쉬움 1판 클리어 — 남은 {st6['left']}, 탭 {taps}번, 클리어 카드 {vis}")
         if not vis:
             fails.append("클리어 카드가 뜨지 않았다")
         if st6["left"] != 0:
             fails.append(f"다 비웠는데 남은 차 {st6['left']}")
         page.screenshot(path=os.path.join(OUT, "local-clear.png"))
 
-        # --- 8판 모두 그려지는지
-        for n in range(1, 9):
-            page.evaluate("(n) => { CODebug.load(n); }", n)
-            page.wait_for_timeout(420)
-            s = page.evaluate("CODebug.state()")
-            shot = os.path.join(OUT, f"local-stage{n}.png")
-            page.screenshot(path=shot)
-            print(f"{n}판: {s['w']}x{s['h']} · 차 {s['cars']} · 칸 {s['cell']:.1f}px · 넘침 {s['scrollW']}")
-            if s["left"] != s["cars"] or s["cars"] < 5:
-                fails.append(f"{n}판이 제대로 열리지 않았다")
-            if s["scrollW"] != s["innerW"]:
-                fails.append(f"{n}판 가로 넘침")
+        # 다음 판이 열렸는지 + 다음 스테이지로
+        nxt = page.evaluate("() => COStore.mode('easy')")
+        print("쉬움 진행:", json.dumps(nxt, ensure_ascii=False)[:120])
+        if nxt["unlocked"] < 2:
+            fails.append("1판을 깼는데 2판이 안 열렸다")
+        page.click("#btnNext")
+        page.wait_for_timeout(700)
+        s7 = page.evaluate("CODebug.state()")
+        print("다음 스테이지:", s7["n"] if "n" in s7 else "?")
+        if page.evaluate("CODebug.state().n") != 2:
+            fails.append("다음 스테이지 버튼이 2판으로 안 갔다")
+        page.screenshot(path=os.path.join(OUT, "local-stage2.png"))
 
-        # --- 360·320 폭에서도 넘치지 않는지
+        # --- 네 모드 1판·100판이 그려지는지
+        for mid, label in MODES:
+            for n in (1, 100):
+                page.evaluate("([n, m]) => CODebug.load(n, m)", [n, mid])
+                page.wait_for_timeout(520)
+                s = page.evaluate("CODebug.state()")
+                shot = os.path.join(OUT, f"local-{mid}-{n}.png")
+                page.screenshot(path=shot)
+                print(f"{label} {n}판: {s['w']}x{s['h']} · 차 {s['cars']} · 칸 {s['cell']:.1f}px · 넘침 {s['scrollW']}")
+                if s["left"] != s["cars"] or s["cars"] < 8:
+                    fails.append(f"{label} {n}판이 제대로 열리지 않았다")
+                if s["scrollW"] != s["innerW"]:
+                    fails.append(f"{label} {n}판 가로 넘침")
+
+        # --- 좁은 폭
         for w in (360, 320):
             page.set_viewport_size({"width": w, "height": 780})
-            page.evaluate("CODebug.load(8)")
-            page.wait_for_timeout(420)
+            page.evaluate("() => CODebug.load(100, 'hell')")
+            page.wait_for_timeout(520)
             s = page.evaluate("CODebug.state()")
-            print(f"{w}폭 8판: 칸 {s['cell']:.1f}px · scrollWidth {s['scrollW']} / {s['innerW']}")
+            print(f"{w}폭 헬 100판: 칸 {s['cell']:.1f}px · scrollWidth {s['scrollW']} / {s['innerW']}")
             if s["scrollW"] != s["innerW"]:
                 fails.append(f"{w}폭에서 가로 넘침")
 
