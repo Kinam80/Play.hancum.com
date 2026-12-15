@@ -2267,10 +2267,16 @@
 
   /* ------------------------------------------------------------ 캔버스: 나사 풀기 */
   function screwJamBadge() {
+    /* 저장 v2 — 네 모드(쉬움·노멀·하드·헬)의 깬 판을 다 더한다 */
     try {
-      var raw = JSON.parse(localStorage.getItem('sj.save.v1') || 'null');
-      if (!raw || typeof raw !== 'object' || !raw.cleared) return '';
-      var n = raw.cleared.length || 0;
+      var raw = JSON.parse(localStorage.getItem('sj.save.v2') || 'null');
+      if (!raw || typeof raw !== 'object' || !raw.modes) return '';
+      var n = 0;
+      for (var id in raw.modes) {
+        if (!Object.prototype.hasOwnProperty.call(raw.modes, id)) continue;
+        var m = raw.modes[id];
+        if (m && m.cleared && m.cleared.length) n += m.cleared.length;
+      }
       if (n >= 1) return '🔩 ' + n + '판 완료';
     } catch (e) { return ''; }
     return '';
