@@ -406,6 +406,24 @@ a.game-card:active{transform:translateY(-1px) scale(.995)}
 }
 .saved-label{font-size:11px;font-weight:750;color:var(--ink-soft);letter-spacing:-.2px}
 
+/* 게임별 누적 접속 수 */
+.card-visits{
+  display:inline-flex;align-items:center;gap:6px;
+  align-self:flex-start;margin:14px 0 0;
+  padding:5px 11px 5px 9px;border-radius:99px;
+  background:rgba(63,124,70,.075);border:1px solid rgba(63,124,70,.18);
+  font-size:11.5px;font-weight:800;letter-spacing:-.15px;line-height:1.35;
+  color:#3f7c46;white-space:nowrap;
+}
+.card-visits .cv-eye{width:13px;height:13px;flex:none;opacity:.85}
+.card-visits .cv-k{font-weight:750;color:#3f7c46;letter-spacing:-.2px}
+.card-visits .cv-n{
+  font-variant-numeric:tabular-nums;font-weight:900;color:#245c2d;
+  transition:color .2s ease;
+}
+.card-visits .cv-u{font-weight:750;color:#3f7c46}
+.card-visits.is-live{background:rgba(63,124,70,.10)}
+
 .play-btn{
   display:inline-flex;align-items:center;justify-content:center;gap:8px;
   align-self:flex-start;margin-top:20px;

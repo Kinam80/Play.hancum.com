@@ -2058,6 +2058,15 @@
         '</div>';
     }
 
+    // 게임별 누적 접속 수 (visits.js 가 읽어 옵니다 · 처음엔 '—') 
+    var visits =
+      '<p class="card-visits" data-visits="' + esc(game.id) + '" aria-label="누적 접속 수">' +
+        '<svg class="cv-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.2 12S6 5.6 12 5.6 21.8 12 21.8 12 18 18.4 12 18.4 2.2 12 2.2 12Z"/><circle cx="12" cy="12" r="2.7"/></svg>' +
+        '<span class="cv-k">누적 접속</span>' +
+        '<b class="cv-n">—</b>' +
+        '<span class="cv-u">회</span>' +
+      '</p>';
+
     a.innerHTML =
       '<div class="thumb">' +
         '<canvas role="img" aria-label="' + esc(game.title) + ' 도안 미리보기"></canvas>' +
@@ -2071,6 +2080,7 @@
         '<p class="card-desc">' + esc(game.desc) + '</p>' +
         '<ul class="meta">' + game.meta.map(function (m) { return '<li>' + esc(m) + '</li>'; }).join('') + '</ul>' +
         saved +
+        visits +
         '<span class="play-btn">' + esc(game.cta) +
           '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13"/><path d="m12 5 7 7-7 7"/></svg>' +
         '</span>' +
@@ -2189,6 +2199,50 @@
     chipsBox.innerHTML = html;
   }
 
+  /* ------------------------------------------------------------ 게임별 누적 접속 수 */
+  var visitMap = {};        // { slug: 숫자 } 마지막으로 받아 온 값
+  var visitAt = 0;          // 마지막으로 받아 온 시각
+  var visitPending = false;
+  var VISIT_FRESH = 20000;  // 이 시간 안에 받아 왔으면 다시 부르지 않는다
+
+  function paintVisits() {
+    if (!grid) return;
+    var nodes = grid.querySelectorAll('.card-visits');
+    for (var i = 0; i < nodes.length; i++) {
+      var node = nodes[i];
+      var slug = node.getAttribute('data-visits');
+      var num = node.querySelector('.cv-n');
+      if (!num || !slug) continue;
+      if (!Object.prototype.hasOwnProperty.call(visitMap, slug)) continue;  // 아직 모르면 '—' 그대로
+      var v = visitMap[slug];
+      if (v === null || v === undefined) {
+        num.textContent = '—';
+        node.classList.remove('is-live');
+        continue;
+      }
+      num.textContent = fmt(v);
+      node.classList.add('is-live');
+      node.setAttribute('aria-label', '누적 접속 ' + fmt(v) + '회');
+    }
+  }
+
+  function refreshVisits() {
+    if (!window.PHVisit || typeof PHVisit.readCounts !== 'function') return;
+    if (visitPending || typeof GAMES === 'undefined') return;
+    var slugs = GAMES.filter(function (g) { return g.status === 'live'; })
+      .map(function (g) { return g.id; });
+    visitPending = true;
+    PHVisit.readCounts(slugs).then(function (map) {
+      visitPending = false;
+      visitAt = Date.now();
+      Object.keys(map).forEach(function (k) {
+        // 실패(null)면 지난 값을 그대로 둔다 — 잠깐 '—' 로 깜빡이지 않게
+        if (map[k] !== null || !Object.prototype.hasOwnProperty.call(visitMap, k)) visitMap[k] = map[k];
+      });
+      paintVisits();
+    }, function () { visitPending = false; });
+  }
+
   /* ------------------------------------------------------------ 전체 그리기 */
   function paintCard(item, animate) {
     if (!item.canvas) return;
@@ -2224,6 +2278,7 @@
 
     renderChips();
     applyFilter(activeCat, true);
+    paintVisits();
 
     if (firstRender) {
       cardEls.forEach(function (item) {
@@ -2273,6 +2328,9 @@
     buildFilters();
     render(true);
 
+    // 게임별 누적 접속 수는 카드가 그려진 뒤에 읽어 온다(첫 그림을 막지 않게)
+    setTimeout(refreshVisits, 80);
+
     var resizeTimer = null;
     window.addEventListener('resize', function () {
       if (resizeTimer) clearTimeout(resizeTimer);
@@ -2289,10 +2347,15 @@
       if (!e.key || e.key === 'cs.progress.v2' || e.key === 'rb.quick.v1') render(false);
     });
     window.addEventListener('pageshow', function (e) {
-      if (e.persisted) render(false);
+      if (!e.persisted) return;
+      render(false);
+      if (Date.now() - visitAt > VISIT_FRESH) refreshVisits();
     });
     document.addEventListener('visibilitychange', function () {
-      if (!document.hidden) render(false);
+      if (document.hidden) return;
+      render(false);
+      // 게임을 하고 돌아오면 숫자가 늘었을 수 있으니 조금 지났으면 다시 읽는다
+      if (Date.now() - visitAt > VISIT_FRESH) refreshVisits();
     });
   }
 
