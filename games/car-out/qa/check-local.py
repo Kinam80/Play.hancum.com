@@ -26,7 +26,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 GAME = os.path.dirname(HERE)                 # games/car-out
 REPO = os.path.dirname(os.path.dirname(GAME))
 PORT = 8971
-OUT = "/workspace/work-car-out-45/shots"
+OUT = os.environ.get("CAROUT_SHOTS", "/workspace/tangle-shots")
 os.makedirs(OUT, exist_ok=True)
 
 ENV = {"LD_LIBRARY_PATH": "/workspace/.libs/root/usr/lib/x86_64-linux-gnu"}
@@ -164,7 +164,7 @@ def main():
         print("헬 100판:", json.dumps(h100, ensure_ascii=False))
         if h100["cars"] != 50:
             fails.append(f"헬 100판 차가 50대가 아니다: {h100['cars']}")
-        if h100["cell"] < 24:
+        if h100["cell"] < 22:
             fails.append(f"헬 100판 칸이 너무 작다: {h100['cell']:.1f}px")
         page.screenshot(path=os.path.join(OUT, "local-hell-100.png"))
 

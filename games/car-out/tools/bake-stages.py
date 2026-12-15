@@ -79,7 +79,7 @@ def main():
                        (판마다 씨앗이 달라 깊이가 ±2 흔들리는데, 그대로 두면
                         뒤 판이 앞 판보다 쉬워 보인다.) */
                     let best = null, salt = -1;
-                    for (let k = 0; k < 10; k++) {
+                    for (let k = 0; k < 16; k++) {
                       const sp = Object.assign({}, spec, { seed: (spec.seed + k * 104729) >>> 0 });
                       const b = CarOutGen.buildBest(sp, tries);
                       if (!b) continue;
@@ -105,6 +105,8 @@ def main():
                       spec: {cars: spec.cars, free: spec.free, depth: spec.depth,
                                    w: spec.w, h: spec.h, pillars: spec.pillars},
                       cars: a.cars, free: a.free, depth: a.depth, pillars: a.pillars,
+                      cross: a.crossRatio, crossB: a.crossBlockedRatio, beside: a.besideRatio,
+                      perCar: a.perCar,
                       solved: a.solved, same: same, enc: enc
                     });
                   }
@@ -139,8 +141,10 @@ def main():
                 flags.append(f"차 {sp['cars']}→{s['cars']}")
             if s["free"] > sp["free"] + 1:
                 flags.append(f"열림 {sp['free']}→{s['free']}")
-            if s["depth"] < sp["depth"] - 2:
+            if s["depth"] < sp["depth"] - 2 or s["depth"] > sp["depth"] + 2:
                 flags.append(f"깊이 {sp['depth']}→{s['depth']}")
+            if s["cross"] < 0.60:
+                flags.append(f"90° 막힘 {s['cross'] * 100:.0f}%")
             if s["pillars"] != sp["pillars"]:
                 flags.append(f"기둥 {sp['pillars']}→{s['pillars']}")
             if s["cars"] < prev_cars:
@@ -158,6 +162,12 @@ def main():
                   f"칸 {min(s['spec']['w'] for s in good)}~{max(s['spec']['w'] for s in good)}폭 · "
                   f"밀도 {min(s['cars'] * 2.2 / (s['spec']['w'] * s['spec']['h']) * 100 for s in good):.0f}~"
                   f"{max(s['cars'] * 2.2 / (s['spec']['w'] * s['spec']['h']) * 100 for s in good):.0f}%")
+            print(f"  얽힘 — 90° 막힘 {min(s['cross'] for s in good) * 100:.0f}~{max(s['cross'] for s in good) * 100:.0f}% "
+                  f"(평균 {sum(s['cross'] for s in good) / len(good) * 100:.0f}%) · "
+                  f"90°로 막힌 차 {sum(s['crossB'] for s in good) / len(good) * 100:.0f}% · "
+                  f"나란한 막힘 {(1 - sum(s['cross'] for s in good) / len(good)) * 100:.0f}% · "
+                  f"옆에 붙은 같은 방향 차 {sum(s['beside'] for s in good) / len(good) * 100:.0f}% · "
+                  f"차당 막는 차 {sum(s['perCar'] for s in good) / len(good):.2f}")
 
     if not ok:
         print("\n검사에 걸렸다 — 파일을 쓰지 않았다. (--dry 로 성적만 볼 수 있다)")
@@ -175,7 +185,8 @@ def main():
             "n": s["n"], "tier": mode,
             "note": f"차 {s['cars']}대 · 사슬 {s['depth']}겹",
             "w": s["spec"]["w"], "h": s["spec"]["h"],
-            "cars": s["cars"], "free": s["free"], "depth": s["depth"], "pillars": s["pillars"]
+            "cars": s["cars"], "free": s["free"], "depth": s["depth"], "pillars": s["pillars"],
+            "cross": round(s["cross"], 3), "beside": round(s["beside"], 3)
         } for s in data]
         body = HEADER.format(mode=mode, mode_label=label, total=len(data))
         body += "window.CO_STAGES = window.CO_STAGES || {};\n"
