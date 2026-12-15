@@ -13,6 +13,12 @@
   옆에 붙은 같은 방향 차 = 좌우(위아래)로 붙어 있는 같은 축 차가 있는 차 / 전체 차
   차당 막는 차 = 모든 막힘 / 전체 차  (클수록 촘촘히 얽혔다)
 
+  같은 방향 연속 배치 (2026-12-15 추가)
+    줄줄이   = 같은 줄에서 앞뒤가 맞닿은 같은 축 차가 이어지는 최대 수
+    나란히   = 바로 옆 줄에서 범위가 겹쳐 맞닿은 같은 축 차가 이어지는 최대 수
+    짝       = 2대가 맞닿아 있는 판의 수 / 그 판들의 맞닿은 쌍 수
+  3대 이상은 어느 판에도 없어야 한다(생성기가 막는다).
+
   python3 games/car-out/tools/measure-tangle.py             (지금 저장된 판)
   python3 games/car-out/tools/measure-tangle.py --dir old   (다른 폴더의 판)
   python3 games/car-out/tools/measure-tangle.py --json out.json
@@ -66,6 +72,58 @@ def path(car, w, h):
     return out
 
 
+def run_metrics(cars, w, h):
+    """같은 방향 연속 배치 — 맞닿은 차끼리만 잇는다(줄줄이 / 나란히 / 합침)."""
+    n = len(cars)
+    box = []
+    for car in cars:
+        cs = cells(car)
+        rs = [p[0] for p in cs]
+        co = [p[1] for p in cs]
+        box.append((min(rs), max(rs), min(co), max(co)))
+
+    def axis(c):
+        return AX[c["dir"]]
+
+    e2e = [set() for _ in range(n)]
+    side = [set() for _ in range(n)]
+    for i in range(n):
+        for j in range(i + 1, n):
+            if axis(cars[j]) != axis(cars[i]):
+                continue
+            a, b = box[i], box[j]
+            if axis(cars[i]) == "h":
+                if a[0] == b[0] and (a[3] + 1 == b[2] or b[3] + 1 == a[2]):
+                    e2e[i].add(j); e2e[j].add(i)
+                if abs(a[0] - b[0]) == 1 and a[3] >= b[2] and b[3] >= a[2]:
+                    side[i].add(j); side[j].add(i)
+            else:
+                if a[2] == b[2] and (a[1] + 1 == b[0] or b[1] + 1 == a[0]):
+                    e2e[i].add(j); e2e[j].add(i)
+                if abs(a[2] - b[2]) == 1 and a[1] >= b[0] and b[1] >= a[0]:
+                    side[i].add(j); side[j].add(i)
+
+    def biggest(adj):
+        seen, best = set(), 0
+        for s0 in range(n):
+            if s0 in seen:
+                continue
+            stack, size = [s0], 0
+            seen.add(s0)
+            while stack:
+                v = stack.pop(); size += 1
+                for o in adj[v]:
+                    if o not in seen:
+                        seen.add(o); stack.append(o)
+            best = max(best, size)
+        return best
+
+    return {
+        "line": biggest(e2e), "stack": biggest(side),
+        "runs": sum(len(s) for s in e2e) // 2 + sum(len(s) for s in side) // 2,
+    }
+
+
 def measure(st):
     w, h, cars = st["w"], st["h"], st["cars"]
     occ = {}
@@ -109,10 +167,12 @@ def measure(st):
                         hit = True
         beside += 1 if hit else 0
 
+    runs = run_metrics(cars, w, h)
     return {
         "cars": len(cars), "free": len(free),
         "pairs": pairs, "cross": cross, "crossBlocked": crossBlocked,
         "beside": beside, "w": w, "h": h,
+        "line": runs["line"], "stack": runs["stack"], "runPairs": runs["runs"],
     }
 
 
@@ -124,8 +184,9 @@ def main():
 
     js = args.dir or os.path.join(GAME, "js")
     out = {}
-    print("%-4s %5s %8s %9s %11s %10s %9s %6s" % (
-        "모드", "판", "열린비율", "90°막힘", "90°막힌차", "나란한막힘", "옆같은차", "차당막힘"))
+    print("%-4s %5s %8s %9s %11s %10s %9s %6s %8s %8s" % (
+        "모드", "판", "열린비율", "90°막힘", "90°막힌차", "나란한막힘", "옆같은차", "차당막힘",
+        "줄줄이", "나란히"))
     for mode, label in MODES:
         rows = [measure(decode(enc)) for enc in load_mode(js, mode)]
         n = len(rows)
@@ -137,15 +198,21 @@ def main():
         par = 1 - cross
         beside = sum(r["beside"] / r["cars"] for r in rows) / n
         per = pairs / max(1, sum(r["cars"] for r in rows))
+        line_max = max(r["line"] for r in rows)
+        stack_max = max(r["stack"] for r in rows)
+        pair_stages = sum(1 for r in rows if r["runPairs"])
         out[mode] = {
             "stages": n, "cars": round(cars, 1), "openRatio": round(free_r, 3),
+            "lineMax": line_max, "stackMax": stack_max, "pairStages": pair_stages,
             "crossRatio": round(cross, 3), "crossBlockedRatio": round(crossb, 3),
             "parallelRatio": round(par, 3), "besideRatio": round(beside, 3),
             "blockersPerCar": round(per, 3),
             "freeMin": min(r["free"] for r in rows), "freeMax": max(r["free"] for r in rows),
         }
-        print("%-4s %5d %7.1f%% %8.1f%% %10.1f%% %9.1f%% %8.1f%% %6.2f" % (
-            label, n, free_r * 100, cross * 100, crossb * 100, par * 100, beside * 100, per))
+        print("%-4s %5d %7.1f%% %8.1f%% %10.1f%% %9.1f%% %8.1f%% %6.2f %8s %8s" % (
+            label, n, free_r * 100, cross * 100, crossb * 100, par * 100, beside * 100, per,
+            "%d대" % line_max, "%d대" % stack_max))
+        print("      └ 2대(짝) 있는 판 %d/%d · 3대 이상 0" % (pair_stages, n))
 
     if args.json:
         with open(args.json, "w", encoding="utf-8") as f:

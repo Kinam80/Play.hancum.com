@@ -15,6 +15,19 @@
           깊게 자라게 한다. 열려 있는 차의 수 = 처음에 바로 나갈 수 있는
           차의 수 = 판의 난이도.
 
+   2026-12-15 4차 — 같은 방향 연속 배치(줄줄이·나란히) 금지 + 네 모드 한 단계 더 꼬기
+     · "한 방향으로 차가 2대 이상 연속으로 붙어 있는 판이 스테이지마다 있다"는 지적.
+       놓을 자리를 고를 때 **같은 축(가로·세로) 차와 몸통이 맞닿는 자리를 아예 막는다**.
+       맞닿음은 앞뒤로 이어 붙는 것(한 행에 0000 / 한 열에 0000)과 옆줄로 나란히
+       붙는 것(0000 위아래) 둘 다 센다. 새 차가 같은 축 차와 한 대도 맞닿지 않게만
+       놓으므로, 어떤 판도 같은 방향 연속 배치가 **2대를 넘지 않는다**(구조적 보장).
+     · 그 자리가 없어 판을 다 못 채울 때만 '한 대와만 맞닿는' 자리를 허용한다.
+       이때도 맞닿는 그 차가 이미 다른 차와 맞닿아 있으면 막으므로, **3대 연속은
+       어떤 판에도 나오지 않는다**. 허용한 횟수는 buildBest 가 세어 감점한다.
+     · 줄줄이·나란히가 막히면 얽힘은 자연히 90° 교차로 몰린다. 그래서 90° 교차
+       가중치를 올리고(TANGLE.cross), 네 모드 모두 처음 열린 차를 한 대씩 줄였다
+       (쉬움 4→3, 노멀 3→2, 하드·헬 2). 사슬 깊이 목표도 모드마다 1~2겹 올렸다.
+
    2026-12-15 3차 — 교차 얽힘(90° 인터락) 강화
      · 판이 쉽게 느껴지던 두 가지를 고쳤다.
        1) 같은 방향 차가 나란히 서고 바깥을 향해 있어 겉부터 톡톡 누르면 빠졌다
@@ -66,16 +79,17 @@
 
   /* 얽힘 점수 — 놓을 자리를 고를 때 더하는 값. 크면 그만큼 더 얽힌다. */
   var TANGLE = {
-    cross: 30,     /* 막으려는 차와 90° 로 교차하는 자리 (클수록 지그재그 사슬) */
-    parallel: 14,  /* 같은 방향으로 막는 자리 (나란히 줄 서는 판) */
-    beside: 20,    /* 같은 방향 차 옆에 나란히 붙는 자리 */
-    inward: 14,    /* 머리가 판 안쪽을 향하는 자리(앞길 3칸 이상) */
-    shortPath: 30, /* 머리가 테두리 바로 앞을 보는 자리(앞길 1칸) */
-    multi: 18,     /* 한 자리로 두 대 이상을 동시에 막는 자리 */
+    cross: 36,     /* 막으려는 차와 90° 로 교차하는 자리 (클수록 지그재그 사슬) */
+    parallel: 22,  /* 같은 방향으로 막는 자리 (나란히 줄 서는 판) */
+    beside: 26,    /* 같은 방향 차 옆에 나란히 붙는 자리 */
+    touch: 150,    /* 같은 방향 차와 맞닿는 자리 — 연속 배치라 함부로 쓰지 않는다 */
+    inward: 18,    /* 머리가 판 안쪽을 향하는 자리(앞길 3칸 이상) */
+    shortPath: 34, /* 머리가 테두리 바로 앞을 보는 자리(앞길 1칸) */
+    multi: 20,     /* 한 자리로 두 대 이상을 동시에 막는 자리 */
     look: 46,      /* 이 차를 놓은 뒤 사슬을 이어 갈 수 있는가 (아래 설명) */
     lookMore: 9,   /* 이어 갈 자리가 여러 곳이면 그만큼 더 */
-    dead: 55,      /* 놓고 나면 사슬을 이을 데가 없는 자리 */
-    weight: 6      /* buildBest 가 판을 고를 때 90° 막힘 비율에 주는 무게 */
+    dead: 58,      /* 놓고 나면 사슬을 이을 데가 없는 자리 */
+    weight: 8      /* buildBest 가 판을 고를 때 90° 막힘 비율에 주는 무게 */
   };
 
   /* ------------------------------------------------------------------
@@ -195,6 +209,43 @@
       for (j = 0; j < cs.length; j++) grid[cs[j][0]][cs[j][1]] = i + 1;
     }
 
+    /* 같은 축 차끼리 맞닿은 정도 — 이 함수는 '줄줄이'(앞뒤로 이어 붙기)와
+       '나란히'(바로 옆줄)를 함께 본다. 맞닿은 덩어리 중 가장 큰 것이
+       '같은 방향 연속 배치 최대 길이'다. */
+    var adjMax = 0, adjPairs = 0, adjCars = 0;
+    (function () {
+      var nb = [], cnt = new Array(cars.length), i2, j2, k2;
+      for (i2 = 0; i2 < cars.length; i2++) nb.push({});
+      for (i2 = 0; i2 < cars.length; i2++) {
+        var cl = cellList(cars[i2]), ax = DIRS[cars[i2].dir].ax;
+        for (j2 = 0; j2 < cl.length; j2++) {
+          for (k2 = 0; k2 < 4; k2++) {
+            var nr = cl[j2][0] + N4[k2][0], nc = cl[j2][1] + N4[k2][1];
+            if (nr < 0 || nr >= h || nc < 0 || nc >= w) continue;
+            var gv = grid[nr][nc];
+            if (gv <= 0 || gv === i2 + 1) continue;
+            var o = gv - 1;
+            if (DIRS[cars[o].dir].ax !== ax) continue;
+            if (!nb[i2][o]) { nb[i2][o] = true; nb[o][i2] = true; adjPairs++; }
+          }
+        }
+      }
+      for (i2 = 0; i2 < cars.length; i2++) cnt[i2] = Object.keys(nb[i2]).length;
+      adjCars = cnt.filter(function (v) { return v > 0; }).length;
+      var seen = {};
+      for (i2 = 0; i2 < cars.length; i2++) {
+        if (seen[i2]) continue;
+        var stack = [i2], size = 0;
+        seen[i2] = true;
+        while (stack.length) {
+          var v = stack.pop();
+          size++;
+          for (var o2 in nb[v]) if (!seen[+o2]) { seen[+o2] = true; stack.push(+o2); }
+        }
+        if (size > adjMax) adjMax = size;
+      }
+    })();
+
     function pathClear(car) {
       var p = pathOf(car, w, h);
       for (var q = 0; q < p.length; q++) if (grid[p[q][0]][p[q][1]]) return false;
@@ -280,6 +331,53 @@
     var maxDepth = 0;
     for (i = 0; i < cars.length; i++) maxDepth = Math.max(maxDepth, dOf(i, {}));
 
+    /* 줄줄이 — 같은 줄에서 앞뒤로 맞닿은 같은 축 차가 이어지는 최대 수
+       나란히 — 바로 옆 줄에서 범위가 겹치며 맞닿은 같은 축 차가 이어지는 최대 수
+       (맞닿은 차끼리만 잇는다. 두 줄 건너 이어진 것처럼 보이는 것은 세지 않는다.) */
+    var lineMax = 0, stackMax = 0;
+    (function () {
+      var n = cars.length, q1, q2, k1;
+      var e2eN = [], sideN = [];
+      for (q1 = 0; q1 < n; q1++) { e2eN.push({}); sideN.push({}); }
+      for (q1 = 0; q1 < n; q1++) {
+        var a1 = bbox(cars[q1]), ax1 = DIRS[cars[q1].dir].ax;
+        for (q2 = q1 + 1; q2 < n; q2++) {
+          if (DIRS[cars[q2].dir].ax !== ax1) continue;
+          var b1 = bbox(cars[q2]);
+          if (ax1 === 'h') {
+            if (a1.r0 === b1.r0 && (a1.c1 + 1 === b1.c0 || b1.c1 + 1 === a1.c0)) {
+              e2eN[q1][q2] = true; e2eN[q2][q1] = true;
+            }
+            if (Math.abs(a1.r0 - b1.r0) === 1 && a1.c1 >= b1.c0 && b1.c1 >= a1.c0) {
+              sideN[q1][q2] = true; sideN[q2][q1] = true;
+            }
+          } else {
+            if (a1.c0 === b1.c0 && (a1.r1 + 1 === b1.r0 || b1.r1 + 1 === a1.r0)) {
+              e2eN[q1][q2] = true; e2eN[q2][q1] = true;
+            }
+            if (Math.abs(a1.c0 - b1.c0) === 1 && a1.r1 >= b1.r0 && b1.r1 >= a1.r0) {
+              sideN[q1][q2] = true; sideN[q2][q1] = true;
+            }
+          }
+        }
+      }
+      function biggest(adj) {
+        var seen = {}, best = 0, st2, sz, v, o3;
+        for (var s2 = 0; s2 < n; s2++) {
+          if (seen[s2]) continue;
+          seen[s2] = true; st2 = [s2]; sz = 0;
+          while (st2.length) {
+            v = st2.pop(); sz++;
+            for (o3 in adj[v]) if (!seen[+o3]) { seen[+o3] = true; st2.push(+o3); }
+          }
+          if (sz > best) best = sz;
+        }
+        return best;
+      }
+      lineMax = biggest(e2eN);
+      stackMax = biggest(sideN);
+    })();
+
     return {
       cars: cars.length,
       pillars: (stage.pillars || []).length,
@@ -295,6 +393,11 @@
       crossBlockedRatio: cars.length ? crossBlocked / cars.length : 0,
       beside: besideCnt,
       besideRatio: cars.length ? besideCnt / cars.length : 0,
+      adjMax: adjMax,
+      adjPairs: adjPairs,
+      adjRatio: cars.length ? adjCars / cars.length : 0,
+      lineMax: lineMax,
+      stackMax: stackMax,
       perCar: cars.length ? pairs / cars.length : 0
     };
   }
@@ -307,6 +410,9 @@
     var pillars = [], cars = [];
     var pathOwners = {};            /* 'r*w+c' → 그 칸을 앞길로 쓰는 차 번호들 */
     var freeDepth = {};             /* 지금 앞길이 빈 차 → 지금까지 쌓인 깊이 */
+    var deg = {};                    /* 차마다 같은 축으로 맞닿은 차들 */
+    var pairSteps = 0;              /* 연속 배치를 피할 수 없어 맞닿게 놓은 횟수 */
+    var triSteps = 0;               /* ㄱ자(같은 줄 2대 + 옆 1대)로 놓은 횟수 */
     var lenMin = spec.lenMin || 2, lenMax = spec.lenMax || 3;
     var len3 = spec.len3 || 0;      /* 3칸 차에 주는 가산점(음수면 2칸 차를 더 고른다) */
     var freeTarget = spec.free || 3;
@@ -366,8 +472,10 @@
                   if (!blocks[own[oi]]) { blocks[own[oi]] = true; list.push(own[oi]); }
                 }
               }
-              /* 옆에 나란히 붙는 같은 방향 차 — 가로·세로가 엇갈려야 얽힌다 */
-              var besideSet = {}, besideCnt = 0;
+              /* 같은 축 차와 맞닿는 자리 — 앞뒤로 이어 붙든(줄줄이) 옆줄로
+                 나란히 붙든(나란히) 같은 방향 연속 배치다. touch 에 모아 두고
+                 고를 때 아예 막는다(아래 choose 의 연속 배치 규칙). */
+              var besideSet = {}, besideCnt = 0, touchSet = {}, touch = [], touchSide = {};
               for (k = 0; k < body.length; k++) {
                 for (var bd = 0; bd < 4; bd++) {
                   var nr2 = body[k][0] + N4[bd][0], nc2 = body[k][1] + N4[bd][1];
@@ -377,11 +485,14 @@
                   var oid = gv - 1;
                   if (DIRS[cars[oid].dir].ax !== DIRS[dir].ax) continue;
                   var sideOff = DIRS[dir].ax === 'v' ? (nc2 !== body[k][1]) : (nr2 !== body[k][0]);
+                  if (!touchSet[oid]) { touchSet[oid] = true; touch.push(oid); touchSide[oid] = sideOff; }
+                  else if (sideOff) touchSide[oid] = true;
                   if (sideOff && !besideSet[oid]) { besideSet[oid] = true; besideCnt++; }
                 }
               }
               out.push({ r: rr, c: cc, len: len, dir: dir, ax: DIRS[dir].ax,
-                         body: body, path: path, blocks: list, beside: besideCnt });
+                         body: body, path: path, blocks: list, beside: besideCnt,
+                         touch: touch, touchSide: touchSide });
             }
           }
         }
@@ -404,10 +515,12 @@
         pool[pk].look = crossLook(rays, pool[pk].path, pool[pk].ax, w, h);
       }
       var openNow = Object.keys(freeDepth).length;
-      var best = null, bestScore = -1e9;
 
-      for (var ci = 0; ci < pool.length; ci++) {
-        var cd = pool[ci];
+      /* 점수로 하나 고르기 — 넘겨받은 후보들 중에서만 */
+      function choose(list) {
+      var best = null, bestScore = -1e9;
+      for (var ci = 0; ci < list.length; ci++) {
+        var cd = list[ci];
         var nb = 0, nDep = -1, j;
         for (j = 0; j < cd.blocks.length; j++) {
           var dv = freeDepth[cd.blocks[j]];
@@ -454,7 +567,7 @@
           var R = spec.cars - cars.length - 1;
           var need = (openNow + 1) - freeTarget;
           if (need > R) continue;
-          var slack = spec.slack == null ? 1 : spec.slack;
+          var slack = spec.slack == null ? 2 : spec.slack;
           if (openNow >= freeTarget + slack) continue;
           sc = (openNow >= freeTarget)
             ? 30 + Math.min(cd.path.length, 3) * 2
@@ -462,9 +575,45 @@
           sc += (cd.len === 3 ? len3 : -len3 * 0.5);
         }
         sc += tb;
+        sc -= cd.touch.length * T.touch;
         sc += rng() * 10;
         if (sc > bestScore) { bestScore = sc; best = cd; }
-      }      if (!best) break;
+      }
+        return best;
+      }
+
+      /* 연속 배치 규칙 — 같은 방향 차와 맞닿는 자리를 먼저 막는다.
+         1) 맞닿지 않는 자리 (기본)
+         2) 한 대와만 맞닿는 자리 (= 2대 연속 · 짝)
+         3) 두 대와 맞닿되 그 두 대끼리 안 맞닿는 자리 (= ㄱ자. 같은 줄 3대도,
+            나란히 3대도 아니다)
+         그 밖(같은 줄에 3대 · 나란히 3대)은 아예 쓰지 않는다. */
+      var strict = [], loose = [], tri = [];
+      function degN(i3) {
+        var o3 = deg[i3], n3 = 0, k3;
+        if (o3) for (k3 in o3) if (o3[k3]) n3++;
+        return n3;
+      }
+      for (var pi = 0; pi < pool.length; pi++) {
+        var cd2 = pool[pi], tc = cd2.touch;
+        if (!tc.length) { strict.push(cd2); continue; }
+        if (tc.length === 1 && degN(tc[0]) === 0) { loose.push(cd2); continue; }
+        if (tc.length !== 2) continue;
+        var a0 = tc[0], a1 = tc[1];
+        if (degN(a0) || degN(a1)) continue;                       /* 이미 짝 → 4대가 된다 */
+        if (deg[a0] && deg[a0][a1]) continue;                     /* 두 대가 맞닿음 = 3대 */
+        var side0 = cd2.touchSide[a0], side1 = cd2.touchSide[a1];
+        if (side0 === side1) continue;      /* 둘 다 옆(나란히 3대) 또는 둘 다 앞뒤(같은 줄 3대) */
+        var sameLine = cd2.ax === 'h'
+          ? (cars[a0].r === cars[a1].r && cars[a0].r === cd2.r)
+          : (cars[a0].c === cars[a1].c && cars[a0].c === cd2.c);
+        if (sameLine) continue;                                   /* 같은 줄 3대 */
+        tri.push(cd2);
+      }
+      var best = choose(strict);
+      if (!best && loose.length) { best = choose(loose); pairSteps++; }
+      if (!best && tri.length) { best = choose(tri); triSteps++; }
+      if (!best) break;
 
       /* 놓기 */
       var id = cars.length;
@@ -473,6 +622,12 @@
       for (i = 0; i < best.path.length; i++) {
         var kk = keyOf(best.path[i][0], best.path[i][1]);
         (pathOwners[kk] || (pathOwners[kk] = [])).push(id);
+      }
+      /* 같은 축 맞닿음 — 3대 연속을 막는 근거 */
+      deg[id] = {};
+      for (i = 0; i < best.touch.length; i++) {
+        deg[id][best.touch[i]] = true;
+        (deg[best.touch[i]] || (deg[best.touch[i]] = {}))[id] = true;
       }
       var dep2 = 0;
       for (i = 0; i < best.blocks.length; i++) {
@@ -508,7 +663,7 @@
         : (roll < 0.52 ? 'sedan' : (roll < 0.82 ? 'suv' : 'van'));
     }
 
-    return { w: w, h: h, cars: cars, pillars: pillars };
+    return { w: w, h: h, cars: cars, pillars: pillars, pairs: pairSteps, tri: triSteps };
   }
 
   /* --------------------------------------------------- 네 모드 · 100판씩
@@ -526,33 +681,33 @@
   var TOTAL = 100;
 
   var BANDS = {
-    /* 쉬움 — 차 15~20대 · 열린 차 3~4대. 빈 칸이 조금씩 줄고 사슬은 4~8겹. */
+    /* 쉬움 — 차 15~20대 · 열린 차 3→2대. 빈 칸이 조금씩 줄고 사슬은 5~10겹. */
     easy: [
-      { n0: 1,  n1: 25,  w: 7,  h: 10, cars: [15, 15], free: 4, pillars: 0, depth: [4, 5], lenMax: 3, len3: -4 },
-      { n0: 26, n1: 50,  w: 7,  h: 10, cars: [16, 16], free: 4, pillars: 0, depth: [6, 6], lenMax: 3, len3: -4 },
-      { n0: 51, n1: 75,  w: 8,  h: 10, cars: [18, 18], free: 3, pillars: 1, depth: [7, 7], lenMax: 3, len3: -4 },
-      { n0: 76, n1: 100, w: 9,  h: 10, cars: [20, 20], free: 3, pillars: 1, depth: [9, 9], lenMax: 3, len3: -4 }
+      { n0: 1,  n1: 25,  w: 7,  h: 10, cars: [15, 15], free: 3, pillars: 0, depth: [5, 5],  lenMax: 3, len3: -4 },
+      { n0: 26, n1: 50,  w: 7,  h: 10, cars: [16, 16], free: 3, pillars: 0, depth: [7, 7],  lenMax: 3, len3: -4 },
+      { n0: 51, n1: 75,  w: 8,  h: 10, cars: [18, 18], free: 3, pillars: 1, depth: [8, 8],  lenMax: 3, len3: -4 },
+      { n0: 76, n1: 100, w: 9,  h: 10, cars: [20, 20], free: 2, pillars: 1, depth: [10, 10], lenMax: 3, len3: -4 }
     ],
-    /* 노멀 — 차 25~30대 · 열린 차 3대. 기둥 둘, 사슬 9~13겹. */
+    /* 노멀 — 차 25~30대 · 열린 차 3→2대. 기둥 둘, 사슬 10~16겹. */
     normal: [
-      { n0: 1,  n1: 25,  w: 9,  h: 12, cars: [25, 25], free: 3, pillars: 2, depth: [9, 9],   lenMax: 3, len3: -6 },
-      { n0: 26, n1: 50,  w: 10, h: 12, cars: [26, 26], free: 3, pillars: 2, depth: [11, 11], lenMax: 3, len3: -6 },
-      { n0: 51, n1: 75,  w: 10, h: 13, cars: [28, 28], free: 3, pillars: 2, depth: [13, 13], lenMax: 3, len3: -6 },
-      { n0: 76, n1: 100, w: 11, h: 14, cars: [30, 30], free: 3, pillars: 2, depth: [15, 15], lenMax: 3, len3: -6 }
+      { n0: 1,  n1: 25,  w: 10, h: 13, cars: [25, 25], free: 3, pillars: 2, depth: [10, 10], lenMax: 3, len3: -6 },
+      { n0: 26, n1: 50,  w: 10, h: 14, cars: [26, 26], free: 2, pillars: 2, depth: [12, 12], lenMax: 3, len3: -6 },
+      { n0: 51, n1: 75,  w: 11, h: 14, cars: [28, 28], free: 2, pillars: 2, depth: [14, 14], lenMax: 3, len3: -6 },
+      { n0: 76, n1: 100, w: 11, h: 15, cars: [30, 30], free: 2, pillars: 2, depth: [16, 16], lenMax: 3, len3: -6 }
     ],
-    /* 하드 — 차 35~40대 · 열린 차 2~3대. 기둥 둘~셋, 사슬 16~22겹. 차는 두 칸짜리. */
+    /* 하드 — 차 35~40대 · 열린 차 2대(실제 4대까지). 기둥 둘~셋, 사슬 18~24겹. 차는 두 칸짜리. */
     hard: [
-      { n0: 1,  n1: 25,  w: 12, h: 16, cars: [35, 35], free: 2, pillars: 2, depth: [18, 18], lenMax: 2, len3: 0 },
-      { n0: 26, n1: 50,  w: 12, h: 17, cars: [36, 36], free: 2, pillars: 2, depth: [20, 20], lenMax: 2, len3: 0 },
-      { n0: 51, n1: 75,  w: 13, h: 17, cars: [38, 38], free: 2, pillars: 3, depth: [22, 22], lenMax: 2, len3: 0 },
-      { n0: 76, n1: 100, w: 13, h: 19, cars: [40, 40], free: 2, pillars: 3, depth: [24, 24], lenMax: 2, len3: 0 }
+      { n0: 1,  n1: 25,  w: 12, h: 16, cars: [35, 35], free: 2, pillars: 2, depth: [16, 16], lenMax: 2, len3: 0 },
+      { n0: 26, n1: 50,  w: 12, h: 17, cars: [36, 36], free: 2, pillars: 2, depth: [18, 18], lenMax: 2, len3: 0 },
+      { n0: 51, n1: 75,  w: 13, h: 17, cars: [38, 38], free: 2, pillars: 3, depth: [20, 20], lenMax: 2, len3: 0 },
+      { n0: 76, n1: 100, w: 13, h: 19, cars: [40, 40], free: 2, pillars: 3, depth: [22, 22], lenMax: 2, len3: 0 }
     ],
-    /* 헬 — 차 45~50대 · 열린 차 2~3대. 사슬 22~32겹. 더 빽빽하면 생성기가 막다른 골목에 든다. */
+    /* 헬 — 차 45~50대 · 열린 차 2대(실제 4대까지). 사슬 22~28겹. 더 빽빽하면 생성기가 막다른 골목에 든다. */
     hell: [
-      { n0: 1,  n1: 25,  w: 14, h: 18, cars: [45, 45], free: 2, pillars: 3, depth: [22, 22], lenMax: 2, len3: 0 },
-      { n0: 26, n1: 50,  w: 14, h: 19, cars: [46, 46], free: 2, pillars: 2, depth: [24, 24], lenMax: 2, len3: 0 },
-      { n0: 51, n1: 75,  w: 14, h: 20, cars: [48, 48], free: 2, pillars: 3, depth: [26, 26], lenMax: 2, len3: 0 },
-      { n0: 76, n1: 100, w: 14, h: 21, cars: [50, 50], free: 2, pillars: 3, depth: [28, 28], lenMax: 2, len3: 0 }
+      { n0: 1,  n1: 25,  w: 14, h: 20, cars: [45, 45], free: 2, pillars: 3, depth: [24, 24], lenMax: 2, len3: 0 },
+      { n0: 26, n1: 50,  w: 14, h: 21, cars: [46, 46], free: 2, pillars: 2, depth: [27, 27], lenMax: 2, len3: 0 },
+      { n0: 51, n1: 75,  w: 14, h: 22, cars: [48, 48], free: 2, pillars: 3, depth: [30, 30], lenMax: 2, len3: 0 },
+      { n0: 76, n1: 100, w: 14, h: 23, cars: [50, 50], free: 2, pillars: 3, depth: [34, 34], lenMax: 2, len3: 0 }
     ]
   };
 
@@ -599,15 +754,20 @@
       var score = 0;
       score -= Math.abs(a.cars - spec.cars) * 40;
       score -= Math.abs(a.free - spec.free) * 12;
-      score -= Math.abs(a.depth - spec.depth) * 5;
-      if (a.depth < spec.depth) score -= (spec.depth - a.depth) * 2;
+      score -= Math.abs(a.depth - spec.depth) * 60;
+      if (a.depth < spec.depth) score -= (spec.depth - a.depth) * 10;
       if (a.free < 2) score -= 20;
       /* 같은 목표를 채운 판이 여럿이면 그중 가장 얽힌 판을 쓴다 */
       var T2 = spec.tangle || TANGLE;
       score += a.crossRatio * (T2.weight * 50);      /* 90° 막힘 비율 */
-      score += a.crossBlockedRatio * 120;            /* 수직으로 막힌 차의 비율 */
+      score += a.crossBlockedRatio * 160;            /* 수직으로 막힌 차의 비율 */
       score -= a.besideRatio * 90;                   /* 옆에 붙은 같은 방향 차 */
       score += Math.min(a.perCar, 3) * 10;           /* 차당 막는 차 */
+      /* 같은 방향 연속 배치 — 2대도 없는 판을 고르고, 3대는 아예 쓰지 않는다 */
+      score -= a.adjPairs * 200;
+      score -= (s.pairs || 0) * 60;
+      score -= (s.tri || 0) * 500;
+      score += a.adjMax <= 1 ? 80 : (a.adjMax === 2 ? -420 : -1200);
       if (!best || score > bestScore) { best = { stage: s, stats: a }; bestScore = score; }
     }
     return best;

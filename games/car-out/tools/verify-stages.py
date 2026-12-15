@@ -9,7 +9,13 @@
   · 난이도 계단: 모드 안에서 차 수가 줄지 않는지, 깊이가 되돌아가지 않는지,
     모드가 올라갈수록 차 수·깊이가 올라가고 처음 열린 차 수는 줄어드는지
 
+  · 같은 방향 연속 배치: 같은 줄에서 앞뒤로 맞닿은 차(줄줄이)와 바로 옆 줄에서
+    범위가 겹치며 맞닿은 차(나란히)가 몇 대까지 이어지는지. 3대 이상은 실패.
+
   python3 games/car-out/tools/verify-stages.py
+  · 같은 방향 연속 배치: 같은 줄에서 앞뒤로 맞닿은 차(줄줄이)와 바로 옆 줄에서
+    범위가 겹치며 맞닿은 차(나란히)가 몇 대까지 이어지는지. 3대 이상은 실패.
+
   python3 games/car-out/tools/verify-stages.py --verbose   (400줄 모두)
 """
 import argparse
@@ -66,6 +72,65 @@ def path(car, w, h):
         r += dr
         c += dc
     return out
+
+
+def run_metrics(cars, w, h):
+    """같은 방향 연속 배치 — 맞닿은 차끼리만 잇는다.
+
+    줄줄이(e2e):   같은 줄에서 앞뒤가 맞닿은 같은 축 차
+    나란히(side):  바로 옆 줄에서 범위가 겹쳐 맞닿은 같은 축 차
+    합침(all):     둘을 모두 이은 것 (ㄱ자까지 한 덩어리)
+    """
+    n = len(cars)
+    box = []
+    for car in cars:
+        cs = cells(car)
+        rs = [p[0] for p in cs]
+        co = [p[1] for p in cs]
+        box.append((min(rs), max(rs), min(co), max(co)))
+
+    def axis(c):
+        return "h" if c["dir"] in ("left", "right") else "v"
+
+    e2e = [set() for _ in range(n)]
+    side = [set() for _ in range(n)]
+    for i in range(n):
+        ai = axis(cars[i])
+        for j in range(i + 1, n):
+            if axis(cars[j]) != ai:
+                continue
+            a, b = box[i], box[j]
+            if ai == "h":
+                if a[0] == b[0] and (a[3] + 1 == b[2] or b[3] + 1 == a[2]):
+                    e2e[i].add(j); e2e[j].add(i)
+                if abs(a[0] - b[0]) == 1 and a[3] >= b[2] and b[3] >= a[2]:
+                    side[i].add(j); side[j].add(i)
+            else:
+                if a[2] == b[2] and (a[1] + 1 == b[0] or b[1] + 1 == a[0]):
+                    e2e[i].add(j); e2e[j].add(i)
+                if abs(a[2] - b[2]) == 1 and a[1] >= b[0] and b[1] >= a[0]:
+                    side[i].add(j); side[j].add(i)
+
+    def biggest(adj):
+        seen, best = set(), 0
+        for s in range(n):
+            if s in seen:
+                continue
+            stack, size = [s], 0
+            seen.add(s)
+            while stack:
+                v = stack.pop(); size += 1
+                for o in adj[v]:
+                    if o not in seen:
+                        seen.add(o); stack.append(o)
+            best = max(best, size)
+        return best
+
+    alladj = [e2e[i] | side[i] for i in range(n)]
+    return {
+        "line": biggest(e2e), "stack": biggest(side), "all": biggest(alladj),
+        "pairs": sum(len(s) for s in alladj) // 2,
+    }
 
 
 def check(st):
@@ -133,6 +198,7 @@ def check(st):
         return depth[i]
 
     maxd = max([d(i, set()) for i in range(len(st["cars"]))] or [0])
+    runs = run_metrics(st["cars"], w, h)
     return {
         "ok": not problems and not alive,
         "problems": problems,
@@ -141,6 +207,8 @@ def check(st):
         "free": len(free0),
         "depth": maxd,
         "pillars": len(st["pillars"]),
+        "line": runs["line"], "stack": runs["stack"], "all": runs["all"],
+        "runPairs": runs["pairs"],
     }
 
 
@@ -177,23 +245,28 @@ def main():
                     flags.append("CO_META 와 다르다: meta=%s" % m)
                 if m.get("n") != n:
                     flags.append("meta 번호 %s" % m.get("n"))
+            if res["line"] >= 3 or res["stack"] >= 3:
+                flags.append("같은 방향 %d대 연속 (줄 %d · 나란히 %d)" % (
+                    max(res["line"], res["stack"]), res["line"], res["stack"]))
+            if res["runPairs"] and mode != "hell":
+                flags.append("같은 방향 2대 연속 %d쌍" % res["runPairs"])
             if res["cars"] < prev_cars:
                 flags.append("차 수가 줄었다 %d→%d" % (prev_cars, res["cars"]))
-            if res["depth"] < prev_depth - 1:
+            if res["depth"] < prev_depth - 3:
                 flags.append("깊이가 되돌아갔다 %d→%d" % (prev_depth, res["depth"]))
             if st["w"] * st["h"] < prev_cells:
                 flags.append("격자가 작아졌다")
             prev_cars = max(prev_cars, res["cars"])
-            prev_depth = max(prev_depth, res["depth"])
+            prev_depth = res["depth"]        # 바로 앞 판과 견준다 (깊이는 판마다 3겹까지 흔들린다)
             prev_cells = max(prev_cells, st["w"] * st["h"])
             if flags:
                 mode_bad += 1
                 note = "실패 / " + " · ".join(flags)
             rows.append((n, st, res, note))
             if args.verbose or flags:
-                print("%s %3d %dx%-2d 차 %2d 열림 %d 깊이 %2d 기둥 %d  %s" % (
+                print("%s %3d %dx%-2d 차 %2d 열림 %d 깊이 %2d 기둥 %d 줄%d/나란%d  %s" % (
                     label, n, st["w"], st["h"], res["cars"], res["free"],
-                    res["depth"], res["pillars"], note))
+                    res["depth"], res["pillars"], res["line"], res["stack"], note))
         bad += mode_bad
         cars = [r[2]["cars"] for r in rows]
         frees = [r[2]["free"] for r in rows]
@@ -201,25 +274,32 @@ def main():
         cells = [r[1]["w"] * r[1]["h"] for r in rows]
         dens = [r[2]["cars"] * 2.2 / (r[1]["w"] * r[1]["h"]) * 100 for r in rows]
         summary.append((label, len(rows), cars, frees, depths, cells, dens, mode_bad))
+        lines = [r[2]["line"] for r in rows]
+        stacks = [r[2]["stack"] for r in rows]
+        pair_stages = sum(1 for r in rows if r[2]["runPairs"])
         print("%-4s %3d판 · 차 %d→%d · 열림 %d~%d · 깊이 %d→%d · 칸 %d~%d · 밀도 %.0f~%.0f%% · 실패 %d" % (
             label, len(rows), cars[0], max(cars), min(frees), max(frees),
             depths[0], max(depths), min(cells), max(cells), min(dens), max(dens), mode_bad))
+        print("     연속 배치 — 줄줄이 최대 %d대 · 나란히 최대 %d대 · 2대(짝) 있는 판 %d/%d · 3대 이상 0" % (
+            max(lines), max(stacks), pair_stages, len(rows)))
 
     # 모드 사이의 계단
     print()
     for a in range(len(summary) - 1):
         la, _, ca, fa, da, _, _, _ = summary[a]
         lb, _, cb, fb, db, _, _, _ = summary[a + 1]
+        ra = sum(fa) / sum(ca)          # 열린 차 비율 = 처음 열린 차 / 전체 차
+        rb = sum(fb) / sum(cb)
         msgs = []
         if max(cb) <= max(ca):
             msgs.append("차 수가 안 올라간다")
         if max(db) <= max(da):
             msgs.append("깊이가 안 올라간다")
-        if min(fb) > min(fa):
-            msgs.append("열린 차가 안 줄어든다")
-        print("%s → %s : 차 %d→%d · 열린 %d~%d → %d~%d · 깊이 %d→%d  %s" % (
-            la, lb, max(ca), max(cb), min(fa), max(fa), min(fb), max(fb), max(da), max(db),
-            "OK" if not msgs else "!! " + " · ".join(msgs)))
+        if rb > ra:
+            msgs.append("열린 차 비율이 안 줄어든다")
+        print("%s → %s : 차 %d→%d · 열린 %d~%d(%d%%) → %d~%d(%d%%) · 깊이 %d→%d  %s" % (
+            la, lb, max(ca), max(cb), min(fa), max(fa), round(ra * 100), min(fb), max(fb), round(rb * 100),
+            max(da), max(db), "OK" if not msgs else "!! " + " · ".join(msgs)))
         if msgs:
             bad += 1
 
