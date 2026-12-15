@@ -413,7 +413,6 @@
           var dv = freeDepth[cd.blocks[j]];
           if (dv != null) { nb++; nDep = Math.max(nDep, dv); }
         }
-        if (spec.dbg) cd._nb = nb;
 
         /* ---- 얽힘 점수: 이 자리가 얼마나 꼬여 있는가 ----
            · 막으려는 차와 90° 로 교차하면 사슬이 축을 바꾸며 지그재그로 자란다
@@ -465,14 +464,7 @@
         sc += tb;
         sc += rng() * 10;
         if (sc > bestScore) { bestScore = sc; best = cd; }
-      }
-      if (spec.dbg) {
-        (spec.dbg === true ? (buildOne._log = buildOne._log || []) : spec.dbg).push(
-          { i: cars.length, open: Object.keys(freeDepth).length,
-            nb: best ? best._nb : -1, pool: pool.length,
-            ext: pool.filter(function (p) { return p._nb === 1; }).length });
-      }
-      if (!best) break;
+      }      if (!best) break;
 
       /* 놓기 */
       var id = cars.length;
