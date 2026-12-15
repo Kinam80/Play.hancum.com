@@ -2203,6 +2203,8 @@
   var visitMap = {};        // { slug: 숫자 } 마지막으로 받아 온 값
   var visitAt = 0;          // 마지막으로 받아 온 시각
   var visitPending = false;
+  var visitRetryTimer = null;
+  var visitRetries = 0;     // 연속으로 못 받은 값을 다시 부르는 횟수 (최대 2번)
   var VISIT_FRESH = 20000;  // 이 시간 안에 받아 왔으면 다시 부르지 않는다
 
   function paintVisits() {
@@ -2240,6 +2242,19 @@
         if (map[k] !== null || !Object.prototype.hasOwnProperty.call(visitMap, k)) visitMap[k] = map[k];
       });
       paintVisits();
+
+      // 레이트 리밋·일시 장애로 못 받은 게 있으면 4초 뒤 한 번 더 (무한 반복하지 않게 두 번까지)
+      var missing = slugs.filter(function (s) {
+        return map[s] === null && !Object.prototype.hasOwnProperty.call(visitMap, s);
+      });
+      if (!missing.length) { visitRetries = 0; return; }
+      if (visitRetries >= 2 || visitRetryTimer) return;
+      visitRetries++;
+      visitRetryTimer = setTimeout(function () {
+        visitRetryTimer = null;
+        visitAt = 0;              // 신선도 검사를 건너뛰고 바로 다시 읽는다
+        refreshVisits();
+      }, 4000);
     }, function () { visitPending = false; });
   }
 
