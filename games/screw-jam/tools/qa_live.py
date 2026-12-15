@@ -81,16 +81,17 @@ def main():
         for x in bad[:5]:
             print('    ', x)
 
-        print('[2] 네 모드 1스테이지')
-        for mode, label in (('easy', '쉬움'), ('normal', '노멀'), ('hard', '하드'), ('hell', '헬')):
-            page.evaluate("window.__sj.go(1, '%s')" % mode)
+        print('[2] 네 모드 1스테이지 · 헬 100')
+        for mode, n, label in (('easy', 1, '쉬움'), ('normal', 1, '노멀'), ('hard', 1, '하드'),
+                               ('hell', 1, '헬'), ('hell', 100, '헬')):
+            page.evaluate("window.__sj.go(%d, '%s')" % (n, mode))
             page.wait_for_timeout(520)
             st = page.evaluate('window.__sj.state()')
             name = page.evaluate("document.getElementById('modeName').textContent")
             total = page.evaluate("document.getElementById('hudTotal').textContent").strip()
-            page.screenshot(path=os.path.join(SHOTS, 'live-%s-1.png' % mode))
-            check(st['mode'] == mode and st['stage'] == 1 and name == label and total == '/ 100',
-                  '%s 1스테이지 — %s · %s · 나사 %d개' % (label, name, total, len(st['taken'])))
+            page.screenshot(path=os.path.join(SHOTS, 'live-%s-%d.png' % (mode, n)))
+            check(st['mode'] == mode and st['stage'] == n and name == label and total == '/ 100',
+                  '%s %d스테이지 — %s · 나사 %d칸' % (label, n, name, len(st['taken'])))
 
         print('[3] 실제 탭 클리어')
         for mode, n, label in (('easy', 1, '쉬움'), ('hell', 1, '헬')):
@@ -101,6 +102,15 @@ def main():
                   % (label, n, sum(st['taken']), len(st['taken']), sum(st['fallen']), len(st['fallen']), missed))
             page.evaluate("(() => { const c=document.getElementById('clearScrim'); if(c && !c.hidden) document.getElementById('btnClearAgain').click(); })()")
             page.wait_for_timeout(220)
+
+        print('[3b] 화면 폭별 가로 넘침 (헬 100 상태)')
+        for w in (320, 360, 390, 430):
+            page.set_viewport_size({'width': w, 'height': 844})
+            page.wait_for_timeout(300)
+            sw = page.evaluate('document.documentElement.scrollWidth')
+            check(sw <= w, '%d폭: scrollWidth %d' % (w, sw))
+        page.set_viewport_size({'width': 390, 'height': 844})
+        page.wait_for_timeout(300)
 
         print('[4] 시트 — 모드 탭·100칸')
         page.click('#btnMode')

@@ -24,7 +24,7 @@
     { id: 'hell', name: '헬', accent: '#D2453C' }
   ];
   var TOTAL = 100;
-  var DATA_V = '20261215c';
+  var DATA_V = '20261215e';
   var DATA = window.SJ_STAGES || {};
   var DATA_LOADING = {};
   var BOX_SLOTS = 3;

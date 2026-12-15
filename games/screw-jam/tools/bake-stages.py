@@ -36,7 +36,7 @@ ROOT = os.path.dirname(HERE)          # games/screw-jam
 CACHE_DIR = os.path.join(HERE, '.bake-cache')
 
 MAX_TEMP_IN_SOLUTION = 5              # 정답이 쓰는 임시 구멍 칸 수 상한 (화면의 5칸 그대로)
-SCREWS_MIN, SCREWS_MAX = 9, 54
+SCREWS_MIN, SCREWS_MAX = 9, 90
 
 # 파스텔 나사 색 — 이름도 함께 (화면 색 점·접근성 문구에 쓴다)
 PALETTE = [
@@ -57,20 +57,22 @@ PALETTE = [
 #   tempMin : 임시 구멍을 이만큼은 써야 풀리게 (압박)   tempMax : 이보다 크면 너무 빡빡
 CURVES = {
     'easy': dict(name='쉬움', en='EASY', accent='#3FA96B',
-                 screws=(12, 21), plates=(1, 4), layers=(1, 3), colors=(2, 4),
-                 cover=(0.00, 0.16), flow=(0, 1), mix=(0.30, 0.55), flowFloor=0),
+                 screws=(18, 27), plates=(3, 5), layers=(3, 4), colors=(3, 5),
+                 cover=(0.18, 0.32), flow=(1, 2), mix=(0.40, 0.62), flowFloor=1),
     'normal': dict(name='노멀', en='NORMAL', accent='#D9A21B',
-                   screws=(18, 30), plates=(3, 5), layers=(2, 3), colors=(3, 5),
-                   cover=(0.08, 0.26), flow=(1, 2), mix=(0.42, 0.70), flowFloor=1),
+                   screws=(30, 45), plates=(5, 7), layers=(4, 5), colors=(5, 7),
+                   cover=(0.24, 0.42), flow=(3, 4), mix=(0.58, 0.86), flowFloor=3),
     'hard': dict(name='하드', en='HARD', accent='#E07A2E',
-                 screws=(24, 38), plates=(4, 6), layers=(3, 4), colors=(4, 7),
-                 cover=(0.16, 0.34), flow=(2, 3), mix=(0.52, 0.80), flowFloor=2),
+                 screws=(45, 57), plates=(7, 9), layers=(5, 6), colors=(6, 8),
+                 cover=(0.30, 0.46), flow=(4, 5), mix=(0.64, 0.90), flowFloor=4),
     'hell': dict(name='헬', en='HELL', accent='#D2453C',
-                 screws=(30, 46), plates=(5, 7), layers=(4, 5), colors=(5, 8),
-                 cover=(0.24, 0.42), flow=(3, 4), mix=(0.60, 0.88), flowFloor=3),
+                 screws=(57, 75), plates=(9, 11), layers=(6, 7), colors=(7, 8),
+                 cover=(0.36, 0.52), flow=(4.5, 5), mix=(0.68, 0.92), flowFloor=4),
 }
 MODE_ORDER = ['easy', 'normal', 'hard', 'hell']
 TOTAL = 100
+# 판이 무거운 모드일수록 배치가 까다로워 한 판에 더 많은 씨앗을 시도한다
+ATTEMPTS = {'easy': 22, 'normal': 28, 'hard': 36, 'hell': 48}
 
 TIPS = {
     'easy': [
@@ -516,7 +518,10 @@ def _pack(stage, sol, mode, n, plates, screws, queue, cnt, boxes, colors,
     return dict(stage=st, meta=meta)
 
 
-def make_stage(mode, n, target=None, attempts=26, verbose=False):
+REQUIRE_FRESH = False       # --fresh: 저장된 정답 말고 '새로 풀기'로도 풀리는 판만 쓴다
+
+
+def make_stage(mode, n, target=None, attempts=26, verbose=False, require_fresh=None):
     tg = target or targets(mode, n)
     best = None
     log = []
@@ -578,7 +583,8 @@ def make_stage(mode, n, target=None, attempts=26, verbose=False):
         lo_band = max(floor, flow_target - 0.55)
         hi_band = flow_target + 0.55
         for swap in range(swap_hi, -1, -1):
-            for s2 in (base_seed + att * 7, base_seed + att * 7 + 501):
+            for s2 in (base_seed + att * 7, base_seed + att * 7 + 501,
+                       base_seed + att * 7 + 977):
                 rnd2 = random.Random(s2 * 31 + swap)
                 queue = make_queue(boxes, colors, rnd2)
                 for s in screws:
@@ -602,7 +608,8 @@ def make_stage(mode, n, target=None, attempts=26, verbose=False):
                     break
                 over = max(0.0, ft - (flow_target + 0.6))
                 under = max(0.0, (flow_target - 0.6) - ft)
-                score = abs(ft - flow_target) * 3.0 - mix * 1.2 + over * 40 + under * 4
+                below = max(0.0, floor - ft)
+                score = abs(ft - flow_target) * 3.0 - mix * 1.2 + over * 40 + under * 4 + below * 30
                 if score < pick_score:
                     pick_score, pick = score, (dict(stage), dict(sol=sol, flow=ft, mix=mix, swaps=used))
             if pick_score < 0:
@@ -610,12 +617,23 @@ def make_stage(mode, n, target=None, attempts=26, verbose=False):
         if pick is None:
             log.append('색 배치 실패')
             continue
+        # 모드의 '임시 구멍 압박' 바닥(flowFloor)에 못 미치는 색 배치는 쓰지 않는다
+        if pick[1]['flow'] < floor:
+            log.append('임시 압박 %.0f (바닥 %.0f)' % (pick[1]['flow'], floor))
+            continue
+        # 목표 위쪽으로도 한 칸 넘게 벗어난 색 배치는 쓰지 않는다 (모드 계단이 흐트러진다)
+        if pick[1]['flow'] > hi_band + 0.5:
+            log.append('임시 압박 %.0f (너무 높다)' % pick[1]['flow'])
+            continue
         stage, info = pick
         # 풀 수 있는지 한 번 더 (빠른 솔버 — 정답이 있으면 진짜 정답을 준다)
         fast, _nodes = R.solve_fast(dict(stage), cap=60000, temp_slots=R.TEMP_SLOTS)
         ok, why = R.replay(stage, info['sol'])
         if not ok:
             log.append('흐름 되짚기 실패: ' + why)
+            continue
+        if (REQUIRE_FRESH if require_fresh is None else require_fresh) and fast is None:
+            log.append('새로 풀기 실패 (%d 노드에서 멈춤)' % _nodes)
             continue
         best = _pack(stage, info['sol'], mode, n, plates, screws, queue, cnt, boxes, colors,
                      covered0, cov_ratio, info['swaps'], 0, 0, info['flow'], info['mix'])
@@ -633,7 +651,7 @@ SHAPE_WORD = {
     'r3x3': '네모 판', 'r3x2': '작은 판', 'r2x2': '작은 판', 'r2x3': '세로 판',
     'rect': '네모 판',
 }
-LAYER_WORD = ['한 겹', '두 겹', '세 겹', '네 겹', '다섯 겹', '여섯 겹']
+LAYER_WORD = ['한 겹', '두 겹', '세 겹', '네 겹', '다섯 겹', '여섯 겹', '일곱 겹']
 
 
 def _area(p):
@@ -748,7 +766,12 @@ def bake_range(mode, lo, hi, report_only=False, quiet=False, jobs=1):
     if jobs > 1 and len(todo) > 1:
         import multiprocessing as mp
         with mp.Pool(jobs) as pool:
-            for n, st, meta in pool.imap_unordered(_bake_one, [(mode, n, None) for n in todo]):
+            for n, st, meta, why in pool.imap_unordered(_bake_one, [(mode, n, None, ATTEMPTS.get(mode, 26)) for n in todo]):
+                if st is None:
+                    if not quiet:
+                        print('  ! %s %d 병렬 빚기 실패 — 뒤에서 다시 시도한다: %s'
+                              % (mode, n, why.replace('\n', ' ')[:160]), flush=True)
+                    continue
                 st['title'] = title_for(st)
                 st['tip'] = TIPS[mode][(n - 1) % len(TIPS[mode])]
                 meta['title'] = st['title']
@@ -763,6 +786,23 @@ def bake_range(mode, lo, hi, report_only=False, quiet=False, jobs=1):
                              meta['colors'], meta['coverRatio'] * 100, meta.get('flow', 0),
                              meta.get('mix', 0)), flush=True)
         save_cache(mode, cache)
+    # 병렬로 못 빚은 판은 여기서 더 많은 씨앗으로 다시 시도한다
+    for n in range(lo, hi + 1):
+        key = str(n)
+        if key in cache and cache[key].get('mode') == mode:
+            continue
+        st, meta = make_stage(mode, n, targets(mode, n), attempts=160)
+        st['title'] = title_for(st)
+        st['tip'] = TIPS[mode][(n - 1) % len(TIPS[mode])]
+        meta['title'] = st['title']
+        meta['tip'] = st['tip']
+        cache[key] = dict(n=n, mode=mode, title=st['title'], tip=st['tip'],
+                          plates=st['plates'], queue=st['queue'],
+                          screws=[[s['x'], s['y'], s['color'], s['plate']] for s in st['screws']],
+                          solution=st['solution'], meta=meta)
+        save_cache(mode, cache)
+        if not quiet:
+            print('  ~ %s %d 다시 빚음 — 나사 %d' % (mode, n, meta['screws']), flush=True)
     for n in range(lo, hi + 1):
         key = str(n)
         if key in cache and cache[key].get('mode') == mode:
@@ -775,7 +815,7 @@ def bake_range(mode, lo, hi, report_only=False, quiet=False, jobs=1):
             continue          # 병렬로 빚은 판은 위에서 이미 찍었다
         else:
             tg = targets(mode, n)
-            st, meta = make_stage(mode, n, tg)
+            st, meta = make_stage(mode, n, tg, attempts=ATTEMPTS.get(mode, 26))
             st['title'] = meta.get('title') or title_for(st)
             st['tip'] = meta.get('tip') or TIPS[mode][(n - 1) % len(TIPS[mode])]
             meta['title'] = st['title']
@@ -807,7 +847,10 @@ def bake_range(mode, lo, hi, report_only=False, quiet=False, jobs=1):
                 if (b.get('meta') or {}).get('screws', 0) < prev_n:
                     tg = targets(mode, n)
                     tg['screws'] = prev_n
-                    st, meta = make_stage(mode, n, tg, attempts=14)
+                    try:
+                        st, meta = make_stage(mode, n, tg, attempts=24)
+                    except SystemExit:
+                        continue          # 못 빚으면 그대로 두고 다음 판으로
                     st['title'] = title_for(st)
                     st['tip'] = TIPS[mode][(n - 1) % len(TIPS[mode])]
                     meta['title'] = st['title']
@@ -833,14 +876,20 @@ def bake_range(mode, lo, hi, report_only=False, quiet=False, jobs=1):
 
 
 def _bake_one(arg):
-    mode, n, tg = arg
-    st, meta = make_stage(mode, n, tg)
-    return n, st, meta
+    mode, n, tg, attempts = arg
+    try:
+        st, meta = make_stage(mode, n, tg, attempts=attempts)
+    except SystemExit as e:
+        return n, None, None, str(e)
+    return n, st, meta, None
 
 
 def main():
     args = [a for a in sys.argv[1:]]
     report_only = '--report' in args
+    global REQUIRE_FRESH
+    if '--fresh' in args:
+        REQUIRE_FRESH = True
     assemble = '--assemble' in args
     retitle = '--retitle' in args
     jobs = 1
