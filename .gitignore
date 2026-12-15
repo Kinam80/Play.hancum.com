@@ -3,3 +3,6 @@ __pycache__/
 .DS_Store
 **/art/preview/
 **/.bake-cache/
+
+# 나사 풀기 퍼즐 — 검사 스크린샷 (저장소에 올리지 않음)
+games/screw-jam/qa-shots/
