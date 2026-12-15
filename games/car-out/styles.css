@@ -120,6 +120,32 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   white-space: nowrap;
 }
 .hud-tier i { width: 7px; height: 7px; border-radius: 50%; background: var(--mint); }
+
+/* 모드 칩 — 누르면 모드 고르는 시트가 열린다 */
+.hud-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 7px 3px 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: -.01em;
+  color: var(--ink);
+  background: rgba(255, 255, 255, .85);
+  box-shadow: inset 0 0 0 1px rgba(38, 52, 68, .08);
+  white-space: nowrap;
+  transition: transform .12s, background .15s;
+}
+.hud-mode:active { transform: scale(.96); background: #fff; }
+.hud-mode svg { width: 11px; height: 11px; opacity: .45; stroke-width: 2.6; }
+.mode-dot {
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--mint);
+}
 .hud-note {
   display: block;
   font-size: 10.5px;
@@ -344,6 +370,37 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 }
 .sheet-close svg { width: 17px; height: 17px; }
 
+/* 네 모드 탭 — 시트 위쪽 */
+.chapter-strip {
+  display: flex;
+  gap: 5px;
+  overflow-x: auto;
+  padding-bottom: 10px;
+  scrollbar-width: none;
+}
+.chapter-strip::-webkit-scrollbar { display: none; }
+.chapter-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  justify-content: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 6px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: -.01em;
+  color: var(--ink-2);
+  background: var(--paper-2);
+  white-space: nowrap;
+  transition: transform .12s, background .15s, color .15s;
+}
+.chapter-btn:active { transform: scale(.96); }
+.chapter-btn[aria-selected="true"] { color: #fff; background: var(--ink); }
+.chapter-btn .mode-name { overflow: hidden; text-overflow: ellipsis; }
+.chapter-btn[aria-selected="true"] .mode-dot { box-shadow: 0 0 0 2px rgba(255, 255, 255, .4); }
+
 .sheet-scroll {
   flex: 1;
   min-height: 0;
@@ -353,7 +410,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   padding: 2px 2px 8px;
 }
 
-.stage-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.stage-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; }
 
 .stage-btn {
   position: relative;
@@ -372,9 +429,16 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .stage-btn .n { font-size: 17px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
 .stage-btn .t { font-size: 9.5px; font-weight: 700; letter-spacing: .02em; color: var(--ink-3); }
 .stage-btn .c { font-size: 9.5px; font-weight: 600; color: var(--ink-3); }
-.stage-btn.cleared { background: #eef8f3; }
+.stage-btn { background: #fff; box-shadow: inset 0 0 0 1px rgba(47, 58, 70, .07); }
+.stage-btn.locked {
+  color: #c3ccd7;
+  background: #eef2f8;
+  box-shadow: none;
+}
+.stage-btn.locked .n, .stage-btn.locked .c { color: #c3ccd7; }
+.stage-btn.cleared { background: #eef8f3; box-shadow: inset 0 0 0 1px rgba(63, 158, 126, .18); }
 .stage-btn.cleared .n { color: var(--emerald-deep); }
-.stage-btn.current { background: var(--ink); }
+.stage-btn.current { background: var(--ink); box-shadow: none; }
 .stage-btn.current .n, .stage-btn.current .t, .stage-btn.current .c { color: #fff; }
 .stage-btn.current .t { opacity: .7; }
 .stage-btn .check {
@@ -507,7 +571,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 
 @media (max-width: 340px) {
   .hud-stat { min-width: 40px; padding: 3px 6px 4px; }
-  .stage-grid { grid-template-columns: repeat(3, 1fr); }
+  .stage-grid { grid-template-columns: repeat(4, 1fr); }
 }
 
 @media (prefers-reduced-motion: reduce) {

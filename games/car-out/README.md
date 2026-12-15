@@ -1,34 +1,31 @@
-# 🚗 주차장 탈출 (Car Out) — 맛보기 예시
+# 🚗 주차장 탈출 (Car Out) — 4모드 400스테이지
 
 빽빽하게 주차된 차들을 **톡 눌러 하나씩 도로로 빼내는** 퍼즐입니다.
-차는 바라보는 쪽으로만 달려 나갑니다. 앞길이 주차장 밖까지 비어 있으면 그대로
-탈출하고, 다른 차나 기둥이 막고 있으면 부딪혀 튕긴 뒤 제자리로 돌아옵니다.
-
-**지금은 예시(프로토타입)입니다.** 포털 대문(`index.html`, `games.js`),
-`sitemap.xml`, `visits.js` 에는 등록하지 않았고, 독립 주소로만 열립니다.
+차는 바라보는 쪽(헤드라이트·화살촉)으로만 달려 나갑니다. 앞길이 주차장 밖까지
+비어 있으면 그대로 탈출하고, 다른 차나 기둥이 막고 있으면 부딪혀 튕긴 뒤
+제자리로 돌아옵니다. 모든 차를 빼면 스테이지 클리어(부딪힌 횟수로 별점).
 
     https://play.hancum.com/games/car-out/
 
-검색에 잡히지 않게 이 페이지에만 `<meta name="robots" content="noindex,nofollow">`
-를 넣어 두었습니다. 정식으로 올릴 때 지웁니다.
+포털 대문(`index.html`, `games.js`), `sitemap.xml`, `visits.js` 에 등록되어 있고,
+`invite.js` 의 친구에게 초대하기도 붙어 있습니다.
 
 ---
 
-## 판 8개 (빚어 둔 데이터)
+## 네 모드 · 100스테이지씩 (모두 400판)
 
-| 판 | 단계 | 격자 | 차 | 처음 열린 차 | 막힘 깊이 | 기둥 |
-|----|------|------|----|--------------|-----------|------|
-| 1 | 쉬움 | 4×5 | 7 | 3 | 3 | 0 |
-| 2 | 쉬움 | 5×5 | 9 | 3 | 5 | 0 |
-| 3 | 노멀 | 5×6 | 11 | 3 | 5 | 1 |
-| 4 | 노멀 | 6×6 | 13 | 4 | 4 | 1 |
-| 5 | 하드 | 6×7 | 14 | 3 | 5 | 2 |
-| 6 | 하드 | 6×8 | 15 | 3 | 8 | 2 |
-| 7 | 헬 | 7×9 | 17 | 3 | 7 | 2 |
-| 8 | 헬 | 7×9 | 18 | 3 | 7 | 3 |
+| 모드 | 판 | 격자 | 차 | 처음 열린 차 | 막힘 깊이 | 기둥 | 칸 크기(390px) |
+|------|----|------|----|--------------|-----------|------|----------------|
+| 🟢 쉬움  | 1–100 | 5×6 → 6×8 | 8 → 13 | 4 | 1 → 4 | 0 → 1 | 56 → 48px |
+| 🟡 노멀  | 1–100 | 6×8 → 8×10 | 14 → 16 | 3 | 5 → 8 | 1 → 2 | 48 → 38px |
+| 🟠 하드  | 1–100 | 8×10 → 9×12 | 18 → 21 | 3 | 9 → 12 | 2 → 3 | 38 → 35px |
+| 🔴 헬    | 1–100 | 9×12 → 10×13 | 21 → 24 | 2 | 14 → 19 | 3 → 4 | 35 → 32px |
 
+- **차**와 **막힘 깊이**는 모드 안에서 판마다 조금씩 오릅니다(빌드 표는 `js/gen.js` 의 `BANDS`).
 - **처음 열린 차** = 시작하자마자 나갈 수 있는 차의 수(= 사슬의 개수). 적을수록 어렵습니다.
 - **막힘 깊이** = 한 차를 빼려면 몇 겹을 먼저 빼야 하는지.
+- 모드마다 **1판은 처음부터 열려 있고**, 앞 판을 깨면 그 모드의 다음 판이 열립니다
+  (모드끼리는 따로 셉니다 — `js/store.js` 의 `co.save.v2`).
 - 힌트·되돌리기 3번씩, 목숨·시간 제한 없음 (포털 공통 방침).
 - 별점: 부딪힘 0번 3별, 1~2번 2별, 3번 이상 1별.
 
@@ -46,20 +43,30 @@
 
 - 머리가 가장자리에서 바깥을 보는 자리(앞길 0칸)에는 놓지 않습니다. 그런 차는
   영영 막을 수 없어 처음부터 '열린 차'가 되어 판이 쉽고 지저분해지기 때문입니다.
-- 처음 몇 대는 아무도 막지 않게 놓아 사슬의 끝을 만들고, 그 뒤로는 지금 열려 있는
-  차 하나를 막는 자리에만 놓아 사슬을 깊게 자라게 합니다.
+- 처음 몇 대는 아무도 막지 않게 놓아 사슬의 끝을 만듭니다(목표한 '열린 차' 수까지).
+  그 뒤로는 **가장 깊은 사슬 끝**을 막는 자리에만 놓아 그 사슬을 끝까지 밀어
+  깊이를 목표까지 올립니다. (예전에는 얕은 끝부터 고르게 길러 깊이가 차 수 ÷ 열린
+  수 근처에서 멈췄습니다.)
+- 목표(차 수·열린 차 수·깊이·격자)는 `specFor(mode, n)` 이 정하고, `buildBest()` 가
+  씨앗을 바꿔 가며 목표에 가장 가까운 판을 고릅니다.
 
 빚은 뒤에는 **`tools/verify-stages.py` 가 gen.js 를 쓰지 않고 따로** 검사합니다
 (차가 겹치지 않는지, 기둥과 겹치지 않는지, 앞길이 빈 차를 하나씩 빼서 정말 0대가
-되는지, 처음 열린 수·깊이가 `CO_META` 와 맞는지). **8/8 통과하지 못하면 배포 금지.**
+되는지, 처음 열린 수·깊이가 `CO_META` 와 맞는지, 모드 안에서 차 수가 줄지 않는지,
+모드가 올라갈수록 차 수·깊이가 오르고 열린 차가 줄어드는지).
+**400/400 통과하지 못하면 배포 금지.**
 
 ## 다시 빚기 · 검사
 
     # 판 데이터 다시 빚기 (빌드할 때 한 번. 화면은 글자만 풀어 쓴다)
-    python3 games/car-out/tools/bake-stages.py --tries 300
+    #   js/stages-easy.js · stages-normal.js · stages-hard.js · stages-hell.js (100판씩)
+    python3 games/car-out/tools/bake-stages.py                # 네 모드 모두
+    python3 games/car-out/tools/bake-stages.py --mode hell --tries 100
+    python3 games/car-out/tools/bake-stages.py --dry          # 파일 없이 성적만
 
-    # 독립 검사 (8판 모두 100% 풀리는지)
+    # 독립 검사 (400판 모두 100% 풀리는지)
     python3 games/car-out/tools/verify-stages.py
+    python3 games/car-out/tools/verify-stages.py --verbose    # 400줄 모두
 
     # 390×844 로 실제 플레이 확인 (로컬 / 라이브)
     python3 games/car-out/qa/check-local.py
@@ -68,36 +75,20 @@
 빚는 데는 playwright(chromium)가 필요합니다. 로컬에서 chromium 이 라이브러리를
 못 찾으면 `LD_LIBRARY_PATH=/workspace/.libs/root/usr/lib/x86_64-linux-gnu` 를 붙입니다.
 
-판을 다시 빚었으면 `index.html` 의 `js/stages.js?v=` 와 `js/gen.js?v=` 를 함께
-올려 폰 캐시를 넘깁니다.
-
 ## 파일
 
-    index.html            화면 (좌측 상단 '← 전체 게임', HUD, 판, 도구, 목록, 클리어 카드)
-    styles.css            화면 스타일 (파스텔 아스팔트)
-    js/gen.js             판 빚기·검사 (CarOutGen) — encode/decode 포함
-    js/stages.js          빚어 둔 판 8개 (bake-stages.py 가 만든 파일, 손으로 고치지 않음)
-    js/audio.js           WebAudio 효과음 (경적·엔진·부딪힘·클리어)
-    js/store.js           진행 저장 (localStorage + 사본 + IndexedDB 미러)
-    js/app.js             그리기·놀이 (캔버스)
-    tools/bake-stages.py  판 빚어 stages.js 쓰기 (+ 그 자리에서 검사)
-    tools/verify-stages.py  독립 검사
-    qa/check-local.py     390×844 실제 플레이 검사 + 스크린샷
+    index.html            화면 뼈대 (모드 칩 · 목록 시트 · 클리어 카드)
+    styles.css            파스텔 아스팔트 톤
+    js/gen.js             판 빚기 + 네 모드 난이도 표(BANDS) + 글자 코덱
+    js/stages-<모드>.js    빚어 둔 판 100장씩 (bake-stages.py 가 만든다, 손대지 않는다)
+    js/app.js             화면·놀이 (그리기, 탭, 힌트, 되돌리기, 목록 시트)
+    js/store.js           저장 co.save.v2 (모드마다 unlocked·current·cleared)
+    js/audio.js           효과음
+    tools/bake-stages.py  400판 빚어 쓰기
+    tools/verify-stages.py 400판 독립 검사
+    qa/check-local.py     390×844 실제 플레이 확인
 
-## 조작
-
-- **차를 톡** → 바라보는 쪽으로 출발. 앞이 트여 있으면 도로로 빠져나가고,
-  막혀 있으면 부딪혀 빨갛게 번쩍인 뒤 제자리로.
-- **힌트** — 지금 나갈 수 있는 차 하나가 금빛으로 반짝입니다 (3번).
-- **되돌리기** — 방금 나간 차를 다시 불러옵니다 (3번).
-- **다시하기 / 소리 토글**, 목록에서 1~8판 아무 판이나 (예시라 전부 열려 있음).
-
-## 이 게임을 정식으로 올릴 때 (아직 안 함)
-
-1. `index.html` 의 `<meta name="robots" content="noindex,nofollow">` 삭제.
-2. `games.js` 의 `GAMES` 에 `car-out` 항목 + `portal.js` 썸네일(파스텔 주차장) 추가.
-3. 대문 `index.html` 카드·설명, `sitemap.xml` 에 `https://play.hancum.com/games/car-out/`.
-4. `visits.js` 연결: `<script src="../../visits.js?v=YYYYMMDDx" data-game="car-out" defer>`.
-   키를 미리 만들어 둘 것: `https://abacus.jasoncameron.dev/create/play-hancum/game-car-out?initializer=0`
-5. `invite.js` 의 `INVITES` 에 `'car-out'` 문구 추가 (지금은 초대 버튼 없음).
-6. 포털 버전 배지 +1.
+- 화면은 **지금 모드의 판 파일만** 받습니다(모드를 바꾸면 그 파일을 그때 받아 옵니다).
+  네 파일을 다 합치면 150KB가 넘어 첫 화면이 느려지기 때문입니다.
+- 예전 8판 저장(`co.save.v1`)은 지우지 않고, 별만 `co.save.v2` 의 `legacy` 에 담아
+  둡니다 — 판 배치가 완전히 달라 예전 별을 새 판에 붙이면 안 깬 판이 깬 것으로 보입니다.

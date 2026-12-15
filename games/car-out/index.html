@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#eef2f8">
-<title>주차장 탈출 — 차를 톡 눌러 막힌 주차장을 비우는 퍼즐</title>
-<meta name="description" content="빽빽하게 주차된 차들을 톡 눌러 하나씩 도로로 빼내는 퍼즐. 차가 바라보는 쪽 앞길이 트여 있으면 그대로 탈출하고, 막혀 있으면 부딪혀요. 8판 맛보기.">
+<title>주차장 탈출 — 차를 톡 눌러 막힌 주차장을 비우는 퍼즐 · 4모드 400스테이지</title>
+<meta name="description" content="빽빽하게 주차된 차들을 톡 눌러 하나씩 도로로 빼내는 퍼즐. 차가 바라보는 쪽 앞길이 트여 있으면 그대로 탈출하고, 막혀 있으면 부딪혀요. 쉬움·노멀·하드·헬 네 모드에 각 100스테이지, 차 8대에서 24대까지 빽빽해지는 400판을 모두 풀 수 있습니다. 로그인 없이 바로 플레이하고 진행은 브라우저에 자동 저장됩니다.">
 <meta property="og:title" content="주차장 탈출 — 차를 톡 눌러 막힌 주차장을 비우는 퍼즐">
-<meta property="og:description" content="차가 바라보는 쪽으로만 달려 나가는 주차장 퍼즐. 빽빽한 주차장에서 차를 하나씩 빼내 8판을 모두 비워 보세요.">
+<meta property="og:description" content="차가 바라보는 쪽으로만 달려 나가는 주차장 퍼즐. 쉬움·노멀·하드·헬 네 모드에 각 100판, 차 8대에서 24대까지 빽빽해지는 주차장 400판을 모두 비워 보세요.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://play.hancum.com/games/car-out/">
 <meta property="og:site_name" content="Play.hancum">
@@ -17,7 +17,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23eef2f8'/%3E%3Crect x='20' y='34' width='60' height='34' rx='9' fill='%238fd6c5'/%3E%3Crect x='28' y='42' width='22' height='18' rx='5' fill='%23cfe3f2'/%3E%3Ccircle cx='32' cy='70' r='5' fill='%2332414f'/%3E%3Ccircle cx='68' cy='70' r='5' fill='%2332414f'/%3E%3Cpath d='M74 51h10M80 47l4 4-4 4' stroke='%23fff8e1' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="styles.css?v=20261215a">
+<link rel="stylesheet" href="styles.css?v=20261215c">
 <link rel="stylesheet" href="../../invite.css?v=20261213a">
 <link rel="stylesheet" href="../../exit.css?v=20261213a">
 </head>
@@ -39,10 +39,13 @@
 
     <div class="hud-title">
       <div class="hud-tags">
-        <span class="hud-tier" id="hudTier"><i></i><span id="tierName">쉬움</span></span>
-        <span class="hud-note" id="hudNote">주차장</span>
+        <button class="hud-mode" id="btnMode" type="button" data-mode="easy" aria-label="쉬움 모드 — 탭하여 모드 바꾸기">
+          <i class="mode-dot" id="modeDot"></i><span id="modeName">쉬움</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+        <span class="hud-note" id="hudNote">차 8대 · 사슬 1겹</span>
       </div>
-      <h1 class="hud-stage"><b id="hudStage">1</b><span class="hud-total">/ 8</span></h1>
+      <h1 class="hud-stage"><b id="hudStage">1</b><span class="hud-total">/ 100</span></h1>
     </div>
 
     <div class="hud-right">
@@ -93,19 +96,20 @@
 <section class="sheet" id="stageSheet" hidden aria-modal="true" role="dialog" aria-labelledby="sheetTitle">
   <header class="sheet-head">
     <div>
-      <p class="sheet-eyebrow">CAR OUT · 맛보기 8판</p>
-      <h2 id="sheetTitle">주차장 탈출</h2>
+      <p class="sheet-eyebrow">CAR OUT · 4모드 400스테이지</p>
+      <h2 id="sheetTitle">스테이지</h2>
     </div>
     <div class="sheet-progress">
-      <b id="clearCount">0</b><span>/ 8</span>
+      <b id="clearCount">0</b><span id="sheetTotal">/ 100</span>
     </div>
     <button class="sheet-close" id="btnCloseSheet" aria-label="닫기">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
     </button>
   </header>
 
+  <div class="chapter-strip" id="modeStrip" role="tablist" aria-label="모드 선택"></div>
   <div class="sheet-scroll" id="stageList"></div>
-  <p class="sheet-foot">쉬움 2 · 노멀 2 · 하드 2 · 헬 2 — 맛보기용 예시 판이에요</p>
+  <p class="sheet-foot">모드마다 1~100판 · 모드마다 첫 판은 처음부터 열려 있어요</p>
 </section>
 
 <div class="clear-scrim" id="clearScrim" hidden>
@@ -130,11 +134,10 @@
 
 <noscript><div class="noscript">주차장 탈출을 즐기려면 자바스크립트를 켜 주세요.</div></noscript>
 
-<script src="js/gen.js?v=20261215a" defer></script>
-<script src="js/stages.js?v=20261215a" defer></script>
+<script src="js/gen.js?v=20261215c" defer></script>
 <script src="js/audio.js?v=20261215a" defer></script>
-<script src="js/store.js?v=20261215a" defer></script>
-<script src="js/app.js?v=20261215b" defer></script>
+<script src="js/store.js?v=20261215c" defer></script>
+<script src="js/app.js?v=20261215c" defer></script>
 <script src="../../invite.js?v=20261215c" defer></script>
 <script src="../../visits.js?v=20261215c" data-game="car-out" defer></script>
 </body>

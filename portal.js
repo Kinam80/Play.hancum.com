@@ -2029,10 +2029,16 @@
 
   /* ------------------------------------------------------------ 캔버스: 주차장 탈출 */
   function carOutBadge() {
+    /* 저장 v2 — 네 모드(쉬움·노멀·하드·헬)의 깬 판을 다 더한다 */
     try {
-      var raw = JSON.parse(localStorage.getItem('co.save.v1') || 'null');
-      if (!raw || typeof raw !== 'object' || !raw.cleared) return '';
-      var n = Object.keys(raw.cleared).length;
+      var raw = JSON.parse(localStorage.getItem('co.save.v2') || 'null');
+      if (!raw || typeof raw !== 'object' || !raw.modes) return '';
+      var n = 0;
+      for (var id in raw.modes) {
+        if (!Object.prototype.hasOwnProperty.call(raw.modes, id)) continue;
+        var m = raw.modes[id];
+        if (m && m.cleared) n += Object.keys(m.cleared).length;
+      }
       if (n >= 1) return '🚗 ' + n + '판 클리어';
     } catch (e) { return ''; }
     return '';

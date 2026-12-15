@@ -4,6 +4,8 @@
    · 차를 톡 누르면 차가 바라보는 쪽으로 달려 나간다.
      앞길이 주차장 밖까지 비어 있으면 그대로 도로로 탈출,
      다른 차나 기둥이 있으면 부딪혀 튕기고 제자리로 돌아온다.
+   · 네 모드(쉬움·노멀·하드·헬)에 각 100스테이지. 모드마다 1판은 처음부터
+     열려 있고, 앞 판을 깨면 그 모드의 다음 판이 열린다(모드끼리는 따로 센다).
    · 모든 차를 빼면 스테이지 클리어. 부딪힌 횟수로 별점(0번 3별).
    · 힌트·되돌리기 3번, 목숨·시간 제한 없음 (포털 공통 방침).
    ===================================================================== */
@@ -13,9 +15,9 @@
   var $ = function (id) { return document.getElementById(id); };
 
   var cv, ctx, wrap;
-  var elStage, elTotal, elLeft, elBump, elBumpWrap, elTier, elTierName, elNote, elTip, elToast, elLive, elPill;
+  var elStage, elTotal, elLeft, elBump, elBumpWrap, elModeBtn, elModeName, elModeDot, elNote, elTip, elToast, elLive, elPill;
   var btnList, btnHint, btnUndo, btnRestart, btnSound, elHintCount, elUndoCount;
-  var sheetScrim, sheet, elStageList, elClearCount, btnCloseSheet;
+  var sheetScrim, sheet, elStageList, elClearCount, elSheetTotal, elSheetTabs, elClearEyebrow, btnCloseSheet;
   var clearScrim, elClearStars, elClearPraise, elClearRecord, btnNext, btnClearAgain, btnClearList;
 
   var W = 0, H = 0, dpr = 1;
@@ -28,6 +30,7 @@
   var SPR = { shadow: null, asphalt: null };
 
   var S = {
+    mode: 'easy',
     n: 1,
     stage: null,
     cars: [],
@@ -43,6 +46,49 @@
   };
 
   var dirty = true, rafId = 0;
+
+  /* ------------------------------------------------- 모드별 판 데이터
+     판은 모드마다 파일이 따로 있다(js/stages-<모드>.js, 100판씩).
+     처음에는 지금 모드 파일만 받고, 모드를 바꿀 때 그 파일을 받아 온다. */
+  var DATA_V = '20261215c';
+  var DATA_LOADING = {};
+
+  function total() { return (global.CarOutGen && CarOutGen.TOTAL) || 100; }
+  function modeList() { return (global.CarOutGen && CarOutGen.MODES) || [{ id: 'easy', name: '쉬움', dot: '#4fae7c' }]; }
+  function modeOf(id) { return (global.CarOutGen && CarOutGen.modeOf(id)) || { id: id, name: '쉬움', dot: '#4fae7c' }; }
+  function modeIndex(id) {
+    var list = modeList();
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return i;
+    return 0;
+  }
+  function nextMode(id) {
+    var list = modeList(), i = modeIndex(id) + 1;
+    return i < list.length ? list[i] : null;
+  }
+  function stagesFor(mode) {
+    var st = global.CO_STAGES && global.CO_STAGES[mode];
+    return (st && st.length) ? st : null;
+  }
+  function metaFor(mode, n) {
+    var m = global.CO_META && global.CO_META[mode];
+    return (m && m[n - 1]) || {};
+  }
+  function ensureModeData(mode, cb) {
+    if (stagesFor(mode)) { cb(); return; }
+    if (DATA_LOADING[mode]) { DATA_LOADING[mode].push(cb); return; }
+    DATA_LOADING[mode] = [cb];
+    var sc = document.createElement('script');
+    sc.src = 'js/stages-' + mode + '.js?v=' + DATA_V;
+    sc.async = true;
+    sc.onload = function () {
+      var list = DATA_LOADING[mode] || [];
+      DATA_LOADING[mode] = null;
+      if (!stagesFor(mode)) { toast('판을 불러오지 못했어요'); return; }
+      for (var i = 0; i < list.length; i++) list[i]();
+    };
+    sc.onerror = function () { DATA_LOADING[mode] = null; toast('판을 불러오지 못했어요'); };
+    document.head.appendChild(sc);
+  }
 
   /* ------------------------------------------------------------ 도우미 */
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
@@ -88,7 +134,7 @@
 
   /* ------------------------------------------------------------- 판 배치 */
   function layout() {
-    if (!wrap) return;
+    if (!wrap || !S.stage) return;
     var rect = wrap.getBoundingClientRect();
     W = Math.max(1, Math.round(rect.width));
     H = Math.max(1, Math.round(rect.height));
@@ -706,6 +752,7 @@
 
   function loop() {
     rafId = requestAnimationFrame(loop);
+    if (!S.stage) return;
     var t = nowMs();
     stepCars(t);
     if (dirty || needsFrame(t)) {
@@ -900,17 +947,27 @@
     if (elUndoCount) elUndoCount.textContent = String(S.undo);
     if (btnHint) btnHint.disabled = S.hints <= 0;
     if (btnUndo) btnUndo.disabled = S.undo <= 0 || !S.history.length;
-    var meta = (global.CO_META || [])[S.n - 1] || {};
-    var tier = (global.CarOutGen && CarOutGen.tierOf(meta.tier)) || { name: '쉬움', dot: '#3f9e7e' };
-    if (elTierName) elTierName.textContent = tier.name;
-    if (elTier) elTier.querySelector('i').style.background = tier.dot;
+    var meta = metaFor(S.mode, S.n);
+    var md = modeOf(S.mode);
+    if (elModeName) elModeName.textContent = md.name;
+    if (elModeDot) elModeDot.style.background = md.dot;
+    if (elModeBtn) {
+      elModeBtn.dataset.mode = S.mode;
+      elModeBtn.setAttribute('aria-label', md.name + ' 모드 · 스테이지 ' + S.n + ' / ' + total() + ' — 탭하여 모드 바꾸기');
+    }
     if (elNote) elNote.textContent = meta.note || '주차장';
   }
 
   /* ------------------------------------------------------------- 스테이지 */
-  function loadStage(n) {
-    var data = (global.CO_STAGES || [])[n - 1] || (global.CO_STAGES || [])[0];
+  function loadStage(n, mode) {
+    var want = mode || S.mode;
+    var list = stagesFor(want);
+    if (!list) { ensureModeData(want, function () { loadStage(n, want); }); return; }
+    var t = total();
+    n = Math.max(1, Math.min(t, Math.floor(Number(n) || 1)));
+    var data = list[n - 1] || list[0];
     if (!data) { toast('판을 불러오지 못했어요'); return; }
+    S.mode = want;
     S.n = n;
     S.stage = CarOutGen.decodeStage(data);
     S.cars = S.stage.cars.map(function (c, i) {
@@ -928,8 +985,7 @@
     S.phase = 'play';
     S.fx.length = 0;
 
-    fit();
-    buildSprites();
+    layout();
     updateHud();
     hideClear();
     elTip.textContent = n <= 2 ? '차를 톡 누르면 바라보는 쪽으로 달려 나가요'
@@ -938,8 +994,10 @@
     dirty = true;
 
     var save = COStore.get();
-    save.current = n;
-    if (save.unlocked < n) save.unlocked = n;
+    var m = COStore.mode(S.mode);
+    m.current = n;
+    if (m.unlocked < n) m.unlocked = n;
+    save.mode = S.mode;
     save.plays = (save.plays || 0) + 1;
     COStore.save(save);
 
@@ -998,9 +1056,12 @@
   function showClear() {
     var stars = S.bumps === 0 ? 3 : (S.bumps <= 2 ? 2 : 1);
     var save = COStore.get();
-    var prev = save.cleared[String(S.n)];
-    if (!prev || prev.stars < stars) save.cleared[String(S.n)] = { stars: stars, bumps: S.bumps };
-    save.unlocked = Math.min(COStore.STAGES, Math.max(save.unlocked, S.n + 1));
+    var m = COStore.mode(S.mode);
+    var prev = m.cleared[String(S.n)];
+    if (!prev || prev.stars < stars) m.cleared[String(S.n)] = { stars: stars, bumps: S.bumps };
+    m.unlocked = Math.min(total(), Math.max(m.unlocked, S.n + 1));
+    m.current = Math.min(total(), S.n + 1);
+    save.mode = S.mode;
     COStore.save(save);
 
     elClearStars.innerHTML = '';
@@ -1009,43 +1070,99 @@
       if (i < stars) s.className = 'on';
       elClearStars.appendChild(s);
     }
-    elClearPraise.textContent = S.bumps === 0 ? '한 대도 안 부딪히고 다 빼냈어요!'
-      : (S.bumps <= 2 ? '거의 완벽했어요' : '끝까지 비웠어요');
-    elClearRecord.textContent = '부딪힘 ' + S.bumps + '번 · 차 ' + S.stage.cars.length + '대 모두 탈출';
-    btnNext.textContent = S.n >= COStore.STAGES ? '처음 판부터' : '다음 스테이지';
+    var md = modeOf(S.mode);
+    var nm = nextMode(S.mode);
+    var modeEnd = S.n >= total();
+    if (modeEnd) {
+      elClearPraise.textContent = nm ? (md.name + ' 모드 100판을 다 비웠어요! 다음은 ' + nm.name + ' 모드예요.')
+                                     : '네 모드 400판을 모두 비웠어요. 최고예요!';
+    } else {
+      elClearPraise.textContent = S.bumps === 0 ? '한 대도 안 부딪히고 다 빼냈어요!'
+        : (S.bumps <= 2 ? '거의 완벽했어요' : '끝까지 비웠어요');
+    }
+    if (elClearEyebrow) elClearEyebrow.textContent = modeEnd ? (nm ? 'MODE CLEAR' : 'ALL CLEAR') : 'PARKING CLEAR';
+    elClearRecord.textContent = md.name + ' ' + S.n + '판 · 부딪힘 ' + S.bumps + '번 · 차 ' + S.stage.cars.length + '대 모두 탈출';
+    btnNext.textContent = modeEnd ? (nm ? nm.name + ' 모드로' : '처음 판부터') : '다음 스테이지';
     clearScrim.hidden = false;
     renderSheet();
     if (global.COSfx) COSfx.clear();
-    announce('스테이지 ' + S.n + ' 완료');
+    announce(md.name + ' 스테이지 ' + S.n + ' 완료');
   }
 
   function hideClear() { if (clearScrim) clearScrim.hidden = true; }
 
-  /* ------------------------------------------------------------- 목록 시트 */
+  /* ------------------------------------------------------------- 목록 시트
+     위쪽에 네 모드 탭, 아래에 그 모드의 1~100판. 모드마다 1판은 처음부터
+     열려 있고, 앞 판을 깨면 그 모드의 다음 판이 열린다. */
+  var sheetMode = 'easy';
+
+  function buildSheetTabs() {
+    if (!elSheetTabs || elSheetTabs.childElementCount) return;
+    var list = modeList();
+    elSheetTabs.innerHTML = '';
+    for (var i = 0; i < list.length; i++) {
+      var m = list[i];
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chapter-btn';
+      b.dataset.mode = m.id;
+      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-selected', 'false');
+      b.innerHTML = '<i class="mode-dot" style="background:' + m.dot + '"></i>' +
+        '<span class="mode-name">' + m.name + '</span>';
+      elSheetTabs.appendChild(b);
+    }
+  }
+
+  function selectSheetMode(id) {
+    sheetMode = id;
+    renderSheet();
+    if (elStageList) elStageList.scrollTop = 0;
+    /* 아직 그 모드 파일을 안 받았으면 받아서 차 수·잠금을 채운다 */
+    ensureModeData(id, function () {
+      if (sheetMode === id) renderSheet();
+    });
+  }
+
   function renderSheet() {
     if (!elStageList) return;
-    var save = COStore.get();
+    buildSheetTabs();
+    if (modeIndex(sheetMode) < 0 || !modeOf(sheetMode)) sheetMode = S.mode;
+    var m = COStore.mode(sheetMode);
+    var md = modeOf(sheetMode);
     var html = '';
-    for (var n = 1; n <= COStore.STAGES; n++) {
-      var meta = (global.CO_META || [])[n - 1] || {};
-      var tier = (global.CarOutGen && CarOutGen.tierOf(meta.tier)) || { name: '', dot: '' };
-      var done = !!save.cleared[String(n)];
-      var cls = 'stage-btn' + (done ? ' cleared' : '') + (n === S.n ? ' current' : '');
-      html += '<button class="' + cls + '" data-stage="' + n + '" type="button" aria-label="' + n + '번 판, ' + tier.name + '">' +
+    for (var n = 1; n <= total(); n++) {
+      var meta = metaFor(sheetMode, n);
+      var done = !!m.cleared[String(n)];
+      var locked = n > m.unlocked;
+      var cls = 'stage-btn' + (done ? ' cleared' : '') + (locked ? ' locked' : '') +
+        (n === S.n && sheetMode === S.mode ? ' current' : '');
+      html += '<button class="' + cls + '" data-stage="' + n + '" data-mode="' + sheetMode + '" type="button"' +
+        (locked ? ' disabled' : '') +
+        ' aria-label="' + md.name + ' ' + n + '판' + (locked ? ' (잠김)' : (done ? ' (클리어)' : '')) + '">' +
         '<span class="n">' + n + '</span>' +
-        '<span class="t">' + tier.name + '</span>' +
         '<span class="c">' + (meta.cars || 0) + '대</span>' +
         (done ? '<span class="check" aria-hidden="true">✓</span>' : '') +
         '</button>';
     }
     elStageList.innerHTML = '<div class="stage-grid">' + html + '</div>';
-    if (elClearCount) elClearCount.textContent = String(COStore.clearedCount());
+    if (elClearCount) elClearCount.textContent = String(COStore.clearedCount(sheetMode));
+    if (elSheetTotal) elSheetTotal.textContent = '/ ' + total();
+    if (elSheetTabs) {
+      var btns = elSheetTabs.querySelectorAll('.chapter-btn');
+      for (var i = 0; i < btns.length; i++) {
+        btns[i].setAttribute('aria-selected', btns[i].dataset.mode === sheetMode ? 'true' : 'false');
+      }
+    }
   }
 
   function openSheet() {
+    sheetMode = S.mode;
     renderSheet();
     sheetScrim.hidden = false;
     sheet.hidden = false;
+    var cur = elStageList && elStageList.querySelector('.current');
+    if (cur) setTimeout(function () { cur.scrollIntoView({ block: 'center' }); }, 30);
   }
   function closeSheet() {
     sheetScrim.hidden = true;
@@ -1058,6 +1175,7 @@
     cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
     btnList.addEventListener('click', openSheet);
+    if (elModeBtn) elModeBtn.addEventListener('click', openSheet);
     btnCloseSheet.addEventListener('click', closeSheet);
     sheetScrim.addEventListener('click', closeSheet);
 
@@ -1066,22 +1184,37 @@
     btnRestart.addEventListener('click', restart);
     btnSound.addEventListener('click', toggleSound);
 
+    if (elSheetTabs) {
+      elSheetTabs.addEventListener('click', function (e) {
+        var tab = e.target.closest('[data-mode]');
+        if (!tab) return;
+        if (global.COSfx) COSfx.soft();
+        selectSheetMode(tab.getAttribute('data-mode'));
+      });
+    }
+
     elStageList.addEventListener('click', function (e) {
       var b = e.target.closest('[data-stage]');
-      if (!b) return;
+      if (!b || b.disabled) return;
       var n = parseInt(b.getAttribute('data-stage'), 10);
+      var mode = b.getAttribute('data-mode') || S.mode;
       if (!isFinite(n)) return;
       closeSheet();
-      if (n === S.n && S.phase === 'play') return;
+      if (n === S.n && mode === S.mode && S.phase === 'play') return;
       if (global.COSfx) COSfx.soft();
-      loadStage(n);
+      loadStage(n, mode);
     });
 
     btnClearAgain.addEventListener('click', function () { hideClear(); loadStage(S.n); });
     btnClearList.addEventListener('click', function () { hideClear(); openSheet(); });
     btnNext.addEventListener('click', function () {
       hideClear();
-      loadStage(S.n >= COStore.STAGES ? 1 : S.n + 1);
+      if (S.n >= total()) {
+        var nm = nextMode(S.mode);
+        loadStage(1, nm ? nm.id : modeList()[0].id);
+      } else {
+        loadStage(S.n + 1);
+      }
     });
 
     global.addEventListener('resize', function () { layout(); });
@@ -1115,29 +1248,17 @@
 
     elStage = $('hudStage'); elTotal = $('hudTotal');
     elLeft = $('hudLeft'); elBump = $('hudBump'); elBumpWrap = $('hudBumpWrap');
-    elTier = $('hudTier'); elTierName = $('tierName'); elNote = $('hudNote');
+    elModeBtn = $('btnMode'); elModeName = $('modeName'); elModeDot = $('modeDot'); elNote = $('hudNote');
     elTip = $('boardTip'); elToast = $('toast'); elLive = $('live'); elPill = $('microPill');
     btnList = $('btnList'); btnHint = $('btnHint'); btnUndo = $('btnUndo');
     btnRestart = $('btnRestart'); btnSound = $('btnSound');
     elHintCount = $('hintCount'); elUndoCount = $('undoCount');
     sheetScrim = $('sheetScrim'); sheet = $('stageSheet'); elStageList = $('stageList');
-    elClearCount = $('clearCount'); btnCloseSheet = $('btnCloseSheet');
+    elClearCount = $('clearCount'); elSheetTotal = $('sheetTotal'); elSheetTabs = $('modeStrip');
+    elClearEyebrow = $('clearEyebrow'); btnCloseSheet = $('btnCloseSheet');
     clearScrim = $('clearScrim'); elClearStars = $('clearStars');
     elClearPraise = $('clearPraise'); elClearRecord = $('clearRecord');
     btnNext = $('btnNext'); btnClearAgain = $('btnClearAgain'); btnClearList = $('btnClearList');
-
-    if (!global.CO_STAGES || !global.CO_STAGES.length) {
-      /* 판 데이터가 없으면 그 자리에서 빚는다 (개발용) */
-      if (global.CarOutGen) {
-        global.CO_STAGES = []; global.CO_META = [];
-        for (var n = 1; n <= 8; n++) {
-          var spec = CarOutGen.specFor(n);
-          var best = CarOutGen.buildBest(spec, 40);
-          global.CO_STAGES.push(CarOutGen.encodeStage(best.stage));
-          global.CO_META.push({ n: n, tier: spec.tier, note: spec.note, cars: best.stats.cars, free: best.stats.free, depth: best.stats.depth, pillars: best.stats.pillars });
-        }
-      }
-    }
 
     var st = COStore.settings();
     COSfx.setMuted(!!st.muted);
@@ -1146,12 +1267,13 @@
 
     COStore.init().then(function (save) {
       bind();
-      loadStage(Math.min(save.current || 1, COStore.STAGES));
+      var modeId = modeOf(save.mode || 'easy').id;
+      loadStage(COStore.mode(modeId).current || 1, modeId);
       layout();
       rafId = requestAnimationFrame(loop);
     }).catch(function () {
       bind();
-      loadStage(1);
+      loadStage(1, 'easy');
       layout();
       rafId = requestAnimationFrame(loop);
     });
@@ -1191,7 +1313,10 @@
         tapAt(p.x - cv.getBoundingClientRect().left, p.y - cv.getBoundingClientRect().top);
         return true;
       },
-      load: function (n) { loadStage(n); },
+      load: function (n, mode) { loadStage(n, mode); },
+      mode: function () { return S.mode; },
+      modeProgress: function (id) { return COStore.mode(id); },
+      modes: function () { return modeList().map(function (m) { return m.id + ':' + m.name; }); },
       restart: restart,
       hint: doHint,
       undo: doUndo,
