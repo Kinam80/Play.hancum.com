@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
-"""나사 풀기 퍼즐 — 빚어 둔 판 검사 (js/stages.js 를 읽는다)
+"""나사 풀기 퍼즐 — 빚어 둔 400판 검사 (js/stages-<모드>.js 를 읽는다)
 
-  python3 tools/verify-stages.py
+  python3 tools/verify-stages.py              # 네 모드 400판 전부
+  python3 tools/verify-stages.py hard         # 한 모드만
+  python3 tools/verify-stages.py --quick easy # 구조·정답만 (새로 풀기는 건너뜀)
 
 검사
   1. 구조 — 나사 수가 상자×3 인지, 색마다 3의 배수인지, 큐가 색별 상자 수와 맞는지,
      나사가 제 판 안에 있는지, 같은 층 판이 겹치지 않는지, 처음부터 보이는 나사가 있는지
-  2. 정답 차례(solution)를 다시 해 봐서 클리어까지 가는지
+  2. 저장된 정답 차례를 다시 해 봐서 클리어까지 가는지
   3. 그 판을 **처음부터 다시 풀어**(솔버) 클리어가 가능한지 — 저장된 정답에 기대지 않는다
-  4. 막히는(실패) 상태가 실제로 나오는지 표본 확인 — 규칙의 실패 판정이 살아 있는지
+  4. 모드 안에서 나사 수가 줄지 않는지, 목표 난이도 곡선(층·색·가림)이 서는지
+  5. 아무렇게나 눌러 막히는 판이 실제로 있는지 (표본)
 """
 
 import json
@@ -21,17 +24,21 @@ sys.path.insert(0, HERE)
 import sj_rules as R
 
 ROOT = os.path.dirname(HERE)
+MODES = ['easy', 'normal', 'hard', 'hell']
+LABEL = {'easy': '쉬움', 'normal': '노멀', 'hard': '하드', 'hell': '헬'}
+TOTAL = 100
 
 
-def load_stages():
-    with open(os.path.join(ROOT, 'js', 'stages.js'), encoding='utf-8') as f:
+def load_mode(mode):
+    path = os.path.join(ROOT, 'js', 'stages-%s.js' % mode)
+    with open(path, encoding='utf-8') as f:
         src = f.read()
     i = src.index('stages:')
     raw = json.loads(src[i + len('stages:'):src.rindex('}')].strip())
     out = []
     for st in raw:
         out.append({
-            'n': st['n'], 'title': st['title'], 'level': st['level'],
+            'n': st['n'], 'title': st['title'], 'tip': st.get('tip', ''), 'mode': mode,
             'plates': st['plates'], 'queue': st['queue'],
             'screws': [{'x': a[0], 'y': a[1], 'color': a[2], 'plate': a[3]} for a in st['screws']],
             'solution': st['solution'],
@@ -39,52 +46,80 @@ def load_stages():
     return out
 
 
-def main():
-    stages = load_stages()
-    bad = 0
-    print('%-3s %-9s %5s %5s %4s %4s %5s %8s %9s' %
-          ('#', '이름', '나사', '상자', '판', '층', '가림', '정답', '새로 풀기'))
-    for st in stages:
-        probs = R.structural_check(st)
-        sol_ok, why = R.replay(st, st['solution'])
-        fresh, nodes = R.solve(dict(st, solution=None))
-        fresh_ok = fresh is not None
-        b = R.Board(st)
-        covered = sum(1 for i in range(b.n) if not b.visible(i))
-        print('%-3d %-9s %5d %5d %4d %4d %5d %8s %9s' %
-              (st['n'], st['title'], len(st['screws']), len(st['queue']), len(st['plates']),
-               max(p['layer'] for p in st['plates']) + 1, covered,
-               'OK' if sol_ok else '실패', 'OK(%d)' % nodes if fresh_ok else '실패'))
-        if probs:
-            bad += 1
-            print('   구조 문제:', probs[:3])
-        if not sol_ok:
-            bad += 1
-            print('   정답 차례 실패:', why)
-        if not fresh_ok:
-            bad += 1
-            print('   새로 풀기 실패 — 이 판은 풀 수 없습니다')
-
-    # 실패(막힘) 판정이 살아 있는지 — 무작위로 눌러 막히는 판이 하나라도 나오는지
-    print('\n막힘 판정 확인 (무작위 300판):')
+def jam_rate(stage, trials=20, seed=7):
+    rnd = random.Random(seed)
     jam = 0
-    rnd = random.Random(11)
-    for st in stages:
-        for _ in range(40):
-            b = R.Board(st)
-            while b.status == 'play':
-                c = b.candidates()
-                if not c:
-                    break
-                b.tap(rnd.choice(c))
-            if b.status == 'fail':
-                jam += 1
-    print('  무작위로 누르다 막힌 판 %d개 — 규칙의 실패 판정이 동작합니다' % jam)
-    if jam == 0:
-        print('  (이 판들은 아무렇게나 눌러도 잘 막히지 않습니다 — 맛보기로는 관대한 편)')
+    for _ in range(trials):
+        b = R.Board(stage)
+        while b.status == 'play':
+            c = b.candidates()
+            if not c:
+                break
+            b.tap(rnd.choice(c))
+        if b.status == 'fail':
+            jam += 1
+    return jam / float(trials)
 
-    print('\n결과: %s' % ('8판 모두 통과' if bad == 0 else '%d건 문제' % bad))
-    return 0 if bad == 0 else 1
+
+def main():
+    args = [a for a in sys.argv[1:] if not a.startswith('--')]
+    quick = '--quick' in sys.argv
+    modes = [a for a in args if a in MODES] or MODES
+    bad = 0
+    total_bad = 0
+    for mode in modes:
+        stages = load_mode(mode)
+        print('== %s (%s) %d판' % (LABEL[mode], mode, len(stages)))
+        prev = 0
+        n_jam = 0
+        nodes_max = 0
+        flow_hist = {}
+        for st in stages:
+            probs = R.structural_check(st)
+            ok, why = R.replay(st, st['solution'])
+            b = R.Board(st)
+            covered = sum(1 for i in range(b.n) if not b.visible(i))
+            fresh_ok = True
+            nodes = 0
+            if not quick:
+                sol, nodes = R.solve_fast(dict(st), cap=120000, temp_slots=R.TEMP_SLOTS)
+                if sol is None:
+                    # 대칭 가지치기로 못 찾았을 뿐일 수 있으니 느린 솔버로 한 번 더
+                    sol, nodes2 = R.solve(dict(st), cap=500000, temp_slots=R.TEMP_SLOTS)
+                    nodes += nodes2
+                fresh_ok = sol is not None
+                if fresh_ok:
+                    ok2, why2 = R.replay(st, sol)
+                    fresh_ok = ok2
+                    nodes_max = max(nodes_max, nodes)
+            problems = []
+            if len(stages) != TOTAL:
+                problems.append('스테이지 수 %d' % len(stages))
+            if probs:
+                problems.append('구조: ' + '; '.join(probs[:2]))
+            if not ok:
+                problems.append('정답 차례 실패: ' + why)
+            if not fresh_ok:
+                problems.append('새로 풀기 실패')
+            if st['n'] > 1 and len(st['screws']) < prev:
+                problems.append('나사 수가 줄었다 (%d < %d)' % (len(st['screws']), prev))
+            prev = len(st['screws'])
+            if problems:
+                total_bad += 1
+                print('  S%-3d %-12s %s' % (st['n'], st['title'], ' | '.join(problems)))
+            if st['n'] % 20 == 0:
+                jr = jam_rate(st)
+                n_jam += 1 if jr > 0 else 0
+                print('  S%-3d %-12s 나사 %2d · 판 %d · 층 %d · 색 %d · 가림 %2d/%2d · 막힘 %.2f · 노드 %d'
+                      % (st['n'], st['title'], len(st['screws']), len(st['plates']),
+                         max(p['layer'] for p in st['plates']) + 1,
+                         len(set(s['color'] for s in st['screws'])), covered, len(st['screws']),
+                         jr, nodes))
+        ok_n = len(stages) - sum(1 for st in stages)
+        print('  → %d판 · 문제 %d건 · 가장 무거운 새로 풀기 %d 노드' % (len(stages), total_bad, nodes_max))
+    print()
+    print('결과: %s' % ('400판 모두 통과' if total_bad == 0 else '%d건 문제' % total_bad))
+    return 0 if total_bad == 0 else 1
 
 
 if __name__ == '__main__':

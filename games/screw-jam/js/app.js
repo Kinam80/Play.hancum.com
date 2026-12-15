@@ -16,7 +16,17 @@
 (function () {
   'use strict';
 
-  var D = window.SJ_DATA;
+  var D = null;              // 지금 모드의 판 데이터 (js/stages-<모드>.js)
+  var MODES = [
+    { id: 'easy', name: '쉬움', accent: '#3FA96B' },
+    { id: 'normal', name: '노멀', accent: '#D9A21B' },
+    { id: 'hard', name: '하드', accent: '#E07A2E' },
+    { id: 'hell', name: '헬', accent: '#D2453C' }
+  ];
+  var TOTAL = 100;
+  var DATA_V = '20261215c';
+  var DATA = window.SJ_STAGES || {};
+  var DATA_LOADING = {};
   var BOX_SLOTS = 3;
   var ACTIVE_BOXES = 2;
   var TEMP_SLOTS = 5;
@@ -24,7 +34,8 @@
   var COVER_INSET = 10;    // 이만큼 안쪽이어야 '가린다'
   var TAU = Math.PI * 2;
 
-  var SAVE_KEY = 'sj.save.v1';
+  var SAVE_KEY = 'sj.save.v2';
+  var SAVE_OLD = 'sj.save.v1';
   var SOUND_KEY = 'sj.sound.v1';
 
   /* 판 색 — 층마다 다른 파스텔 아크릴 */
@@ -64,9 +75,21 @@
 
     bindUI();
     try { if (localStorage.getItem(SOUND_KEY) === '0') SJSfx.setMuted(true); } catch (e) {}
-    layout();
+
     var save = loadSave();
-    startStage(Math.min(save.unlocked - 1, D.stages.length - 1) || 0, true);
+    var mi = modeIndex(save.mode);
+    var modeId = MODES[mi].id;
+    var m = save.modes[modeId];
+    layout();
+    ensureModeData(modeId, function () {
+      startStage(modeId, Math.min(m.current || 1, TOTAL), true);
+      /* 다른 모드 판 파일은 잠잠할 때 미리 받아 둔다 (모드 바꿀 때 바로 뜨도록) */
+      setTimeout(function () {
+        MODES.forEach(function (mm) {
+          if (!hasModeData(mm.id)) ensureModeData(mm.id, function () {});
+        });
+      }, 1500);
+    });
 
     window.addEventListener('resize', layout);
     window.addEventListener('orientationchange', function () { setTimeout(layout, 120); });
@@ -75,18 +98,65 @@
     window.addEventListener('pageshow', layout);
   }
 
+  /* ---------------------------------------------------------------- 모드 */
+  function modeIndex(id) {
+    for (var i = 0; i < MODES.length; i++) if (MODES[i].id === id) return i;
+    return 0;
+  }
+
+  function modeInfo(id) { return MODES[modeIndex(id)]; }
+
+  function hasModeData(id) {
+    return !!(DATA[id] && DATA[id].stages && DATA[id].stages.length);
+  }
+
+  function ensureModeData(id, cb) {
+    if (hasModeData(id)) { cb(); return; }
+    if (DATA_LOADING[id]) { DATA_LOADING[id].push(cb); return; }
+    DATA_LOADING[id] = [cb];
+    var sc = document.createElement('script');
+    sc.src = 'js/stages-' + id + '.js?v=' + DATA_V;
+    sc.async = true;
+    sc.onload = sc.onerror = function () {
+      var list = DATA_LOADING[id] || [];
+      DATA_LOADING[id] = null;
+      for (var i = 0; i < list.length; i++) list[i]();
+    };
+    document.head.appendChild(sc);
+  }
+
+  function blankMode() {
+    return { unlocked: 1, current: 1, cleared: [] };
+  }
+
   function loadSave() {
-    var def = { unlocked: 1, cleared: [] };
+    var out = { v: 2, mode: 'easy', modes: {}, legacy: null, plays: 0 };
+    MODES.forEach(function (m) { out.modes[m.id] = blankMode(); });
     try {
       var raw = localStorage.getItem(SAVE_KEY);
-      if (!raw) return def;
-      var s = JSON.parse(raw);
-      if (!s || typeof s !== 'object') return def;
-      return {
-        unlocked: Math.max(1, Math.min(D.stages.length, s.unlocked || 1)),
-        cleared: Array.isArray(s.cleared) ? s.cleared.filter(function (n) { return n >= 1 && n <= D.stages.length; }) : []
-      };
-    } catch (e) { return def; }
+      if (raw) {
+        var s = JSON.parse(raw);
+        if (s && typeof s === 'object' && s.modes) {
+          MODES.forEach(function (m) {
+            var src = s.modes[m.id];
+            if (!src) return;
+            var dst = out.modes[m.id];
+            dst.unlocked = Math.max(1, Math.min(TOTAL, src.unlocked || 1));
+            dst.current = Math.max(1, Math.min(TOTAL, src.current || 1));
+            if (Array.isArray(src.cleared)) {
+              dst.cleared = src.cleared.filter(function (n) { return n >= 1 && n <= TOTAL; });
+            }
+          });
+          if (s.mode && modeIndex(s.mode) >= 0) out.mode = s.mode;
+          out.plays = s.plays || 0;
+          return out;
+        }
+      }
+      /* 예전 저장(8스테이지)은 모양이 달라 이어 쓰지 않는다 — 보관만 해 둔다 */
+      var old = localStorage.getItem(SAVE_OLD);
+      if (old) out.legacy = JSON.parse(old);
+    } catch (e) {}
+    return out;
   }
 
   function saveSave(s) {
@@ -95,10 +165,18 @@
 
   /* ================================================================ 스테이지 */
 
-  function startStage(idx, first) {
-    idx = Math.max(0, Math.min(D.stages.length - 1, idx));
+  function startStage(modeId, n, first) {
+    modeId = MODES[modeIndex(modeId)].id;
+    if (!hasModeData(modeId)) {
+      ensureModeData(modeId, function () { startStage(modeId, n, first); });
+      return;
+    }
+    D = DATA[modeId];
+    n = Math.max(1, Math.min(D.stages.length, n || 1));
+    var idx = n - 1;
     var st = D.stages[idx];
     S = {
+      mode: modeId,
       idx: idx,
       data: st,
       plates: st.plates.map(function (p, i) {
@@ -143,12 +221,16 @@
     ui.cssW = -1;          /* 판 구성이 바뀌었으니 배율을 다시 잰다 */
     layout();
     syncAll();
+    /* 하던 곳을 기억한다 — 모드와 스테이지 번호만 (해금은 클리어로만 열린다) */
+    var sv = loadSave();
+    sv.mode = modeId;
+    sv.modes[modeId].current = n;
+    saveSave(sv);
     if (!first) announce('스테이지 ' + st.n + ' 시작');
   }
 
   function restartStage() {
-    var n = S.idx;
-    startStage(n);
+    startStage(S.mode, S.data.n);
   }
 
   /* ================================================================ 기하 */
@@ -192,7 +274,7 @@
 
   /* 판 전체를 감싸는 장면 사각형 — 스테이지마다 화면에 꽉 차게 맞춘다 */
   function sceneBounds() {
-    if (!S) return { x: 0, y: 0, w: D.board, h: D.board };
+    if (!S || !D) return { x: 0, y: 0, w: 410, h: 410 };
     var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     S.plates.forEach(function (pl) {
       x0 = Math.min(x0, pl.bbox.x); y0 = Math.min(y0, pl.bbox.y);
@@ -215,7 +297,7 @@
     ui.scene = b;
     ui.sc = Math.min(w / b.w, h / b.h);
     /* 판이 적은 스테이지에서 나사가 너무 커지지 않게 상한을 둔다 */
-    ui.sc = Math.min(ui.sc, (w / D.board) * 1.34);
+    ui.sc = Math.min(ui.sc, (w / (D ? D.board : 410)) * 1.34);
     ui.ox = (w - b.w * ui.sc) / 2 - b.x * ui.sc;
     ui.oy = (h - b.h * ui.sc) / 2 - b.y * ui.sc;
 
@@ -505,6 +587,7 @@
   /* ================================================================ 애니메이션 */
 
   function stepAnimations(dt, now) {
+    if (!S) return false;
     var busy = false;
 
     /* 판 낙하 */
@@ -555,6 +638,7 @@
   }
 
   function drawFx(now) {
+    if (!S) return;
     var g = ui.fctx;
     g.setTransform(ui.dpr, 0, 0, ui.dpr, 0, 0);
     g.clearRect(0, 0, window.innerWidth, window.innerHeight);
@@ -951,9 +1035,18 @@
   }
 
   function syncHud() {
+    var mi = modeIndex(S.mode);
+    var md = MODES[mi];
     $('hudStage').textContent = S.data.n;
+    $('hudTotal').textContent = '/ ' + D.stages.length;
     $('hudName').textContent = S.data.title;
-    $('hudLevel').textContent = S.data.level;
+    var mb = $('btnMode');
+    if (mb) {
+      mb.dataset.mode = md.id;
+      mb.setAttribute('aria-label', md.name + ' 모드 · 스테이지 ' + S.data.n + ' / ' + D.stages.length + ' — 탭하여 모드 바꾸기');
+      $('modeName').textContent = md.name;
+      $('modeDot').style.background = md.accent;
+    }
     $('hudMoves').textContent = S.moves;
   }
 
@@ -1033,22 +1126,35 @@
   function showClear() {
     if (!S || S.status !== 'win') return;
     var save = loadSave();
-    if (save.cleared.indexOf(S.data.n) < 0) save.cleared.push(S.data.n);
-    save.cleared.sort(function (a, b) { return a - b; });
-    save.unlocked = Math.max(save.unlocked, Math.min(D.stages.length, S.data.n + 1));
+    var m = save.modes[S.mode];
+    if (m.cleared.indexOf(S.data.n) < 0) m.cleared.push(S.data.n);
+    m.cleared.sort(function (a, b) { return a - b; });
+    m.unlocked = Math.max(m.unlocked, Math.min(D.stages.length, S.data.n + 1));
+    m.current = Math.min(D.stages.length, S.data.n + 1);
+    save.mode = S.mode;
+    save.plays = (save.plays || 0) + 1;
     saveSave(save);
 
+    var modeEnd = S.data.n >= D.stages.length;
+    var nextM = modeEnd && MODES[modeIndex(S.mode) + 1] ? MODES[modeIndex(S.mode) + 1] : null;
+
     $('clearStage').textContent = S.data.n;
+    if ($('clearEyebrow')) {
+      $('clearEyebrow').textContent = modeEnd ? (nextM ? 'MODE CLEAR' : 'ALL CLEAR') : 'STAGE CLEAR';
+    }
     var stars = S.undoLeft >= 3 ? 3 : (S.undoLeft === 2 ? 2 : 1);
     $('clearStars').textContent = '★★★'.slice(0, stars) + '☆☆☆'.slice(0, 3 - stars);
-    $('clearPraise').textContent = stars === 3 ? '한 번도 되돌리지 않고 끝냈어요!' :
-      (stars === 2 ? '깔끔하게 풀었어요' : '끝까지 풀었어요');
-    $('clearRecord').textContent = '나사 ' + S.moves + '개 · 남은 되돌리기 ' + S.undoLeft + '번';
-    var isLast = S.data.n >= D.stages.length;
-    $('btnNext').textContent = isLast ? '처음부터 다시' : '다음 스테이지';
+    $('clearPraise').textContent = modeEnd
+      ? (nextM ? modeInfo(S.mode).name + ' 모드 완료! 다음은 ' + nextM.name + ' 모드예요.'
+               : '네 모드 모든 판을 다 풀었어요!')
+      : (stars === 3 ? '한 번도 되돌리지 않고 끝냈어요!' :
+         (stars === 2 ? '깔끔하게 풀었어요' : '끝까지 풀었어요'));
+    $('clearRecord').textContent = modeInfo(S.mode).name + ' 스테이지 ' + S.data.n + ' · 나사 ' +
+      S.moves + '개 · 남은 되돌리기 ' + S.undoLeft + '번';
+    $('btnNext').textContent = modeEnd ? (nextM ? nextM.name + ' 시작' : '처음부터 다시') : '다음 스테이지';
     $('clearScrim').hidden = false;
     SJSfx.win();
-    announce('스테이지 ' + S.data.n + ' 완료');
+    announce(modeInfo(S.mode).name + ' 스테이지 ' + S.data.n + ' 완료');
   }
 
   function showFail() {
@@ -1064,31 +1170,83 @@
 
   /* ================================================================ 스테이지 목록 */
 
-  function openSheet() {
-    var save = loadSave();
-    var list = $('stageList');
-    $('clearCount').textContent = save.cleared.length;
-    list.innerHTML = '';
-    D.stages.forEach(function (st, i) {
-      var unlocked = st.n <= save.unlocked;
-      var cleared = save.cleared.indexOf(st.n) >= 0;
+  function buildSheetTabs() {
+    var strip = $('modeStrip');
+    if (!strip || strip.childElementCount) return;
+    MODES.forEach(function (m) {
       var b = document.createElement('button');
-      b.className = 'stage-card' + (cleared ? ' is-cleared' : '') +
-        (st.n === S.data.n && S.status !== 'win' ? ' is-now' : '') +
-        (unlocked ? '' : ' is-locked');
-      b.innerHTML = '<b>' + st.n + '</b><span>' + (unlocked ? st.level : '잠김') + '</span>';
-      if (unlocked) {
-        b.addEventListener('click', function () {
-          closeSheet();
-          startStage(i);
-        });
-      } else {
-        b.addEventListener('click', function () {
-          toast('앞 스테이지를 먼저 풀어 주세요');
-        });
-      }
-      list.appendChild(b);
+      b.type = 'button';
+      b.className = 'mode-tab';
+      b.dataset.mode = m.id;
+      b.setAttribute('role', 'tab');
+      b.innerHTML = '<i class="mode-dot" style="background:' + m.accent + '"></i>' +
+        '<span class="mode-name">' + m.name + '</span><small>1–' + TOTAL + '</small>';
+      b.addEventListener('click', function () { selectSheetMode(m.id); });
+      strip.appendChild(b);
     });
+  }
+
+  function selectSheetMode(modeId) {
+    var strip = $('modeStrip');
+    var tabs = strip.querySelectorAll('.mode-tab');
+    for (var k = 0; k < tabs.length; k++) {
+      tabs[k].setAttribute('aria-selected', tabs[k].dataset.mode === modeId ? 'true' : 'false');
+    }
+    var grids = $('stageList').querySelectorAll('.stage-grid');
+    for (var g = 0; g < grids.length; g++) {
+      grids[g].hidden = grids[g].dataset.mode !== modeId;
+    }
+    fillGrid(modeId);
+    var save = loadSave();
+    $('clearCount').textContent = save.modes[modeId].cleared.length;
+    var cur = $('stageList').querySelector('[data-mode="' + modeId + '"] .stage-card.is-now');
+    if (cur && cur.scrollIntoView) setTimeout(function () { cur.scrollIntoView({ block: 'center' }); }, 30);
+  }
+
+  function fillGrid(modeId) {
+    var grid = $('stageList').querySelector('.stage-grid[data-mode="' + modeId + '"]');
+    if (!grid || grid.childElementCount) return;
+    var save = loadSave();
+    var m = save.modes[modeId];
+    for (var n = 1; n <= TOTAL; n++) {
+      (function (n) {
+        var unlocked = n <= m.unlocked;
+        var cleared = m.cleared.indexOf(n) >= 0;
+        var b = document.createElement('button');
+        b.className = 'stage-card' + (cleared ? ' is-cleared' : '') +
+          (n === S.data.n && modeId === S.mode ? ' is-now' : '') +
+          (unlocked ? '' : ' is-locked');
+        b.setAttribute('aria-label', modeInfo(modeId).name + ' 스테이지 ' + n + (unlocked ? '' : ' (잠김)'));
+        b.innerHTML = '<b>' + n + '</b><span>' + (unlocked ? (cleared ? '완료' : '열림') : '잠김') + '</span>';
+        if (unlocked) {
+          b.addEventListener('click', function () {
+            closeSheet();
+            startStage(modeId, n);
+          });
+        } else {
+          b.addEventListener('click', function () { toast('앞 스테이지를 먼저 풀어 주세요'); });
+        }
+        grid.appendChild(b);
+      })(n);
+    }
+  }
+
+  function openSheet() {
+    buildSheetTabs();
+    var list = $('stageList');
+    if (!list.querySelector('.stage-grid')) {
+      MODES.forEach(function (m) {
+        var g = document.createElement('div');
+        g.className = 'stage-grid';
+        g.dataset.mode = m.id;
+        g.hidden = true;
+        list.appendChild(g);
+      });
+    }
+    var save = loadSave();
+    $('clearCount').textContent = save.modes[S.mode].cleared.length;
+    $('sheetTotal').textContent = '/ ' + TOTAL;
+    selectSheetMode(S.mode);
     $('sheetScrim').hidden = false;
     $('stageSheet').hidden = false;
   }
@@ -1117,6 +1275,7 @@
     el.board.addEventListener('pointerdown', onPointerDown);
 
     $('btnList').addEventListener('click', openSheet);
+    if ($('btnMode')) $('btnMode').addEventListener('click', openSheet);
     $('btnCloseSheet').addEventListener('click', closeSheet);
     $('sheetScrim').addEventListener('click', closeSheet);
     $('btnUndo').addEventListener('click', function () { undo(); });
@@ -1128,8 +1287,13 @@
 
     $('btnNext').addEventListener('click', function () {
       hideOverlays();
-      if (S.data.n >= D.stages.length) startStage(0);
-      else startStage(S.idx + 1);
+      if (S.data.n < D.stages.length) {
+        startStage(S.mode, S.data.n + 1);
+        return;
+      }
+      var nxt = MODES[modeIndex(S.mode) + 1];
+      if (nxt) startStage(nxt.id, 1);
+      else startStage(MODES[0].id, 1);
     });
     $('btnClearAgain').addEventListener('click', function () { hideOverlays(); restartStage(); });
     $('btnClearList').addEventListener('click', function () { hideOverlays(); openSheet(); });
@@ -1186,7 +1350,7 @@
     state: function () {
       if (!S) return null;
       return {
-        stage: S.data.n, idx: S.idx, status: S.status, moves: S.moves,
+        mode: S.mode, stage: S.data.n, idx: S.idx, status: S.status, moves: S.moves,
         temp: S.temp.map(function (t) { return t ? t.color : null; }),
         boxes: S.boxes.map(function (b) { return { color: b.color, filled: b.filled, landed: b.landed }; }),
         taken: S.screws.map(function (sc) { return sc.taken; }),
@@ -1207,9 +1371,14 @@
       return { x: p.x, y: p.y, r: 13.4 * ui.sc };
     },
     solution: function () { return S.data.solution.slice(); },
-    go: function (n) { startStage(n - 1); },
+    go: function (n, mode) { startStage(mode || S.mode, n); },
+    mode: function () { return S.mode; },
+    modes: function () { return MODES.map(function (m) { return m.id; }); },
+    hasData: function (id) { return hasModeData(id); },
+    progress: function () { return loadSave().modes; },
     undo: undo,
     restart: restartStage,
+    openSheet: openSheet,
     openBoxes: function () { return openBoxes().map(function (b) { return { color: b.color, filled: b.filled }; }); },
     hit: function (id) { return tapScrew(S.screws[id]); },
     view: function () {
