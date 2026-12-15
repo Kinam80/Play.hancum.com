@@ -14,8 +14,9 @@
   · 판 하나는 이렇게 만든다.
       1. 목표에 맞는 '판 구성'(층마다 어떤 판을 몇 장)을 고른다.
       2. 판을 아래층부터 놓는다. 위층 판은 아래층 나사를 덮도록 자리를 잡는다.
-      3. 색을 나눠 준다 — '위층부터 푸는 차례'에 3개씩 같은 색을 붙이고(그 색이 상자 순서),
-         몇 쌍을 맞바꿔 임시 구멍을 쓰게 만든다. 맞바꾸는 횟수를 난이도로 쓴다.
+      3. 색을 나눠 준다 — 색은 판·이웃 칸에 몰리지 않게 흩뿌린다(아래 COLOR_RULES).
+         첫 상자 색은 아래층에 숨은 나사로도 나뉘게 해서, 보이는 나사만으로 3개가
+         바로 차지 않게 한다.
       4. sj_rules.structural_check + solve 로 검사하고, 임시 구멍을 몇 칸까지 써야 풀리는지
          (tempMin) 잰다. 목표 범위에 드는 판만 저장한다.
   · 스테이지가 뒤로 갈수록 나사 수가 줄지 않는다(빌드가 스스로 검사하고, 줄면 다시 빚는다).
@@ -57,18 +58,41 @@ PALETTE = [
 #   tempMin : 임시 구멍을 이만큼은 써야 풀리게 (압박)   tempMax : 이보다 크면 너무 빡빡
 CURVES = {
     'easy': dict(name='쉬움', en='EASY', accent='#3FA96B',
-                 screws=(18, 27), plates=(3, 5), layers=(3, 4), colors=(3, 5),
-                 cover=(0.18, 0.32), flow=(1, 2), mix=(0.40, 0.62), flowFloor=1),
+                 screws=(18, 27), plates=(3, 5), layers=(3, 4), colors=(4, 6),
+                 cover=(0.18, 0.32), temp=(1, 2), flow=(1, 2), mix=(0.40, 0.62), flowFloor=1),
     'normal': dict(name='노멀', en='NORMAL', accent='#D9A21B',
                    screws=(30, 45), plates=(5, 7), layers=(4, 5), colors=(5, 7),
-                   cover=(0.24, 0.42), flow=(3, 4), mix=(0.58, 0.86), flowFloor=3),
+                   cover=(0.24, 0.42), temp=(2, 3), flow=(3, 4), mix=(0.58, 0.86), flowFloor=3),
     'hard': dict(name='하드', en='HARD', accent='#E07A2E',
                  screws=(45, 57), plates=(7, 9), layers=(5, 6), colors=(6, 8),
-                 cover=(0.30, 0.46), flow=(4, 5), mix=(0.64, 0.90), flowFloor=4),
+                 cover=(0.30, 0.46), temp=(3, 4), flow=(4, 5), mix=(0.64, 0.90), flowFloor=4),
     'hell': dict(name='헬', en='HELL', accent='#D2453C',
                  screws=(57, 75), plates=(9, 11), layers=(6, 7), colors=(7, 8),
-                 cover=(0.36, 0.52), flow=(4.5, 5), mix=(0.68, 0.92), flowFloor=4),
+                 cover=(0.36, 0.52), temp=(4, 5), flow=(4.5, 5), mix=(0.68, 0.92), flowFloor=4),
 }
+
+# ---------------------------------------------------------------- 색 규칙
+# 사용자 지적(2026-12-15): "색깔이 화면 위에 연속적으로 있으면 풀기가 쉽다 — 헬이
+# 아니다. 한 판에 같은 색이 나란히 몰려 있으면 안 된다." 그래서 색은 이제
+# '위층부터 3개씩' 붙이지 않고 아래 규칙을 지키게 흩뿌린다(맞바꿈 대신 SA).
+#   R1. 한 판(플레이트)에 같은 색은 **최대 2개** — 3개 이상 몰리는 판 0건.
+#       (판 하나에 나사 2×색수 개까지만 놓는다 — build_plan 이 판 종류를 제한한다)
+#   R2. 같은 판에서 **칸으로 이웃(대각 포함)한 같은 색 금지** — 나란히·붙어 있는 쌍 0건.
+#   R3. 첫 두 상자 색은 보이는 나사가 **각각 2개 이하** — 하나 이상은 아래층에 숨는다.
+#       보이는 나사만으로 첫 상자가 3개 채워져 날아가는 일이 없게.
+#   R4. 임시 구멍 압박(tempMin): 이 판을 풀려면 임시 구멍을 최소 몇 칸 써야 하는가.
+#       예전에는 '위층부터 차례로' 누르는 흐름의 최대 사용량(flow)을 봤는데, 그 차례를
+#       벗어난 더 나은 차례가 있어 실제로는 0~1칸으로 풀리는 판이 많았다(헬인데 쉽다).
+#       이제는 솔버로 k칸씩 늘려 가며 찾은 **최소 k** 를 난이도로 삼는다.
+COLOR_RULES = dict(plate_max=2, neighbor_min=2.0, first_boxes=2, first_visible_max=2)
+
+# 모드별 '임시 구멍 압박' 구간 — 이 판을 풀려면 임시 구멍을 최소 몇 칸 써야 하는가(tempMin).
+#   쉽움 2~4 · 노멀 3~4 · 하드·헬 4~5.  색을 흩뿌리면 '보이는 나사만으로' 풀리는 판이
+#   거의 없어져서 tempMin 0~1 인 판은 이제 나오지 않는다(예전 헬의 실제 값이 0~1이었다).
+TEMP_BAND = {'easy': (2, 4), 'normal': (3, 4), 'hard': (4, 5), 'hell': (4, 5)}
+
+COLOR_HARD = 1e6        # R1·R2·R3 위반은 절대 남기지 않는다
+NEIGHBOR = 1.05         # 칸 단위 — 이보다 가까우면 판 안에서 이웃한 나사
 MODE_ORDER = ['easy', 'normal', 'hard', 'hell']
 TOTAL = 100
 # 판이 무거운 모드일수록 배치가 까다로워 한 판에 더 많은 씨앗을 시도한다
@@ -338,46 +362,284 @@ covered_all = set()
 
 # ---------------------------------------------------------------- 색
 def make_queue(boxes, colors, rnd):
-    """상자 색 순서 — 색이 골고루, 되도록 같은 색이 붙지 않게."""
-    base, extra = divmod(boxes, len(colors))
-    left = {c: base + (1 if i < extra else 0) for i, c in enumerate(colors)}
-    out = []
-    prev = None
-    while sum(left.values()) > 0:
-        picks = [c for c in colors if left[c] > 0 and c != prev]
+    """상자 색 순서 — 색마다 고르게 나누되 **앞 두 상자는 나사가 가장 적은 색**으로.
+
+    색 하나의 나사 수는 그 색 상자 수 × 3 이다. 앞 두 상자 색의 나사가 적어야(3개)
+    그중 하나를 아래층에 숨겨 '보이는 나사만으로 첫 상자가 차는' 일을 막기 쉽다(R3).
+    같은 색 상자가 연달아 열리지 않게도 한다.
+    """
+    colors = list(colors)
+    if not colors:
+        return []
+    boxes = max(len(colors), boxes)
+    occ = {c: 1 for c in colors}
+    cap = int(math.ceil(boxes / float(len(colors)))) + 1
+    left = boxes - len(colors)
+    while left > 0:
+        pool = [c for c in colors if occ[c] < cap]
+        if not pool:
+            pool = colors
+        c = rnd.choice(pool)
+        occ[c] += 1
+        left -= 1
+    # 앞 두 상자 색 — 상자가 하나뿐인(나사 3개) 색부터
+    singles = [c for c in colors if occ[c] == 1]
+    rnd.shuffle(singles)
+    head = singles[:2]
+    if len(head) < 2:
+        rest = sorted([c for c in colors if c not in head], key=lambda c: occ[c])
+        head += rest[:2 - len(head)]
+    seq = []
+    left_occ = dict(occ)
+    for c in head:
+        seq.append(c)
+        left_occ[c] -= 1
+    prev = seq[-1] if seq else None
+    while sum(left_occ.values()) > 0:
+        picks = [c for c in colors if left_occ[c] > 0 and c != prev]
         if not picks:
-            picks = [c for c in colors if left[c] > 0]
-        picks.sort(key=lambda c: -left[c])
-        top = [c for c in picks if left[c] == left[picks[0]]]
+            picks = [c for c in colors if left_occ[c] > 0]
+        picks.sort(key=lambda c: -left_occ[c])
+        top = [c for c in picks if left_occ[c] == left_occ[picks[0]]]
         c = rnd.choice(top)
-        out.append(c)
-        left[c] -= 1
+        seq.append(c)
+        left_occ[c] -= 1
         prev = c
-    return out
+    return seq
 
 
 def canonical_order(plates, screws):
-    """'위층 판부터 차례로' 푸는 차례 — 색을 붙일 기준선."""
+    """'위층 판부터 차례로' 푸는 차례 — 통계·되짚기용."""
     def key(i):
         s = screws[i]
         return (-plates[s["plate"]]["layer"], s["plate"], s["y"], s["x"])
     return sorted(range(len(screws)), key=key)
 
 
-def assign_colors(screws, plates, queue, swaps, seed):
+def quota_colors(queue):
+    out = []
+    for c in queue:
+        out += [c] * R.BOX_SLOTS
+    return out
+
+
+def plate_members(screws):
+    per = {}
+    for i, s in enumerate(screws):
+        per.setdefault(s["plate"], []).append(i)
+    return per
+
+
+def neighbor_list(stage):
+    """판 안에서 칸으로 이웃한(대각 포함) 나사 — nbr[i] = [j, ...]"""
+    screws = stage["screws"]
+    per = plate_members(screws)
+    nbr = [[] for _ in screws]
+    for _pi, idxs in per.items():
+        for a in range(len(idxs)):
+            for b in range(a + 1, len(idxs)):
+                i, j = idxs[a], idxs[b]
+                dx = abs(screws[i]["x"] - screws[j]["x"])
+                dy = abs(screws[i]["y"] - screws[j]["y"])
+                if max(dx, dy) <= NEIGHBOR:
+                    nbr[i].append(j)
+                    nbr[j].append(i)
+    return nbr
+
+
+def color_stats(stage):
+    """색 뭉침 지표 — 검사(verify-stages.py)·보고에 같은 값을 쓴다."""
+    screws = stage["screws"]
+    b = R.Board(stage)
+    vis = [b.visible(i) for i in range(len(screws))]
+    per = plate_members(screws)
+    max_plate = 2 * max(1, len(set(s["color"] for s in screws)))
+    triples = triples_vis = 0
+    for pi, idxs in per.items():
+        cnt = {}
+        for i in idxs:
+            cnt[screws[i]["color"]] = cnt.get(screws[i]["color"], 0) + 1
+        if max(cnt.values()) > COLOR_RULES['plate_max']:
+            triples += 1
+            if any(vis[i] for i in idxs):
+                triples_vis += 1
+    nbr = neighbor_list(stage)
+    adj = 0
+    straight = 0
+    for i in range(len(screws)):
+        for j in nbr[i]:
+            if j <= i or screws[i]["color"] != screws[j]["color"]:
+                continue
+            adj += 1
+            if (abs(screws[i]["x"] - screws[j]["x"]) < 1e-6 or
+                    abs(screws[i]["y"] - screws[j]["y"]) < 1e-6):
+                straight += 1
+    q = stage["queue"]
+    first = [sum(1 for i, s in enumerate(screws) if vis[i] and s["color"] == c)
+             for c in q[:COLOR_RULES['first_boxes']]]
+    free = 0
+    seen = set()
+    for c in q[:COLOR_RULES['first_boxes']]:
+        if sum(1 for i, s in enumerate(screws) if vis[i] and s["color"] == c) >= R.BOX_SLOTS:
+            free += 1
+    return dict(plate3=triples, plate3_vis=triples_vis, adj=adj, straight=straight,
+                first_vis=first, free_boxes=free, visible=sum(1 for v in vis if v))
+
+
+def color_violations(stage, target_band=None):
+    """R1·R2·R3 위반 목록 — 비어 있으면 규칙을 지킨 판."""
+    s = color_stats(stage)
+    bad = []
+    if s['plate3']:
+        bad.append('한 판 같은 색 3개 이상 %d판' % s['plate3'])
+    if s['adj']:
+        bad.append('판 안 이웃 같은 색 %d쌍' % s['adj'])
+    for k, v in enumerate(s['first_vis']):
+        if v > COLOR_RULES['first_visible_max']:
+            bad.append('첫 상자 %d 색 보이는 나사 %d개' % (k + 1, v))
+    return bad
+
+
+def recolor_sa(stage, seed, iters=26000):
+    """색을 흩뿌린다 — 판·이웃에 같은 색이 몰리지 않게(담금질).
+
+    나사마다 색을 새로 정하는 것이 아니라, 상자 순서가 정한 색 개수(색마다 3×상자수)를
+    그대로 두고 **자리만 맞바꾼다**. 그래서 구조 검사(색 개수·상자 수)는 언제나 맞는다.
+    """
+    screws = stage["screws"]
+    n = len(screws)
+    quota = quota_colors(stage["queue"])
     rnd = random.Random(seed)
-    order = canonical_order(plates, screws)
-    for pos, i in enumerate(order):
-        screws[i]["color"] = queue[min(pos // R.BOX_SLOTS, len(queue) - 1)]
-    done = 0
-    for _ in range(swaps):
-        for _try in range(40):
-            a, b = rnd.randrange(len(screws)), rnd.randrange(len(screws))
-            if screws[a]["color"] != screws[b]["color"]:
-                screws[a]["color"], screws[b]["color"] = screws[b]["color"], screws[a]["color"]
-                done += 1
-                break
-    return done
+    rnd.shuffle(quota)
+    for s, c in zip(screws, quota):
+        s["color"] = c
+    per = plate_members(screws)
+    # 판마다 색 개수 / 색마다 보이는 나사 수
+    pc = {pi: {} for pi in per}
+    for i, s in enumerate(screws):
+        pc[s["plate"]][s["color"]] = pc[s["plate"]].get(s["color"], 0) + 1
+    b = R.Board(stage)
+    vis = [b.visible(i) for i in range(n)]
+    vc = {}
+    for i, s in enumerate(screws):
+        if vis[i]:
+            vc[s["color"]] = vc.get(s["color"], 0) + 1
+    nbr = neighbor_list(stage)
+    q = stage["queue"]
+    early = q[:COLOR_RULES['first_boxes']]
+    over_w, adj_w, early_w, line_w = 1000.0, 300.0, 400.0, 3.0
+
+    def plate_over(pi):
+        return sum(max(0, v - COLOR_RULES['plate_max']) for v in pc[pi].values())
+
+    def adj_in(group):
+        g = set(group)
+        t = 0
+        for a in g:
+            for bb in nbr[a]:
+                if bb in g and a < bb and screws[a]["color"] == screws[bb]["color"]:
+                    t += 1
+        return t
+
+    def early_pen():
+        t = 0.0
+        for c in early:
+            v = vc.get(c, 0)
+            if v > COLOR_RULES['first_visible_max']:
+                t += (v - COLOR_RULES['first_visible_max']) * early_w
+            if v == 0:
+                t += 12.0          # 아예 안 보이면 첫 상자를 시작하기 어렵다
+        return t
+
+    def line_pen(group):
+        g = set(group)
+        t = 0.0
+        for a in g:
+            for bb in nbr[a]:
+                if bb in g and a < bb and screws[a]["color"] == screws[bb]["color"]:
+                    if (abs(screws[a]["x"] - screws[bb]["x"]) < 1e-6 or
+                            abs(screws[a]["y"] - screws[bb]["y"]) < 1e-6):
+                        t += line_w
+        return t
+
+    def local(group):
+        plates = set(screws[i]["plate"] for i in group)
+        return (sum(plate_over(pi) for pi in plates) * over_w +
+                adj_in(group) * adj_w + line_pen(group))
+
+    cost = (sum(plate_over(pi) for pi in pc) * over_w +
+            adj_in(range(n)) * adj_w + line_pen(range(n)) + early_pen())
+    best, best_cols = cost, [s["color"] for s in screws]
+    T0 = 30.0
+    for it in range(iters):
+        T = T0 * (1 - it / float(iters)) + 0.05
+        i = rnd.randrange(n)
+        j = rnd.randrange(n)
+        if screws[i]["color"] == screws[j]["color"]:
+            continue
+        group = set([i, j]) | set(nbr[i]) | set(nbr[j])
+        before = local(group) + early_pen()
+        ci, cj = screws[i]["color"], screws[j]["color"]
+        # 적용
+        for k, old, new in ((i, ci, cj), (j, cj, ci)):
+            pc[screws[k]["plate"]][old] -= 1
+            if pc[screws[k]["plate"]][old] == 0:
+                del pc[screws[k]["plate"]][old]
+            pc[screws[k]["plate"]][new] = pc[screws[k]["plate"]].get(new, 0) + 1
+            if vis[k]:
+                vc[old] -= 1
+                vc[new] = vc.get(new, 0) + 1
+        screws[i]["color"], screws[j]["color"] = cj, ci
+        after = local(group) + early_pen()
+        delta = after - before
+        if delta <= 0 or rnd.random() < math.exp(-delta / T):
+            cost += delta
+            if cost < best - 1e-9:
+                best = cost
+                best_cols = [s["color"] for s in screws]
+        else:
+            for k, old, new in ((i, cj, ci), (j, ci, cj)):
+                pc[screws[k]["plate"]][old] -= 1
+                if pc[screws[k]["plate"]][old] == 0:
+                    del pc[screws[k]["plate"]][old]
+                pc[screws[k]["plate"]][new] = pc[screws[k]["plate"]].get(new, 0) + 1
+                if vis[k]:
+                    vc[old] -= 1
+                    vc[new] = vc.get(new, 0) + 1
+            screws[i]["color"], screws[j]["color"] = ci, cj
+    for s, c in zip(screws, best_cols):
+        s["color"] = c
+    return best
+
+
+def temp_min_solve(stage, hi=R.TEMP_SLOTS, lo_cap=40000, hi_cap=160000):
+    """임시 구멍을 최소 몇 칸 써야 풀리는가 (0..hi) + 그때의 정답.
+
+    k 칸으로 풀리는지를 k=0 부터 차례로 본다 — 처음 풀린 k 가 tempMin.
+    낮은 k 는 탐색이 금방 끝나므로 cap 을 작게 준다.
+    """
+    for k in range(hi + 1):
+        cap = lo_cap if k < hi else hi_cap
+        sol, _nodes = R.solve_fast(dict(stage), cap=cap, temp_slots=k)
+        if sol is not None:
+            return k, sol
+    return None, None
+
+
+def latest_temp(stage, sol):
+    """정답 차례가 실제로 쓴 임시 구멍 최대 칸 수"""
+    b = R.Board(stage)
+    for i in sol:
+        b.tap(i)
+    return b.max_temp
+
+
+def mix_ratio(stage):
+    """'위층부터 차례로' 차례에서 색이 바뀌는 비율 (색이 얼마나 섞였나)"""
+    order = canonical_order(stage['plates'], stage['screws'])
+    cols = [stage['screws'][i]['color'] for i in order]
+    changes = sum(1 for i in range(1, len(cols)) if cols[i] != cols[i - 1])
+    return changes / float(max(1, len(cols) - 1))
 
 
 def trim_to_multiple(plates, screws):
@@ -397,39 +659,20 @@ def trim_to_multiple(plates, screws):
 
 
 def flow_play(stage):
-    """'위층부터 차례로 벗겨 내기' 흐름 — 정해진 차례대로 눌러 본다.
-
-    돌려주는 값: (임시 구멍을 쓴 최대 칸 수, 색이 바뀌는 비율, 그 차례)
-      · 차례가 막히면(임시 구멍이 모자라 더 못 누르면) 첫 값은 6, 차례는 None.
-      · 이 차례가 곧 '설계된 정답'이다 — 되짚기(replay)로 반드시 다시 확인한다.
-    색이 바뀌는 비율은 색이 얼마나 섞였는지(같은 색 세 개가 붙어 있으면 낮다)를 본다.
-    """
+    """'위층부터 차례로 벗겨 내기' 흐름 — 통계용(예전 난이도 잣대)."""
     b = R.Board(stage)
     order = canonical_order(stage['plates'], stage['screws'])
-    cols = [stage['screws'][i]['color'] for i in order]
-    changes = sum(1 for i in range(1, len(cols)) if cols[i] != cols[i - 1])
-    mix = changes / float(max(1, len(cols) - 1))
     for i in order:
         if b.status != 'play':
             break
         if not b.can_tap(i):
-            return 6, mix, None
+            return 6, mix_ratio(stage), None
         b.tap(i)
     if b.status != 'win':
-        return 6, mix, None
-    return b.max_temp, mix, order
+        return 6, mix_ratio(stage), None
+    return b.max_temp, mix_ratio(stage), order
 
 
-def temp_min(stage, hi=5, cap=300000):
-    """임시 구멍을 몇 칸까지 써야 풀리는가 (0..hi). hi 칸으로도 못 풀면 None."""
-    for k in range(0, hi + 1):
-        sol, _nodes = R.solve(dict(stage), cap=cap, temp_slots=k)
-        if sol is not None:
-            return k, sol
-    return None, None
-
-
-# ---------------------------------------------------------------- 판 하나 빚기
 def compactness(plates):
     """판들이 모인 모양이 얼마나 알찬가 — 판이 덮는 칸 / 감싸는 사각형 넓이 (0~1)."""
     cells = set()
@@ -443,10 +686,19 @@ def compactness(plates):
     return len(cells) / float(max(1, w * h))
 
 
-def build_plan(P, L, S, mode, n, rnd):
-    """판 수 P, 층 수 L, 나사 목표 S 에 맞는 판 구성을 고른다."""
-    lower_pool = BASE_KINDS if mode in ('easy', 'normal') else BASE_KINDS[:4]
-    upper_pool = UPPER_KINDS if mode in ('hard', 'hell') else UPPER_KINDS[:6]
+def build_plan(P, L, S, mode, n, rnd, colors=8):
+    """판 수 P, 층 수 L, 나사 목표 S 에 맞는 판 구성을 고른다.
+
+    판 하나의 나사 수는 2×색수 를 넘지 않게 한다 — 그래야 '한 판에 같은 색 최대 2개'
+    규칙(R1)을 어떤 판에서도 예외 없이 지킬 수 있다.
+    """
+    plate_cap = 2 * max(1, colors)
+    lower_pool = [k for k in (BASE_KINDS if mode in ('easy', 'normal') else BASE_KINDS[:4])
+                  if 4 <= KIND_SCREWS[k] <= plate_cap]
+    upper_pool = [k for k in (UPPER_KINDS if mode in ('hard', 'hell') else UPPER_KINDS[:6])
+                  if 4 <= KIND_SCREWS[k] <= plate_cap]
+    if not lower_pool or not upper_pool:
+        return None
     P = max(1, P)
     L = max(1, min(L, P))
     best, best_score = None, 1e9
@@ -507,11 +759,15 @@ def _pack(stage, sol, mode, n, plates, screws, queue, cnt, boxes, colors,
     b = R.Board(st)
     for i in sol:
         b.tap(i)
+    cs = color_stats(st)
     meta = {
         "mode": mode, "compact": round(compactness(plates), 2), "screws": cnt, "boxes": boxes,
         "layers": max(p["layer"] for p in plates) + 1, "plateCount": len(plates),
         "colors": len(colors), "swaps": used, "seed": s2,
         "flow": flow, "mix": round(mix, 3), "maxTemp": b.max_temp,
+        "tempMin": k, "colorSeed": used,
+        "plate3": cs['plate3'], "adj": cs['adj'], "straight": cs['straight'],
+        "firstVis": cs['first_vis'],
         "visible0": cnt - covered0, "covered": covered0,
         "coverRatio": round(cov_ratio, 3),
     }
@@ -522,22 +778,24 @@ REQUIRE_FRESH = False       # --fresh: 저장된 정답 말고 '새로 풀기'�
 
 
 def make_stage(mode, n, target=None, attempts=26, verbose=False, require_fresh=None):
+    """한 판 빚기 — 판을 놓고, 색을 흩뿌리고, 솔버로 난이도(임시 구멍 칸)를 맞춘다."""
     tg = target or targets(mode, n)
-    best = None
+    lo_k, hi_k = TEMP_BAND.get(mode, (0, R.TEMP_SLOTS))
+    best = None            # 색 규칙은 지켰지만 난이도가 목표 밖인 판 (뒤에서 후보)
+    best_score = 1e9
     log = []
     base_seed = n * 7919 + MODE_ORDER.index(mode) * 104729 + 11
     for att in range(attempts):
         rnd = random.Random(base_seed + att * 31)
-        plan = build_plan(tg['plates'], tg['layers'], tg['screws'], mode, n, rnd)
+        colors_target = min(tg['colors'], len(PALETTE))
+        plan = build_plan(tg['plates'], tg['layers'], tg['screws'], mode, n, rnd, colors_target)
         if not plan:
+            log.append('판 구성 실패')
             continue
-        L = max(p[0] for p in plan) + 1
-        # 위층 판 하나가 덮을 나사 수 목표
         est_screws = sum(KIND_SCREWS[k] for _l, k in plan)
         upper = sum(1 for l, _k in plan if l > 0)
         cov_each = max(1.0, tg['cover'] * est_screws / max(1, upper))
         global covered_all
-        covered_all = set()
         res = None
         for ps in range(3):
             covered_all = set()
@@ -560,9 +818,7 @@ def make_stage(mode, n, target=None, attempts=26, verbose=False, require_fresh=N
             continue
         boxes = cnt // R.BOX_SLOTS
         colors = list(range(min(tg['colors'], boxes, len(PALETTE))))
-        b = None
         st_base = {"plates": plates, "screws": screws, "queue": [0] * boxes}
-        # 처음 보이는 수 · 가림 비율
         b = R.Board(st_base)
         covered0 = sum(1 for i in range(b.n) if not b.visible(i))
         cov_ratio = covered0 / float(cnt)
@@ -573,71 +829,59 @@ def make_stage(mode, n, target=None, attempts=26, verbose=False, require_fresh=N
         if comp < 0.44 and att < attempts - 6:
             log.append('판이 흩어짐 %.2f' % comp)
             continue
-        # ---- 색 나누기: 흐름(위층부터 차례로 벗겨 내기)이 임시 구멍을 몇 칸 쓰는지로 난이도를 맞춘다
-        flow_target = tg['flow']
-        mix_target = tg['mix']
-        swap_hi = max(6, int(cnt * (0.5 + 0.9 * tg['t'])))
-        pick = None
-        pick_score = 1e9
-        floor = tg.get('flowFloor', 0)
-        lo_band = max(floor, flow_target - 0.55)
-        hi_band = flow_target + 0.55
-        for swap in range(swap_hi, -1, -1):
-            for s2 in (base_seed + att * 7, base_seed + att * 7 + 501,
-                       base_seed + att * 7 + 977):
-                rnd2 = random.Random(s2 * 31 + swap)
-                queue = make_queue(boxes, colors, rnd2)
-                for s in screws:
-                    s["color"] = 0
-                used = assign_colors(screws, plates, queue, swap, s2 * 17 + swap)
+        # ---- 색 흩뿌리기 + 난이도(임시 구멍 tempMin) 맞추기
+        for qs in range(3):
+            rnd2 = random.Random(base_seed + att * 61 + qs * 977)
+            queue = make_queue(boxes, colors, rnd2)
+            for ss in range(3):
                 stage = {
                     "n": n, "mode": mode,
                     "plates": [dict(p) for p in plates],
                     "screws": [dict(s) for s in screws],
-                    "queue": queue,
+                    "queue": list(queue),
                 }
+                cseed = base_seed * 7 + att * 131 + qs * 17 + ss
+                cost = recolor_sa(stage, cseed, iters=26000 if ss == 0 else 16000)
+                bad = color_violations(stage)
+                if bad:
+                    log.append('색 규칙: ' + bad[0])
+                    continue
                 probs = R.structural_check(stage)
                 if probs:
+                    log.append('구조: ' + probs[0])
                     continue
-                ft, mix, sol = flow_play(stage)
+                k, sol = temp_min_solve(stage)
                 if sol is None:
+                    log.append('임시 구멍 5칸으로 못 품')
                     continue
-                if lo_band <= ft <= hi_band and mix >= min(mix_target, 0.26):
-                    pick = (dict(stage), dict(sol=sol, flow=ft, mix=mix, swaps=used))
-                    pick_score = -1
+                ok, why = R.replay(stage, sol)
+                if not ok:
+                    log.append('정답 되짚기 실패: ' + why)
+                    continue
+                # 독립 솔버 검사(verify-stages.py 와 같은 잣대) — 저장된 정답 말고
+                # 처음부터 풀어도 5칸으로 풀려야 쓴다.
+                fast, fnodes = R.solve_fast(dict(stage), cap=120000, temp_slots=R.TEMP_SLOTS)
+                if fast is None:
+                    log.append('새로 풀기 실패 (%d 노드)' % fnodes)
+                    continue
+                okf, whyf = R.replay(stage, fast)
+                if not okf:
+                    log.append('새로 푼 정답 되짚기 실패: ' + whyf)
+                    continue
+                in_band = lo_k <= k <= hi_k
+                gap = 0 if in_band else min(abs(k - lo_k), abs(k - hi_k))
+                cand = _pack(stage, sol, mode, n, plates, screws, queue, cnt, boxes, colors,
+                             covered0, cov_ratio, cseed, 0, k,
+                             flow_play(dict(stage))[0], mix_ratio(stage))
+                if in_band:
+                    best, best_score = cand, -1
                     break
-                over = max(0.0, ft - (flow_target + 0.6))
-                under = max(0.0, (flow_target - 0.6) - ft)
-                below = max(0.0, floor - ft)
-                score = abs(ft - flow_target) * 3.0 - mix * 1.2 + over * 40 + under * 4 + below * 30
-                if score < pick_score:
-                    pick_score, pick = score, (dict(stage), dict(sol=sol, flow=ft, mix=mix, swaps=used))
-            if pick_score < 0:
+                if gap < best_score:
+                    best, best_score = cand, gap
+                    log.append('임시 구멍 %d칸 (목표 %d~%d)' % (k, lo_k, hi_k))
+            if best_score < 0:
                 break
-        if pick is None:
-            log.append('색 배치 실패')
-            continue
-        # 모드의 '임시 구멍 압박' 바닥(flowFloor)에 못 미치는 색 배치는 쓰지 않는다
-        if pick[1]['flow'] < floor:
-            log.append('임시 압박 %.0f (바닥 %.0f)' % (pick[1]['flow'], floor))
-            continue
-        # 목표 위쪽으로도 한 칸 넘게 벗어난 색 배치는 쓰지 않는다 (모드 계단이 흐트러진다)
-        if pick[1]['flow'] > hi_band + 0.5:
-            log.append('임시 압박 %.0f (너무 높다)' % pick[1]['flow'])
-            continue
-        stage, info = pick
-        # 풀 수 있는지 한 번 더 (빠른 솔버 — 정답이 있으면 진짜 정답을 준다)
-        fast, _nodes = R.solve_fast(dict(stage), cap=60000, temp_slots=R.TEMP_SLOTS)
-        ok, why = R.replay(stage, info['sol'])
-        if not ok:
-            log.append('흐름 되짚기 실패: ' + why)
-            continue
-        if (REQUIRE_FRESH if require_fresh is None else require_fresh) and fast is None:
-            log.append('새로 풀기 실패 (%d 노드에서 멈춤)' % _nodes)
-            continue
-        best = _pack(stage, info['sol'], mode, n, plates, screws, queue, cnt, boxes, colors,
-                     covered0, cov_ratio, info['swaps'], 0, 0, info['flow'], info['mix'])
-        if abs(cnt - tg['screws']) <= 2 or att >= attempts - 4:
+        if best_score < 0:
             break
     if best is None:
         raise SystemExit('%s %d 판을 못 빚었습니다:\n  %s' % (mode, n, '\n  '.join(log[-6:])))
@@ -781,9 +1025,10 @@ def bake_range(mode, lo, hi, report_only=False, quiet=False, jobs=1):
                                      screws=[[s['x'], s['y'], s['color'], s['plate']] for s in st['screws']],
                                      solution=st['solution'], meta=meta)
                 if not quiet:
-                    print('  %s %3d %-12s 나사 %2d · 판 %d · 층 %d · 색 %d · 가림 %.0f%% · 흐름임시 %.1f · 섞임 %.2f'
+                    print('  %s %3d %-12s 나사 %2d · 판 %d · 층 %d · 색 %d · 가림 %.0f%% · tempMin %s · 판내3+ %d · 이웃같은 %d · 첫상자 %s · 섞임 %.2f'
                           % (mode, n, st['title'], meta['screws'], meta['plateCount'], meta['layers'],
-                             meta['colors'], meta['coverRatio'] * 100, meta.get('flow', 0),
+                             meta['colors'], meta['coverRatio'] * 100, meta.get('tempMin'),
+                             meta.get('plate3', 0), meta.get('adj', 0), meta.get('firstVis'),
                              meta.get('mix', 0)), flush=True)
         save_cache(mode, cache)
     # 병렬로 못 빚은 판은 여기서 더 많은 씨앗으로 다시 시도한다
@@ -830,11 +1075,11 @@ def bake_range(mode, lo, hi, report_only=False, quiet=False, jobs=1):
                 print('  ! %s %d 나사 수가 앞 스테이지보다 적다 (%d < %d)' % (mode, n, meta['screws'], prev))
         prev = meta.get('screws', 0)
         if not quiet and not (jobs > 1 and str(n) in cache and cache[str(n)].get('_printed')):
-            print('  %s %3d %-12s 나사 %2d · 상자 %2d · 판 %d · 층 %d · 색 %d · 보임 %2d (가림 %2d, %.0f%%) · 흐름임시 %.1f · 섞임 %.2f · 맞바꿈 %2d'
+            print('  %s %3d %-12s 나사 %2d · 상자 %2d · 판 %d · 층 %d · 색 %d · 보임 %2d (가림 %2d, %.0f%%) · tempMin %s · 판내3+ %d · 이웃같은 %d · 첫상자 %s · 섞임 %.2f'
                   % (mode, n, st['title'], meta['screws'], meta['boxes'], meta['plateCount'],
                      meta['layers'], meta['colors'], meta['visible0'], meta['covered'],
-                     meta['coverRatio'] * 100, meta.get('flow', 0), meta.get('mix', 0),
-                     meta.get('swaps', 0)))
+                     meta['coverRatio'] * 100, meta.get('tempMin'), meta.get('plate3', 0),
+                     meta.get('adj', 0), meta.get('firstVis'), meta.get('mix', 0)))
     # 스테이지가 뒤로 갈수록 나사 수가 줄지 않게 — 줄어든 판은 앞 판의 나사 수를 목표로 다시 빚는다
     if lo == 1 and hi == TOTAL:
         for _pass in range(2):

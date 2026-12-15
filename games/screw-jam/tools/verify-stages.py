@@ -12,6 +12,8 @@
   3. 그 판을 **처음부터 다시 풀어**(솔버) 클리어가 가능한지 — 저장된 정답에 기대지 않는다
   4. 모드 안에서 나사 수가 줄지 않는지, 목표 난이도 곡선(층·색·가림)이 서는지
   5. 아무렇게나 눌러 막히는 판이 실제로 있는지 (표본)
+  6. **색 뭉침** — 한 판에 같은 색 3개 이상 0건, 판 안 이웃한 같은 색 0쌍,
+     보이는 나사만으로 첫 상자가 차는 판 0건 (color_audit.py 와 같은 잣대)
 """
 
 import json
@@ -22,6 +24,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import sj_rules as R
+import color_audit as A
 
 ROOT = os.path.dirname(HERE)
 MODES = ['easy', 'normal', 'hard', 'hell']
@@ -70,6 +73,7 @@ def main():
     for mode in modes:
         stages = load_mode(mode)
         print('== %s (%s) %d판' % (LABEL[mode], mode, len(stages)))
+        rows = []
         prev = 0
         n_jam = 0
         nodes_max = 0
@@ -92,7 +96,15 @@ def main():
                     ok2, why2 = R.replay(st, sol)
                     fresh_ok = ok2
                     nodes_max = max(nodes_max, nodes)
+            ca = A.audit(st)
+            rows.append(ca)
             problems = []
+            if ca['triples_all']:
+                problems.append('한 판 같은 색 3개 이상 %d판' % ca['triples_all'])
+            if ca['adj_same']:
+                problems.append('판 안 이웃 같은 색 %d쌍' % ca['adj_same'])
+            if ca['free_boxes']:
+                problems.append('보이는 나사만으로 차는 상자 %d개' % ca['free_boxes'])
             if len(stages) != TOTAL:
                 problems.append('스테이지 수 %d' % len(stages))
             if probs:
@@ -115,7 +127,12 @@ def main():
                          max(p['layer'] for p in st['plates']) + 1,
                          len(set(s['color'] for s in st['screws'])), covered, len(st['screws']),
                          jr, nodes))
-        ok_n = len(stages) - sum(1 for st in stages)
+        cs = A.summarize(rows)
+        print('  색: 한 판 3개 이상 %d판(보이는 판 %d) · 판내 최대 %d개 · 이웃 같은 색 %.1f%% · 나란한 %.1f%%'
+              ' · 줄연속 %d판 · 즉시상자 %d판 · 첫상자 보임 평균 %.2f (최대 %d)'
+              % (cs['triple_stages'], cs['triple_vis_stages'], cs['plate_worst'],
+                 cs['adjRatio'], cs['straightRatio'], cs['runStages'], cs['freeStages'],
+                 cs['firstVis'], cs['firstVisMax']))
         print('  → %d판 · 문제 %d건 · 가장 무거운 새로 풀기 %d 노드' % (len(stages), total_bad, nodes_max))
     print()
     print('결과: %s' % ('400판 모두 통과' if total_bad == 0 else '%d건 문제' % total_bad))
