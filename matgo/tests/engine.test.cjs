@@ -350,6 +350,31 @@ test('AI 수가 합법인지 — 고수 30국면 검사', () => {
   }
 });
 
+test('선 결정(3장) + 바닥 보너스 패는 선이 가져감 (시작 처리)', () => {
+  const hand0 = ['hw04_yeol', 'hw04_chodan', 'hw04_pi_a', 'hw05_pi_a', 'hw05_pi_b', 'hw06_pi_a', 'hw06_pi_b', 'hw07_pi_a', 'hw07_pi_b', 'hw08_pi_a'];
+  const hand1 = ['hw09_pi_a', 'hw09_pi_b', 'hw10_pi_a', 'hw10_pi_b', 'hw11_pi_a', 'hw11_pi_b', 'hw12_yeol', 'hw12_bitti', 'hw08_pi_b', 'hw03_gwang'];
+  const floorCards = ['bonus2', 'hw01_pi_a', 'hw02_pi_a', 'hw03_pi_a', 'hw01_pi_b', 'hw02_pi_b', 'hw03_pi_b', 'hw01_gwang'];
+  const used = new Set([...hand0, ...hand1, ...floorCards]);
+  const remaining = C.DECK_IDS.filter((id) => !used.has(id));
+  assert.strictEqual(remaining.length, 22);
+  if (remaining.includes('bonus3')) { remaining.splice(remaining.indexOf('bonus3'), 1); remaining.unshift('bonus3'); }
+  const deck = remaining.concat(new Array(28).fill(null));
+  for (let i = 0; i < 10; i++) { deck[49 - 2 * i] = hand0[i]; deck[48 - 2 * i] = hand1[i]; }
+  for (let j = 0; j < 8; j++) deck[29 - j] = floorCards[j];
+  const st = E.newRoomState('1234');
+  st.joined = [true, true];
+  E.startRoundWithDeck(st, deck, 0);
+  assert.strictEqual(st.dealer, 0);
+  assert.strictEqual(st.turn, 0);
+  assert.deepStrictEqual(st.hands[0], hand0);
+  assert.deepStrictEqual(st.hands[1], hand1);
+  assert.strictEqual(st.floor.length, 8);
+  assert(!st.floor.includes('bonus2'));
+  assert.deepStrictEqual(st.captured[0].pi, ['bonus2']);
+  assert.strictEqual(st.deck.length, 21);
+  assert(st.floor.includes(remaining[remaining.length - 1]));
+});
+
 test('재대전 — 새 판 10장씩', () => {
   const st = E.createLocalState({ 0: '나', 1: 'AI' }, 5);
   // 판을 빨리 끝내기 위해 결과를 직접 만들지 않고, 정지 상태에서 rematch 동작만 확인
