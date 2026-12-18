@@ -2503,6 +2503,107 @@
     }).join('') + '</div>';
   }
 
+  /* ------------------------------------------------------------ 치매예방 한판 맞고 썸네일 */
+  function matgoBadge() {
+    try {
+      var r = JSON.parse(localStorage.getItem('matgo.records.v1') || 'null');
+      if (r && r.rounds > 0) return '🧠 오늘 ' + r.rounds + '판';
+    } catch (e) { return ''; }
+    return '';
+  }
+
+  function paintMatgoThumb(canvas, animate) {
+    if (!canvas) return;
+    var rect = canvas.getBoundingClientRect();
+    var W = Math.max(2, Math.round(rect.width));
+    var H = Math.max(2, Math.round(rect.height));
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    var ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var TAU = Math.PI * 2;
+    var cards = [
+      { month: 1, rot: -0.22, x: W * 0.29, y: H * 0.53, tint: '#eef6e6', accent: '#2e7d32', band: '#d32f2f', label: '홍단' },
+      { month: 3, rot: 0, x: W * 0.50, y: H * 0.47, tint: '#fff0f5', accent: '#e91e63', band: '#c9922e', label: '광' },
+      { month: 8, rot: 0.22, x: W * 0.71, y: H * 0.53, tint: '#eef2f8', accent: '#37474f', band: '#1565c0', label: '열끗' }
+    ];
+    function draw(t) {
+      ctx.clearRect(0, 0, W, H);
+      var g = ctx.createRadialGradient(W / 2, H * 0.42, 8, W / 2, H / 2, Math.max(W, H) * 0.72);
+      g.addColorStop(0, '#2d7a59');
+      g.addColorStop(0.72, '#1b523c');
+      g.addColorStop(1, '#123b2c');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalAlpha = 0.45;
+      ctx.strokeStyle = '#e8c77a';
+      ctx.lineWidth = 1.2;
+      roundRect(ctx, W * 0.07, H * 0.08, W * 0.86, H * 0.84, Math.min(W, H) * 0.08);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      var sway = animate ? Math.sin((t || 0) / 800) : 0;
+      cards.forEach(function (c, i) {
+        var cw = Math.min(W, H) * 0.34;
+        var ch = cw * 1.5;
+        ctx.save();
+        ctx.translate(c.x, c.y + Math.sin((t || 0) / 950 + i * 0.7) * (animate ? H * 0.012 : 0));
+        ctx.rotate(c.rot + sway * 0.03 * (i - 1));
+        ctx.fillStyle = 'rgba(10,25,15,.38)';
+        roundRect(ctx, -cw / 2 + 2, -ch / 2 + 5, cw, ch, cw * 0.09);
+        ctx.fill();
+        roundRect(ctx, -cw / 2, -ch / 2, cw, ch, cw * 0.09);
+        ctx.fillStyle = c.tint;
+        ctx.fill();
+        ctx.strokeStyle = '#8a6a44';
+        ctx.lineWidth = Math.max(1.5, cw * 0.035);
+        ctx.stroke();
+        ctx.globalAlpha = 0.22;
+        ctx.fillStyle = c.accent;
+        var k, a;
+        for (k = 0; k < 5; k++) {
+          a = (k / 5) * TAU - Math.PI / 2;
+          ctx.beginPath();
+          ctx.arc(Math.cos(a) * cw * 0.17, ch * 0.02 + Math.sin(a) * cw * 0.17, cw * 0.13, 0, TAU);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = c.accent;
+        ctx.beginPath();
+        ctx.arc(-cw * 0.26, -ch * 0.30, cw * 0.14, 0, TAU);
+        ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.font = '900 ' + Math.round(cw * 0.21) + 'px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(c.month), -cw * 0.26, -ch * 0.30 + 1);
+        ctx.fillStyle = c.band;
+        roundRect(ctx, -cw * 0.28, ch * 0.27, cw * 0.56, cw * 0.21, cw * 0.1);
+        ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.font = '900 ' + Math.round(cw * 0.135) + 'px sans-serif';
+        ctx.fillText(c.label, 0, ch * 0.27 + cw * 0.11);
+        ctx.restore();
+      });
+      [0.15, 0.32, 0.7, 0.86].forEach(function (p, i) {
+        var tw = animate ? 0.5 + 0.5 * Math.sin(((t || 0) / 520) + i * 1.7) : 0.7;
+        ctx.globalAlpha = 0.22 + tw * 0.6;
+        ctx.fillStyle = '#ffe08a';
+        ctx.beginPath();
+        ctx.arc(W * p, H * (i % 2 ? 0.19 : 0.82), Math.max(1.4, Math.min(W, H) * 0.011), 0, TAU);
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+    }
+    if (!animate) { draw(0); return; }
+    function tick(ts) {
+      draw(ts);
+      window.requestAnimationFrame(tick);
+    }
+    window.requestAnimationFrame(tick);
+  }
+
   function featuredCard(game) {
     var p = readProgress(game);
     var badge = (game.preview && game.preview.kind === 'runebreak') ? runeBadge()
@@ -2513,6 +2614,7 @@
       : (game.preview && game.preview.kind === 'tangle-untie') ? tangleBadge()
       : (game.preview && game.preview.kind === 'car-out') ? carOutBadge()
       : (game.preview && game.preview.kind === 'screw-jam') ? screwJamBadge()
+      : (game.preview && game.preview.kind === 'matgo') ? matgoBadge()
       : statusBadge(p);
     var a = document.createElement('a');
     a.className = 'game-card featured';
@@ -2741,6 +2843,7 @@
       else if (item.game.preview && item.game.preview.kind === 'tangle-untie') paintTangleThumb(item.canvas, animate);
       else if (item.game.preview && item.game.preview.kind === 'car-out') paintCarOutThumb(item.canvas, animate);
       else if (item.game.preview && item.game.preview.kind === 'screw-jam') paintScrewJamThumb(item.canvas, animate);
+      else if (item.game.preview && item.game.preview.kind === 'matgo') paintMatgoThumb(item.canvas, animate);
       else paintStitchThumb(item.canvas, item.game.preview, animate);
     } else {
       paintSoonThumb(item.canvas);

@@ -173,5 +173,19 @@ const GAMES = [
     href: './games/screw-jam/',
     cta: '바로 플레이',
     preview: { kind: 'screw-jam' }
+  },
+
+  {
+    id: 'matgo',
+    status: 'live',
+    emoji: '🎴',
+    title: '치매예방 한판 맞고',
+    subtitle: 'HANPAN MATGO',
+    desc: '큰 글씨와 큰 패로 즐기는 두뇌 훈련 화투. AI 초급·중급·고수와 한 판, 친구를 초대해 1:1 실시간 맞고 한 판! 족보와 점수를 실시간으로 계산해 주고, 월 숫자 크게 보기와 고·스톱·흔들기·폭탄까지. 가상 점수만 쓰는 무료 놀이.',
+    categories: ['카드', '힐링'],
+    meta: ['AI 3단계', '친구 초대 1:1', '점수 자동 계산'],
+    href: './matgo/',
+    cta: '바로 플레이',
+    preview: { kind: 'matgo' }
   }
 ];

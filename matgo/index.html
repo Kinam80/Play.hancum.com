@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#8a1f1f">
+<title>치매예방 한판 맞고 — AI 맞고 · 친구 초대 1:1 화투</title>
+<meta name="description" content="큰 글씨와 큰 패로 즐기는 치매예방 두뇌 훈련 화투 '한판 맞고'. AI 초급·중급·고수와 한 판, 친구를 초대해 1:1 실시간 맞고 한 판. 족보와 점수를 실시간으로 계산해 주고, 가상 점수만 쓰는 무료 놀이입니다.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta property="og:title" content="치매예방 한판 맞고 — AI 맞고 · 친구 초대 1:1 화투">
+<meta property="og:description" content="큰 글씨, 큰 패, 쉬운 설명. AI와 한 판, 친구와 한 판. 점수는 자동으로 계산해 드려요!">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%238a1f1f'/%3E%3Crect x='24' y='18' width='52' height='64' rx='8' fill='%23fff6e6' stroke='%23f0c36a' stroke-width='4'/%3E%3Ctext x='50' y='64' text-anchor='middle' font-size='40' font-weight='900' fill='%23c2453f'%3E1%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="../exit.css?v=20261219a">
+<link rel="stylesheet" href="style.css?v=20261219a">
+</head>
+<body>
+<div id="app">
+
+  <!-- ======================================================== 홈 화면 -->
+  <section id="screenHome" class="screen home-screen">
+    <header class="home-top">
+      <a class="portal-exit" data-tone="melon" href="../" aria-label="Play.hancum 전체 게임으로">
+        <svg class="pe-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
+        <span class="pe-full">전체 게임</span><span class="pe-short">전체</span>
+      </a>
+      <div class="points-pill" id="homePointsPill" title="무료 가상 점수">
+        <span class="pts-ico" aria-hidden="true">🪙</span>
+        <span class="pts-k">내 점수</span><b id="homePoints">1000</b>
+      </div>
+      <button type="button" class="icon-btn" id="btnSoundHome" aria-label="소리 켜기/끄기" title="소리 켜기/끄기">🔊</button>
+    </header>
+
+    <main class="home-main">
+      <div class="hero">
+        <p class="eyebrow">치매예방 두뇌 훈련 화투</p>
+        <h1 class="hero-title"><span class="ht-emoji" aria-hidden="true">🎴</span> 한판 맞고</h1>
+        <p class="tagline">큰 글씨, 큰 패, 쉬운 설명.<br>점수 계산은 저에게 맡기세요.</p>
+        <div class="hero-cards" aria-hidden="true">
+          <span class="hero-card" id="heroCard1"></span>
+          <span class="hero-card" id="heroCard2"></span>
+          <span class="hero-card" id="heroCard3"></span>
+        </div>
+      </div>
+
+      <section class="panel mode-ai" aria-labelledby="aiTitle">
+        <h2 id="aiTitle"><span aria-hidden="true">🤖</span> AI 맞고</h2>
+        <div class="seg" id="aiLevels" role="radiogroup" aria-label="AI 난이도">
+          <button type="button" class="seg-btn is-on" data-level="easy" role="radio" aria-checked="true">초급</button>
+          <button type="button" class="seg-btn" data-level="medium" role="radio" aria-checked="false">중급</button>
+          <button type="button" class="seg-btn" data-level="hard" role="radio" aria-checked="false">고수</button>
+        </div>
+        <p class="mode-desc" id="aiLevelDesc">초급: 천천히, 편하게! AI가 실수도 많이 해요.</p>
+        <button type="button" class="btn primary big" id="btnStartAI">AI와 한 판 시작</button>
+      </section>
+
+      <section class="panel mode-friend" aria-labelledby="friendTitle">
+        <h2 id="friendTitle"><span aria-hidden="true">👥</span> 친구 초대 1:1 대전</h2>
+        <button type="button" class="btn accent big" id="btnCreateRoom">방 만들기 (4자리 코드)</button>
+        <div class="join-row">
+          <input id="inputRoomCode" class="code-input" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="방 코드 4자리" aria-label="방 코드 4자리">
+          <button type="button" class="btn big" id="btnJoinRoom">입장</button>
+        </div>
+        <label class="name-row">
+          <span>내 닉네임 (선택)</span>
+          <input id="inputName" class="name-input" type="text" maxlength="12" placeholder="예: 기남">
+        </label>
+        <p class="hint">친구에게 4자리 코드나 초대 링크를 보내면 바로 같이 칠 수 있어요.</p>
+      </section>
+
+      <section class="panel settings" aria-label="설정">
+        <label class="switch">
+          <input type="checkbox" id="toggleBigMonth">
+          <span class="switch-ui" aria-hidden="true"></span>
+          <span class="switch-label">월 숫자 크게 보기</span>
+        </label>
+        <label class="switch">
+          <input type="checkbox" id="toggleSound" checked>
+          <span class="switch-ui" aria-hidden="true"></span>
+          <span class="switch-label">소리 켜기</span>
+        </label>
+      </section>
+
+      <section class="panel records" aria-labelledby="recTitle">
+        <h2 id="recTitle"><span aria-hidden="true">🧠</span> 오늘의 두뇌 훈련 기록</h2>
+        <div class="rec-grid">
+          <div class="rec-box"><b id="recRounds">0</b><span>오늘 판수</span></div>
+          <div class="rec-box"><b id="recWinRate">—</b><span>승률</span></div>
+          <div class="rec-box"><b id="recBest">0</b><span>최고 점수</span></div>
+          <div class="rec-box"><b id="recStreak">0</b><span>최고 연승</span></div>
+        </div>
+        <button type="button" class="btn small ghost" id="btnResetRecords">기록 지우기</button>
+      </section>
+
+      <section class="panel rules-link">
+        <button type="button" class="btn big ghost" id="btnOpenRules">📖 족보 · 규칙 · 점수 계산기</button>
+      </section>
+
+      <p class="fair-note">🪙 가상 점수만 사용하는 <b>무료 놀이</b>입니다. 돈·결제·상품은 전혀 오가지 않아요.<br>점수가 0이 되면 언제든 무료로 다시 채울 수 있어요.</p>
+    </main>
+  </section>
+
+  <!-- ======================================================== 게임 화면 -->
+  <section id="screenGame" class="screen game-screen is-hidden" aria-label="맞고 대전">
+    <header class="game-top">
+      <button type="button" class="icon-btn" id="btnExitGame" aria-label="홈으로 나가기" title="홈으로">⬅️</button>
+      <div class="game-badges">
+        <span class="g-badge" id="modeBadge">🤖 AI · 초급</span>
+        <span class="g-badge room" id="roomBadge">방 0000</span>
+        <span class="g-badge round" id="roundBadge">1판</span>
+      </div>
+      <div class="top-scores" aria-live="polite">
+        <span class="ts mine">나 <b id="myScoreTop">0</b></span>
+        <span class="ts opp">상대 <b id="oppScoreTop">0</b></span>
+      </div>
+      <button type="button" class="icon-btn" id="btnToggleScore" aria-label="점수판 보기" title="점수판">📊</button>
+      <button type="button" class="icon-btn" id="btnShowRules" aria-label="족보와 규칙 보기" title="족보·규칙">📖</button>
+      <button type="button" class="icon-btn" id="btnSoundGame" aria-label="소리 켜기/끄기" title="소리">🔊</button>
+    </header>
+
+    <main class="board" id="board">
+      <div class="play-col">
+        <!-- 상대 -->
+        <section class="player-zone opp-zone" aria-label="상대">
+          <div class="p-head">
+            <span class="p-avatar" id="oppAvatar" aria-hidden="true">🤖</span>
+            <span class="p-name" id="oppName">AI</span>
+            <span class="dealer-badge is-hidden" id="oppDealer">선</span>
+            <span class="turn-badge" id="oppTurnBadge">차례</span>
+            <span class="score-pill" id="oppScore">0점</span>
+          </div>
+          <div class="opp-detail">
+            <div class="opp-hand" id="oppHand" aria-label="상대 손패 수"></div>
+            <div class="mini-piles" id="oppCaptured" aria-label="상대가 먹은 패"></div>
+          </div>
+        </section>
+
+        <!-- 바닥 -->
+        <section class="table-zone" aria-label="바닥">
+          <div class="table-meta">
+            <span class="deck-chip">🂠 더미 <b id="deckCount">0</b>장</span>
+            <span class="turn-chip" id="turnInfo">내 차례</span>
+          </div>
+          <div class="floor" id="floor" aria-label="바닥에 놓인 패"></div>
+          <div class="table-message" id="tableMessage" aria-live="polite"></div>
+        </section>
+
+        <!-- 나 -->
+        <section class="player-zone me-zone" aria-label="내 패">
+          <div class="action-bar" id="actionBar">
+            <div class="extra-actions" id="extraActions"></div>
+            <div class="gostop-bar is-hidden" id="goStopBar">
+              <button type="button" class="btn stop big" id="btnStop">🛑 스톱</button>
+              <button type="button" class="btn go big" id="btnGo">🔥 고!</button>
+            </div>
+          </div>
+          <div class="p-head">
+            <span class="p-avatar" id="myAvatar" aria-hidden="true">🙋</span>
+            <span class="p-name" id="myName">나</span>
+            <span class="dealer-badge is-hidden" id="myDealer">선</span>
+            <span class="turn-badge" id="myTurnBadge">차례</span>
+            <span class="score-pill" id="myScore">0점</span>
+          </div>
+          <div class="mini-piles" id="myCaptured" aria-label="내가 먹은 패"></div>
+          <div class="hand" id="hand" aria-label="내 손패"></div>
+          <p class="hand-hint" id="handHint">낼 패를 콕 눌러 주세요.</p>
+        </section>
+      </div>
+
+      <!-- 점수판 / 족보 -->
+      <aside class="side-col" id="sideCol" aria-label="실시간 점수판">
+        <div class="side-head">
+          <h2>🧮 실시간 점수</h2>
+          <button type="button" class="icon-btn side-close" id="btnCloseScore" aria-label="점수판 닫기">✕</button>
+        </div>
+        <div class="score-cards">
+          <div class="score-card mine">
+            <div class="sc-head"><span id="scNameMe">나</span><b id="scTotalMe">0점</b></div>
+            <ul class="sc-lines" id="scLinesMe"></ul>
+            <div class="gujin-toggle is-hidden" id="gujinToggle">
+              <span>9월 국진</span>
+              <div class="gujin-seg" id="gujinSeg">
+                <button type="button" data-pref="auto">자동</button>
+                <button type="button" data-pref="yeolkkeut">열끗</button>
+                <button type="button" data-pref="pi">쌍피</button>
+              </div>
+            </div>
+            <div class="sc-go is-hidden" id="scGoMe"></div>
+          </div>
+          <div class="score-card opp">
+            <div class="sc-head"><span id="scNameOpp">상대</span><b id="scTotalOpp">0점</b></div>
+            <ul class="sc-lines" id="scLinesOpp"></ul>
+            <div class="sc-go is-hidden" id="scGoOpp"></div>
+          </div>
+        </div>
+        <div class="log-box">
+          <h3>최근 진행</h3>
+          <ul id="eventLog" class="event-log"></ul>
+        </div>
+        <button type="button" class="btn ghost" id="btnOpenRules2">📖 족보 · 규칙 보기</button>
+        <button type="button" class="btn ghost danger-ghost" id="btnGiveUp">게임 나가기</button>
+      </aside>
+      <div class="sheet-backdrop is-hidden" id="sheetBackdrop"></div>
+    </main>
+  </section>
+
+  <!-- ======================================================== 방 대기 모달 -->
+  <div class="modal is-hidden" id="roomModal" role="dialog" aria-modal="true" aria-labelledby="roomTitle">
+    <div class="modal-card room-card">
+      <h2 id="roomTitle">👥 친구 초대 방이 만들어졌어요</h2>
+      <p class="room-lead">이 4자리 코드를 친구에게 알려 주세요.</p>
+      <div class="room-code" id="roomCodeBig" aria-label="방 코드">0000</div>
+      <div class="room-actions">
+        <button type="button" class="btn accent big" id="btnCopyInvite">📋 초대 링크 복사</button>
+        <button type="button" class="btn big" id="btnShareInvite">💬 공유하기</button>
+      </div>
+      <p class="room-link" id="roomInviteLink"></p>
+      <p class="room-wait"><span class="spinner" aria-hidden="true"></span> 친구가 입장하길 기다리는 중…</p>
+      <button type="button" class="btn ghost" id="btnCancelRoom">방 나가기</button>
+    </div>
+  </div>
+
+  <!-- ======================================================== 결과 모달 -->
+  <div class="modal is-hidden" id="resultModal" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
+    <div class="modal-card result-card">
+      <div class="result-emoji" id="resultEmoji" aria-hidden="true">🎉</div>
+      <h2 id="resultTitle">한 판 결과</h2>
+      <p class="result-sub" id="resultSub"></p>
+      <div class="result-score" id="resultScore"></div>
+      <div class="result-breakdown" id="resultBreakdown"></div>
+      <ul class="result-mult" id="resultMult"></ul>
+      <div class="result-points" id="resultPoints"></div>
+      <div class="result-actions">
+        <button type="button" class="btn primary big" id="btnRematch">🔄 한 판 더!</button>
+        <button type="button" class="btn ghost big" id="btnResultHome">🏠 홈으로</button>
+      </div>
+      <p class="result-wait is-hidden" id="resultWait"><span class="spinner" aria-hidden="true"></span> 상대가 재대전을 누르길 기다리는 중…</p>
+    </div>
+  </div>
+
+  <!-- ======================================================== 족보·규칙 모달 -->
+  <div class="modal is-hidden" id="rulesModal" role="dialog" aria-modal="true" aria-labelledby="rulesTitle">
+    <div class="modal-card rules-card">
+      <div class="rules-head">
+        <h2 id="rulesTitle">📖 족보 · 규칙 · 점수 계산기</h2>
+        <button type="button" class="icon-btn" id="btnCloseRules" aria-label="닫기">✕</button>
+      </div>
+      <div class="rules-body" id="rulesBody">
+        <section class="rule-sec">
+          <h3>🃏 점수 한눈에</h3>
+          <table class="rule-table">
+            <thead><tr><th>족보</th><th>조건</th><th>점수</th></tr></thead>
+            <tbody>
+              <tr><td>광</td><td>3광 (비광 없음) / 비 3광 / 4광 / 5광</td><td>3 / 2 / 4 / 15점</td></tr>
+              <tr><td>열끗</td><td>5장부터 1장마다 +1</td><td>1점~</td></tr>
+              <tr><td>고도리</td><td>2월 꾀꼬리 · 4월 두견새 · 8월 기러기</td><td>+5점</td></tr>
+              <tr><td>띠</td><td>5장부터 1장마다 +1</td><td>1점~</td></tr>
+              <tr><td>홍단 · 청단 · 초단</td><td>1·2·3월 / 6·9·10월 / 4·5·7월 띠 3장</td><td>각 +3점</td></tr>
+              <tr><td>피</td><td>10장부터 1장마다 +1 (쌍피·보너스 패는 2~3장 값)</td><td>1점~</td></tr>
+              <tr><td>9월 국진</td><td>열끗 또는 쌍피(2장) 중 유리한 쪽! (점수판에서 직접 바꿀 수 있어요)</td><td>자동 선택</td></tr>
+              <tr><td>고</td><td>7점부터 고(계속) 또는 스톱. 고 1번마다 +1점, 3고부터 ×2·4고 ×4·5고 ×8</td><td>+1점~</td></tr>
+            </tbody>
+          </table>
+        </section>
+        <section class="rule-sec">
+          <h3>✖️ 배수 (곱하기)</h3>
+          <ul class="rule-list">
+            <li><b>피박</b> — 이긴 사람에게 피 점수가 있을 때, 진 사람 피가 6장 이하(0장은 아님) → ×2</li>
+            <li><b>광박</b> — 이긴 사람에게 광 점수가 있을 때, 진 사람 광이 한 장도 없음 → ×2</li>
+            <li><b>고박</b> — 고를 외친 사람이 졌을 때 → ×2</li>
+            <li><b>멍박(멍따)</b> — 이긴 사람 열끗이 7장 이상 → ×2</li>
+            <li><b>흔들기·폭탄</b> — 같은 월 3장을 흔들고 이기면 흔든 달마다 → ×2</li>
+          </ul>
+        </section>
+        <section class="rule-sec">
+          <h3>🎯 맞고 하는 법 (2인)</h3>
+          <ul class="rule-list">
+            <li>손패 10장씩, 바닥 8장, 나머지는 더미. 같은 월 3장을 든 사람이 <b>선</b>(먼저 칠 차례), 없으면 방을 만든 사람.</li>
+            <li>내 차례에 <b>패 1장을 내고</b> → 바닥의 같은 월 패와 맞으면 가져와요. 바닥에 같은 월이 2장이면 <b>하나를 골라</b> 맞춰요.</li>
+            <li>이어서 <b>더미에서 1장 뒤집어</b> 같은 방식으로 맞춰요. 보너스 패가 나오면 가져가고 한 번 더 뒤집어요.</li>
+            <li><b>쪽</b> — 낸 패가 바닥에 놓였는데 뒤집은 패가 같은 월 → 두 장 먹고 상대 피 1장 뺏기.</li>
+            <li><b>따닥</b> — 바닥에 같은 월 2장, 낸 패로 하나 맞추고 뒤집은 패로 남은 하나 맞추기 → 4장 먹고 피 1장 뺏기.</li>
+            <li><b>뻑(설사·자뻑)</b> — 바닥 1장과 맞춘 패와 같은 월이 뒤집혀 나오면 그 3장을 바닥에 깔고 상대에게 피 1장. 나중에 그 달 4번째 패로 바닥 3장을 먹으면 <b>뻑 먹기</b>(피 1장 뺏기).</li>
+            <li><b>흔들기</b> — 같은 월 3장이 있으면 자기 차례에 선언(이기면 ×2). 그 달 4번째 패가 바닥에 있으면 <b>폭탄</b>으로 3장을 한꺼번에 내고 4장을 먹은 뒤 두 번 더 뒤집어요.</li>
+            <li>7점 이상이 되면 <b>고</b>(계속) 또는 <b>스톱</b>(승리). 고를 외치면 상대에게 차례가 넘어가고, 다음에는 이전보다 1점 이상 더 모아야 다시 고/스톱할 수 있어요.</li>
+            <li>더미가 다 떨어져 남은 바닥 패는 마지막으로 먹은 사람이 가져와요. 아무도 7점을 못 넘으면 나가리(무효).</li>
+          </ul>
+        </section>
+        <section class="rule-sec live-calc" id="liveCalcSec">
+          <h3>🧮 지금 이 판 점수 계산</h3>
+          <div id="liveCalcBody" class="live-calc-body"></div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast is-hidden" id="toast" role="status" aria-live="polite"></div>
+</div>
+
+<script src="cards.js?v=20261219a" defer></script>
+<script src="engine.js?v=20261219a" defer></script>
+<script src="ai.js?v=20261219a" defer></script>
+<script src="app.js?v=20261219a" defer></script>
+</body>
+</html>
