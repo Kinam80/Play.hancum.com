@@ -270,6 +270,19 @@
     return '<div class="card is-back" aria-hidden="true">' + Cards.cardBackSvg() + '</div>';
   }
 
+  // 50장 그림 미리 받아 두기 — 판이 열리자마자 카드가 빈칸 없이 바로 보이게
+  var preloaded = {};
+  function preloadCards() {
+    if (typeof Image === 'undefined' || !Cards.CARD_ART) return;
+    Cards.CARDS.forEach(function (c) {
+      var art = Cards.CARD_ART[c.id];
+      if (!art || preloaded[c.id]) return;
+      var im = new Image();
+      im.src = art.file;
+      preloaded[c.id] = im;
+    });
+  }
+
   function renderCaptured(el, captured) {
     var html = '';
     var groups = [];
@@ -827,6 +840,7 @@
 
   /* ------------------------------------------------------------ AI 대전 */
   function startAIMode() {
+    preloadCards();
     endOnlineSession();
     app.gen += 1;
     app.mode = 'ai';
@@ -1313,4 +1327,9 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindEvents);
   else bindEvents();
+
+  // 첫 화면이 뜨고 잠시 뒤 카드 그림 50장을 미리 받아 둡니다(다음 그림·먹은 패 미리보기까지 빈칸 없이).
+  function schedulePreload() { setTimeout(preloadCards, 300); }
+  if (document.readyState === 'complete') schedulePreload();
+  else window.addEventListener('load', schedulePreload);
 })();
