@@ -2026,6 +2026,7 @@
       stage: function () { return app.anim.stage; },
       label: function () { return app.anim.label; },
       animating: function () { return !!app.anim.active; },
+      busy: function () { return !!(app.anim.active || app.pendingView || app.actionBusy); },
       lastSfx: function () { return app.lastSfx; },
       sfxCount: function () { return app.sfxCount || 0; },
       soundsLoaded: function () { return Object.keys(soundBuffers).length; },
