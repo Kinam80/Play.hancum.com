@@ -2035,7 +2035,7 @@
       slotIds: function () { return Object.keys(app.slotEls || {}).length; },
       goStopShown: function () { return $('goStopOverlay') && !$('goStopOverlay').classList.contains('is-hidden'); },
       bannerText: function () { return ($('fxBanner') && !$('fxBanner').classList.contains('is-hidden')) ? $('fxBannerText').textContent : ''; },
-      state: function () { return app.view ? { phase: app.view.phase, turn: app.view.turn, round: app.view.round, seq: app.view.seq } : null; },
+      state: function () { return app.view ? { phase: app.view.phase, turn: app.view.turn, you: app.view.you, round: app.view.round, seq: app.view.seq } : null; },
       scores: function () {
         if (!app.view) return null;
         var you = app.view.you;
