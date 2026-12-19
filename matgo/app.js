@@ -11,6 +11,7 @@
   var Cards = window.MatgoCards;
   var Engine = window.MatgoEngine;
   var AI = window.MatgoAI;
+  var Plan = window.MatgoPlan;
 
   var API_BASE = 'https://api.hancum.com';
   var INVITE_BASE = 'https://play.hancum.com/matgo/';
@@ -52,9 +53,23 @@
     points: 1000,
     records: null,
     mode: null, // 'ai' | 'online'
+    viewMode: null,
     localState: null,
     view: null,
     lastSeq: 0,
+    pendingView: null,
+    disp: null,            // 연출 중 화면에 보여 줄 바닥/먹은 패/더미 스냅샷
+    anim: { active: false, token: 0, stage: null, label: '' },
+    slotEls: null,
+    deckPileEl: null,
+    floorMode: null,
+    goStopPending: false,
+    resultTimer: null,
+    bannerTimer: null,
+    _gsKey: null,
+    sfxCount: 0,
+    lastSfx: null,
+    soundsReady: false,
     pendingCard: null,
     recentCards: null,
     recentTimer: null,
@@ -155,18 +170,80 @@
     renderPoints();
   }
 
-  /* ------------------------------------------------------------ 소리 */
+  /* ------------------------------------------------------------ 소리 (CC0 실제 카드·징글 에셋)
+     Kenney Casino Audio · Impact Sounds · Music Jingles (CC0)를 잘라·섞어 matgo/sounds/ 에 담았다.
+     첫 터치에서 AudioContext 잠금을 풀고, 미리 받아 둔 AudioBuffer로 지연 없이 바로 울린다. */
+  var SOUND_FILES = {
+    slap1: 'sounds/slap1.mp3', slap2: 'sounds/slap2.mp3', slap3: 'sounds/slap3.mp3',
+    draw1: 'sounds/draw1.mp3', draw2: 'sounds/draw2.mp3', draw3: 'sounds/draw3.mp3',
+    sweep1: 'sounds/sweep1.mp3', sweep2: 'sounds/sweep2.mp3',
+    fan: 'sounds/fan.mp3', shuffle: 'sounds/shuffle.mp3',
+    buck: 'sounds/buck.mp3', bomb: 'sounds/bomb.mp3',
+    go: 'sounds/go.mp3', stop: 'sounds/stop.mp3', win: 'sounds/win.mp3', lose: 'sounds/lose.mp3',
+    special: 'sounds/special.mp3', bonus: 'sounds/bonus.mp3', prompt: 'sounds/prompt.mp3'
+  };
+  var soundBuffers = {};
+  var soundLoadPromise = null;
+
   function audioCtx() {
-    if (!app.sound) return null;
     var AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
     try {
       if (!app.soundCtx) app.soundCtx = new AC();
-      if (app.soundCtx.state === 'suspended') app.soundCtx.resume();
+      if (app.soundCtx.state === 'suspended') { try { app.soundCtx.resume(); } catch (e0) { /* */ } }
       return app.soundCtx;
     } catch (e) { return null; }
   }
+  function loadSounds() {
+    var ctx = audioCtx();
+    if (!ctx || soundLoadPromise) return soundLoadPromise;
+    soundLoadPromise = Promise.all(Object.keys(SOUND_FILES).map(function (name) {
+      return fetch(SOUND_FILES[name]).then(function (r) { return r.ok ? r.arrayBuffer() : null; }).then(function (buf) {
+        if (!buf) return;
+        return new Promise(function (resolve) {
+          var done = false;
+          function ok(b) { if (done || !b) return; done = true; soundBuffers[name] = b; resolve(); }
+          function bad() { if (done) return; done = true; resolve(); }
+          try {
+            var p = ctx.decodeAudioData(buf, ok, bad);
+            if (p && typeof p.then === 'function') p.then(ok, bad);
+          } catch (e) { bad(); }
+        });
+      }).catch(function () { /* 실패한 소리는 합성음으로 대체 */ });
+    })).then(function () { app.soundsReady = true; });
+    return soundLoadPromise;
+  }
+  function unlockAudio() {
+    var ctx = audioCtx();
+    if (ctx && ctx.state === 'suspended') { try { ctx.resume(); } catch (e) { /* */ } }
+    loadSounds();
+    return ctx;
+  }
+  function playBuf(name, opts) {
+    if (!app.sound) return false;
+    var ctx = audioCtx();
+    if (!ctx) return false;
+    var buf = soundBuffers[name];
+    if (!buf) return false;
+    try {
+      if (ctx.state === 'suspended') { try { ctx.resume(); } catch (e0) { /* */ } }
+      var src = ctx.createBufferSource();
+      src.buffer = buf;
+      if (opts && opts.rate) src.playbackRate.value = opts.rate;
+      var g = ctx.createGain();
+      g.gain.value = (opts && opts.gain !== undefined) ? opts.gain : 0.95;
+      src.connect(g); g.connect(ctx.destination);
+      src.start(0);
+      app.sfxCount = (app.sfxCount || 0) + 1;
+      app.lastSfx = name;
+      return true;
+    } catch (e) { return false; }
+  }
+  function pickSound(list) { return list[Math.floor(Math.random() * list.length)]; }
+
+  /* 합성음 — 실제 효과음이 아직 안 받아졌거나 없는 경우의 안전망, 그리고 UI 틱 */
   function tone(freq, dur, type, gain, delay, slideTo) {
+    if (!app.sound) return;
     var ctx = audioCtx();
     if (!ctx) return;
     try {
@@ -184,6 +261,7 @@
     } catch (e) { /* 소리 실패는 조용히 */ }
   }
   function noise(dur, gain, delay) {
+    if (!app.sound) return;
     var ctx = audioCtx();
     if (!ctx) return;
     try {
@@ -201,21 +279,39 @@
       src.start(t0);
     } catch (e) { /* 조용히 */ }
   }
+
   var Sfx = {
+    /* 탁! — 실제 카드가 나무탁자에 내려앉는 소리 */
+    slap: function () { if (!playBuf(pickSound(['slap1', 'slap2', 'slap3']), { rate: 0.96 + Math.random() * 0.08, gain: 0.95 })) { noise(0.07, 0.12); tone(240, 0.07, 'sine', 0.05, 0, 160); } },
+    /* 착! — 더미에서 카드가 뒤집혀 나오는 소리 */
+    flip: function () { if (!playBuf(pickSound(['draw1', 'draw2', 'draw3']), { rate: 0.97 + Math.random() * 0.08, gain: 0.85 })) { noise(0.05, 0.07); } },
+    /* 쓰윽 — 먹은 패를 쓸어 담는 소리 */
+    sweep: function () { if (!playBuf(pickSound(['sweep1', 'sweep2']), { gain: 0.9 })) { noise(0.22, 0.09); tone(300, 0.16, 'triangle', 0.04, 0, 520); } },
+    fan: function () { if (!playBuf('fan', { gain: 0.8 })) { noise(0.15, 0.08); } },
+    shuffle: function () { if (!playBuf('shuffle', { gain: 0.85 })) { noise(0.3, 0.06); } },
+    buck: function () { if (!playBuf('buck', { gain: 1 })) { tone(170, 0.28, 'sawtooth', 0.06); } },
+    bomb: function () { if (!playBuf('bomb', { gain: 1 })) { noise(0.25, 0.18); tone(95, 0.38, 'sawtooth', 0.09, 0, 45); } },
+    go: function () { if (!playBuf('go', { gain: 1 })) { [523, 659, 784].forEach(function (f, i) { tone(f, 0.16, 'triangle', 0.07, i * 0.1); }); } },
+    stop: function () { if (!playBuf('stop', { gain: 1 })) { [523, 659, 784, 1046].forEach(function (f, i) { tone(f, 0.2, 'triangle', 0.075, i * 0.11); }); } },
+    win: function () { if (!playBuf('win', { gain: 1 })) { [523, 659, 784, 1046, 1318].forEach(function (f, i) { tone(f, 0.24, 'sine', 0.07, i * 0.12); }); } },
+    lose: function () { if (!playBuf('lose', { gain: 0.95 })) { [440, 392, 330, 262].forEach(function (f, i) { tone(f, 0.24, 'sine', 0.055, i * 0.14); }); } },
+    special: function () { if (!playBuf('special', { gain: 0.95 })) { [660, 880, 1100, 1320].forEach(function (f, i) { tone(f, 0.1, 'triangle', 0.055, i * 0.07); }); } },
+    bonus: function () { if (!playBuf('bonus', { gain: 0.95 })) { [880, 1174, 1568].forEach(function (f, i) { tone(f, 0.12, 'sine', 0.05, i * 0.06); }); } },
+    prompt: function () { if (!playBuf('prompt', { gain: 0.9 })) { tone(660, 0.1, 'triangle', 0.05); } },
+    shake: function () { if (!playBuf('fan', { gain: 0.8, rate: 0.92 })) { noise(0.16, 0.08); tone(300, 0.16, 'triangle', 0.05, 0, 520); } },
+    /* 예전 이름 호환 */
+    card: function () { Sfx.slap(); },
+    match: function () { Sfx.slap(); },
+    bbuck: function () { Sfx.buck(); },
     tap: function () { tone(620, 0.05, 'triangle', 0.045); },
-    card: function () { noise(0.07, 0.12); tone(240, 0.07, 'sine', 0.05, 0, 160); },
-    match: function () { tone(660, 0.09, 'sine', 0.06); tone(880, 0.13, 'sine', 0.06, 0.08); },
-    special: function () { [660, 880, 1100, 1320].forEach(function (f, i) { tone(f, 0.1, 'triangle', 0.055, i * 0.07); }); },
-    bbuck: function () { tone(170, 0.28, 'sawtooth', 0.06); tone(120, 0.3, 'square', 0.035, 0.05); },
-    bonus: function () { [880, 1174, 1568].forEach(function (f, i) { tone(f, 0.12, 'sine', 0.05, i * 0.06); }); },
-    shake: function () { noise(0.16, 0.08); tone(300, 0.16, 'triangle', 0.05, 0, 520); },
-    bomb: function () { noise(0.25, 0.18); tone(95, 0.38, 'sawtooth', 0.09, 0, 45); tone(700, 0.25, 'triangle', 0.05, 0.05, 180); },
-    go: function () { [523, 659, 784].forEach(function (f, i) { tone(f, 0.16, 'triangle', 0.07, i * 0.1); }); },
-    stop: function () { [523, 659, 784, 1046].forEach(function (f, i) { tone(f, 0.2, 'triangle', 0.075, i * 0.11); }); },
-    win: function () { [523, 659, 784, 1046, 1318].forEach(function (f, i) { tone(f, 0.24, 'sine', 0.07, i * 0.12); }); },
-    lose: function () { [440, 392, 330, 262].forEach(function (f, i) { tone(f, 0.24, 'sine', 0.055, i * 0.14); }); },
     error: function () { tone(210, 0.14, 'square', 0.045); }
   };
+  function playSfxList(list, skip) {
+    (list || []).forEach(function (name) {
+      if (skip && skip.indexOf(name) >= 0) return;
+      if (Sfx[name]) Sfx[name]();
+    });
+  }
   function syncSoundUI() {
     var on = app.sound;
     $('toggleSound').checked = on;
@@ -283,111 +379,235 @@
     });
   }
 
-  function renderCaptured(el, captured) {
+  function renderCaptured(el, captured, opts) {
+    if (!el) return;
+    opts = opts || {};
     var html = '';
     var groups = [];
     PILE_ORDER.forEach(function (group) {
       var ids = (captured && captured[group]) || [];
       if (ids.length) groups.push([group, ids]);
     });
-    // 한 줄에 다 보이도록: 폰에서는 종류가 4가지면 미니 패를 2장씩만 줄여 보여 줍니다
+    // 한 줄에 다 보이도록: 폰에서는 종류가 4가지면 미니 패를 줄여 보여 줍니다
     var vw = window.innerWidth || 390;
-    var maxShow = vw >= 900 ? 10 : (groups.length >= 4 ? 2 : (vw >= 360 ? 3 : 2));
+    var compact = !!opts.compact;
+    var maxShow = compact ? 0 : (vw >= 900 ? 6 : (groups.length >= 4 ? (vw >= 380 ? 2 : 1) : (vw >= 360 ? 3 : 2)));
     groups.forEach(function (pair) {
       var group = pair[0], ids = pair[1];
-      var shown = ids.slice(0, maxShow).map(function (id) { return cardHtml(id, 'mini'); }).join('');
-      var more = ids.length > maxShow ? '<span class="pile-more">+' + (ids.length - maxShow) + '</span>' : '';
-      html += '<div class="pile"><span class="pile-k">' + PILE_LABELS[group] + ' ' + ids.length + '</span><span class="pile-cards">' + shown + more + '</span></div>';
+      var shown = maxShow > 0 ? ids.slice(0, maxShow).map(function (id) { return cardHtml(id, 'mini'); }).join('') : '';
+      var more = maxShow > 0 && ids.length > maxShow ? '<span class="pile-more">+' + (ids.length - maxShow) + '</span>' : '';
+      html += '<div class="pile"><span class="pile-k">' + PILE_LABELS[group] + ' ' + ids.length + '</span>' + (shown ? '<span class="pile-cards">' + shown + more + '</span>' : '') + '</div>';
     });
     if (!groups.length) html = '<span class="pile-empty">아직 먹은 패가 없어요</span>';
-    el.innerHTML = html;
+    if (el._capSig !== html) { el._capSig = html; el.innerHTML = html; }
+    el.classList.toggle('is-compact', compact);
   }
 
-  /* ------------------------------------------------------------ 한 화면 고정: 바닥 패를 남은 칸에 맞게 줄여 배치 */
-  function fitFloor() {
+  /* ------------------------------------------------------------ 고정 슬롯 바닥판
+     · 1~12월 = 12개 고정 슬롯(달마다 제자리) + 맨 오른쪽 고정 더미(패 뒷면 스택)
+     · 카드 크기는 "바닥판의 크기"로만 정한다 — 패가 늘고 줄어도 크기·자리가 바뀌지 않는다 */
+  var FLOOR_CARD_RATIO = 168.2 / 103.2;
+
+  function buildFloorDom() {
+    var grid = $('floorGrid');
+    if (!grid) return;
+    var html = '';
+    for (var m = 1; m <= 12; m++) html += '<div class="slot" data-month="' + m + '" data-count="0"><span class="slot-ghost" aria-hidden="true">' + m + '</span></div>';
+    html += '<div class="deck-pile" id="deckPile" aria-hidden="true">'
+      + '<i class="deck-layer"></i><i class="deck-layer"></i><i class="deck-layer"></i><i class="deck-layer"></i>'
+      + '<div class="deck-top" id="deckTop">' + Cards.cardBackSvg() + '</div>'
+      + '<span class="deck-count" id="deckPileCount">0</span></div>';
+    grid.innerHTML = html;
+    app.slotEls = {};
+    grid.querySelectorAll('.slot').forEach(function (s) { app.slotEls[s.getAttribute('data-month')] = s; });
+    app.deckPileEl = $('deckPile');
+    app.floorMode = null;
+  }
+
+  function layoutFloor() {
     var el = $('floor');
-    if (!el) return;
-    var cards = el.querySelectorAll('.card');
-    if (!cards.length) {
-      el.style.removeProperty('--fw');
-      el.style.removeProperty('--cols');
-      return;
-    }
-    var cs = window.getComputedStyle(el);
-    var padL = parseFloat(cs.paddingLeft) || 0, padR = parseFloat(cs.paddingRight) || 0;
-    var padT = parseFloat(cs.paddingTop) || 0, padB = parseFloat(cs.paddingBottom) || 0;
-    var gap = parseFloat(cs.columnGap) || 5;
-    var rowGap = parseFloat(cs.rowGap) || gap;
-    var W = el.clientWidth - padL - padR;
-    var H = el.clientHeight - padT - padB;
-    if (W <= 0 || H <= 0) return;
-    var n = cards.length;
-    var RATIO = 168.2 / 103.2;
+    if (!el || !app.slotEls) return;
     var vw = window.innerWidth || 390;
-    var maxW = vw >= 900 ? 112 : (vw >= 600 ? 92 : 82);
+    var innerW = el.clientWidth - 8;   // 좌우 padding 4px*2 (clientWidth 는 border 제외)
+    var innerH = el.clientHeight - 8;
+    if (innerW < 40 || innerH < 40) return;
+    var cg = vw >= 900 ? 8 : 4;
+    var rg = vw >= 900 ? 8 : 4;
+    var maxFw = vw >= 900 ? 104 : (vw >= 600 ? 92 : 78);
+    var ratio = FLOOR_CARD_RATIO;
     var best = null;
-    for (var c = 1; c <= n; c++) {
-      var rows = Math.ceil(n / c);
-      var wW = (W - (c - 1) * gap) / c;
-      var wH = (H - (rows - 1) * rowGap) / (rows * RATIO);
-      var w = Math.min(wW, wH, maxW);
-      var rem = n % c || c;
-      var score = w + (rem === c ? 2 : 0) + (rem >= c - 1 ? 0.4 : 0) - rows * 0.01;
-      if (!best || score > best.score) best = { c: c, w: w, score: score };
+    [{ cols: 6, rows: 2 }, { cols: 4, rows: 3 }].forEach(function (c) {
+      // 열 = 12개월 cols개 + 더미 1열
+      var fwW = (innerW - c.cols * cg) / (c.cols + 1);
+      var fwH = (innerH - (c.rows - 1) * rg - 2) / (c.rows * ratio);
+      var fw = Math.min(fwW, fwH, maxFw);
+      if (!best || fw > best.fw) best = { cols: c.cols, rows: c.rows, fw: fw };
+    });
+    if (!best || !(best.fw > 16)) return;
+    var fw = Math.floor(best.fw * 10) / 10;
+    var fh = Math.floor(fw * ratio * 10) / 10;
+    el.style.setProperty('--fw', fw + 'px');
+    el.style.setProperty('--fh', fh + 'px');
+    el.style.setProperty('--cols', String(best.cols + 1));
+    el.style.setProperty('--rows', String(best.rows));
+    el.style.setProperty('--cg', cg + 'px');
+    el.style.setProperty('--rg', rg + 'px');
+    var key = best.cols + 'x' + best.rows + ':' + fw;
+    if (app.floorMode !== key) {
+      app.floorMode = key;
+      for (var m = 1; m <= 12; m++) {
+        var slot = app.slotEls[m];
+        if (!slot) continue;
+        slot.style.gridColumn = String(((m - 1) % best.cols) + 1);
+        slot.style.gridRow = String(Math.floor((m - 1) / best.cols) + 1);
+      }
+      if (app.deckPileEl) {
+        app.deckPileEl.style.gridColumn = String(best.cols + 1);
+        app.deckPileEl.style.gridRow = '1 / span ' + best.rows;
+      }
     }
-    var cw = Math.max(22, Math.floor(best.w * 10) / 10);
-    el.style.setProperty('--cols', String(best.c));
-    el.style.setProperty('--fw', cw + 'px');
+    // 손패가 5장 이하가 되어도 두 줄 자리를 그대로 비워 둔다 — 판 도중 손패가 줄어 바닥판이 출렁이지 않도록
+    var handEl = $('hand');
+    if (handEl) {
+      var hcs = window.getComputedStyle(handEl);
+      if (hcs.flexWrap === 'nowrap') {
+        handEl.style.minHeight = '';
+      } else {
+        var hgap = parseFloat(hcs.columnGap) || 4;
+        var hpad = parseFloat(hcs.paddingTop) || 0;
+        var hw = handEl.clientWidth;
+        if (hw > 40) {
+          var cardW = (hw - 4 * hgap) / 5;
+          var need = Math.ceil(2 * cardW * ratio + hgap + hpad);
+          var cur = handEl.style.minHeight;
+          if (cur !== need + 'px') handEl.style.minHeight = need + 'px';
+        }
+      }
+    }
   }
 
-  /* ------------------------------------------------------------ 이벤트 처리 */
-  function processEvents(view, previousSeq) {
-    var events = (view.events || []).filter(function (ev) { return ev.seq > previousSeq; }).sort(function (a, b) { return a.seq - b.seq; });
-    if (!events.length) return;
-    var recent = app.recentCards ? new Set(app.recentCards) : new Set();
-    events.forEach(function (ev) {
-      var msg = ev.message || '';
-      if (ev.type === 'round_start') {
-        var dealerName = (view.names && view.names[ev.dealer]) || (ev.dealer === view.you ? '나' : '상대');
-        msg = '🎴 ' + ev.round + '판 시작! ' + (ev.dealer === view.you ? '내가' : dealerName + ' 님이') + ' 선(先)입니다.'
-          + (ev.bonus_taken && ev.bonus_taken.length ? ' 바닥 보너스 패는 선이 가져갔어요.' : '');
-        if (ev.chongtong && ev.message) msg = ev.message;
-        Sfx.card();
+  function renderFloor(floorIds) {
+    if (!app.slotEls) return;
+    var disp = app.disp || {};
+    var hidden = disp.hiddenFloor || null;
+    var pairTop = disp.pairTop || null;
+    var landed = disp.landed || null;
+    var pendingMonth = app.pendingCard ? Cards.CARD_MAP[app.pendingCard].month : 0;
+    var byMonth = Plan.groupFloorByMonth(floorIds || []);
+    for (var m = 1; m <= 12; m++) {
+      var slot = app.slotEls[m];
+      var ids = byMonth[m - 1];
+      var hideAny = 0, pairAny = 0, landedAny = 0;
+      for (var k = 0; k < ids.length; k++) {
+        if (hidden && hidden[ids[k]]) hideAny = 1;
+        if (pairTop === ids[k]) pairAny = 1;
+        if (landed === ids[k]) landedAny = 1;
       }
+      var sig = ids.join(',') + '|' + (pendingMonth ? (pendingMonth === m ? 2 : 3) : 0) + '|' + hideAny + pairAny + landedAny;
+      if (slot._sig === sig) continue;
+      slot._sig = sig;
+      var html = '';
+      for (var i = 0; i < ids.length; i++) {
+        var id = ids[i];
+        var cls = 'floor-card';
+        var attrs = ' style="--i:' + i + '"';
+        if (pendingMonth) {
+          var isMatch = Cards.CARD_MAP[id].month === pendingMonth;
+          cls += isMatch ? ' is-matchable' : ' is-dim';
+          if (isMatch) attrs += ' tabindex="0" role="button" data-floor="' + id + '"';
+        }
+        if (hidden && hidden[id]) cls += ' is-flying';
+        if (pairTop === id) cls += ' is-pair-top';
+        if (landed === id) cls += ' is-landed';
+        html += cardHtml(id, cls, attrs);
+      }
+      html += '<span class="slot-ghost" aria-hidden="true">' + m + '</span>';
+      slot.innerHTML = html;
+      slot.setAttribute('data-count', String(ids.length));
+      if (pendingMonth === m) {
+        slot.querySelectorAll('.is-matchable').forEach(function (el) {
+          el.addEventListener('click', function () { onFloorCardClick(el.getAttribute('data-floor')); });
+          el.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onFloorCardClick(el.getAttribute('data-floor')); } });
+        });
+      }
+    }
+  }
+
+  function slotHit(month) {
+    var slot = app.slotEls && app.slotEls[month];
+    if (!slot) return;
+    slot.classList.remove('is-hit');
+    void slot.offsetWidth;
+    slot.classList.add('is-hit');
+    setTimeout(function () { slot.classList.remove('is-hit'); }, 380);
+  }
+
+  function capPop(el) {
+    if (!el) return;
+    el.classList.remove('cap-pop');
+    void el.offsetWidth;
+    el.classList.add('cap-pop');
+    setTimeout(function () { el.classList.remove('cap-pop'); }, 320);
+  }
+
+  /* ------------------------------------------------------------ 화면 가운데 큰 배너 (고!·스톱!·쪽!…) */
+  function showFxBanner(text, kind, ms) {
+    var el = $('fxBanner');
+    if (!el) return;
+    var span = $('fxBannerText');
+    if (span) span.textContent = text;
+    el.className = 'fx-banner' + (kind ? ' fx-' + kind : '') + (String(text).length > 13 ? ' is-long' : '');
+    void el.offsetWidth;
+    el.classList.add('is-show');
+    el.classList.remove('is-hidden');
+    clearTimeout(app.bannerTimer);
+    app.bannerTimer = setTimeout(function () {
+      el.classList.remove('is-show');
+      el.classList.add('is-hidden');
+    }, ms || 950);
+  }
+
+  /* ------------------------------------------------------------ 이벤트 메시지 · 즉시 효과(연출 없이 지나가는 이벤트) */
+  function eventMessage(view, ev) {
+    if (ev.type === 'round_start') {
+      var dealerName = (view.names && view.names[ev.dealer]) || (ev.dealer === view.you ? '나' : '상대');
+      var msg = '🎴 ' + ev.round + '판 시작! ' + (ev.dealer === view.you ? '내가' : dealerName + ' 님이') + ' 선(先)입니다.'
+        + (ev.bonus_taken && ev.bonus_taken.length ? ' 바닥 보너스 패는 선이 가져갔어요.' : '');
+      if (ev.chongtong && ev.message) msg = ev.message;
+      return msg;
+    }
+    return ev.message || '';
+  }
+
+  function instantEventFx(ev, view) {
+    var t = ev.type;
+    if (t === 'round_start') Sfx.shuffle();
+    else if (t === 'shake') {
+      Sfx.shake();
+      showFxBanner('🌀 ' + (ev.month || '') + '월 흔들기!', 'go', 820);
+    } else if (t === 'gujin') Sfx.tap();
+    else if (t === 'go') {
+      Sfx.go();
+      var isMe = Number(ev.player) === Number(view.you);
+      var n = Number(ev.go_count) || 1;
+      var other = 1 - view.you;
+      var oname = app.mode === 'ai' ? 'AI' : ((view.names && view.names[other]) || '상대');
+      showFxBanner(isMe ? ('🔥 ' + n + '고!!') : ('🔥 ' + oname + '가 ' + n + '고! 를 외쳤습니다!'), 'go', 1150);
+    }
+    // round_over 소리·배너는 handleRoundOver 에서 한 번만
+  }
+
+  function processSimpleEvents(view, previousSeq) {
+    var events = (view.events || []).filter(function (ev) { return ev.seq > previousSeq; }).sort(function (a, b) { return a.seq - b.seq; });
+    events.forEach(function (ev) {
+      var msg = eventMessage(view, ev);
       if (msg) {
         app.tableMessage = msg;
         app.log.unshift(msg);
         if (app.log.length > 14) app.log.length = 14;
       }
-      var ids = [];
-      if (ev.card) ids.push(ev.card);
-      (ev.captured || []).forEach(function (x) { ids.push(x); });
-      (ev.cards || []).forEach(function (x) { ids.push(x); });
-      (ev.returned || []).forEach(function (x) { ids.push(x); });
-      ids.forEach(function (x) { recent.add(x); });
-
-      // 효과음
-      if (ev.type === 'shake') Sfx.shake();
-      else if (ev.type === 'bomb') Sfx.bomb();
-      else if (ev.type === 'go') Sfx.go();
-      else if (ev.type === 'stop') Sfx.stop();
-      else if (ev.type === 'gujin') Sfx.tap();
-      else if (ev.type === 'play' || ev.type === 'draw') {
-        var r = ev.result;
-        if (r === 'jjok' || r === 'ddadak' || r === 'bbuck_eat') Sfx.special();
-        else if (r === 'bbuck') Sfx.bbuck();
-        else if (r === 'bonus') Sfx.bonus();
-        else if (r === 'match') Sfx.match();
-        else if (r === 'floor' || r === 'empty') Sfx.card();
-        else Sfx.card();
-      }
+      instantEventFx(ev, view);
     });
-    app.recentCards = Array.from(recent);
-    clearTimeout(app.recentTimer);
-    app.recentTimer = setTimeout(function () {
-      app.recentCards = null;
-      if (app.screen === 'game' && app.view) { renderGame(); }
-    }, 900);
   }
 
   /* ------------------------------------------------------------ 게임 렌더 */
@@ -401,15 +621,67 @@
   }
 
   function canPlayNow(view) {
-    return !!(view && view.phase === 'turn' && view.turn === view.you && view.legal && view.legal.can_play && !app.actionBusy);
+    return !!(view && view.phase === 'turn' && view.turn === view.you && view.legal && view.legal.can_play && !app.actionBusy && !app.anim.active && !app.pendingView);
+  }
+
+  /* 연출 중에는 바닥·먹은 패 스냅샷 기준으로 점수를 다시 계산한다(쓸어 담는 순간 점수가 오른다) */
+  function displayScores(view, captured) {
+    try {
+      var out = {};
+      ['0', '1'].forEach(function (p) {
+        var base = (view.scores && view.scores[p]) || {};
+        var pref = (view.gujin_pref && view.gujin_pref[p]) || 'auto';
+        var s = Engine.scoreCaptured(captured[p], pref);
+        s.go_count = base.go_count || 0;
+        s.go_threshold = base.go_threshold || 0;
+        s.display_total = Number(s.total) + Number(s.go_count);
+        out[p] = s;
+      });
+      return out;
+    } catch (e) { return view.scores; }
+  }
+
+  /* 고/스톱 선택 카드 — 바닥판 위 중앙에 뜨는 큰 오버레이 */
+  function renderGoStopOverlay(view, show, myScore, oppScore, nm, legal) {
+    var ov = $('goStopOverlay');
+    if (!ov) return;
+    ov.classList.toggle('is-hidden', !show);
+    if (!show) return;
+    $('gsScore').textContent = myScore.display_total + '점';
+    var linesHtml = '';
+    (myScore.lines || []).forEach(function (l) {
+      linesHtml += '<span class="gs-chip">' + escapeHtml(l.label) + ' +' + l.points + '</span>';
+    });
+    if (myScore.go_count > 0) linesHtml += '<span class="gs-chip gs-bonus">🔥 고 보너스 +' + myScore.go_count + '</span>';
+    if (!linesHtml) linesHtml = '<span class="gs-chip">점수 ' + myScore.total + '점</span>';
+    var linesEl = $('gsLines');
+    if (linesEl._sig !== linesHtml) { linesEl._sig = linesHtml; linesEl.innerHTML = linesHtml; }
+    var goN = myScore.go_count || 0;
+    var nextGo = goN + 1;
+    var goTxt = '🔥 고! → ' + nextGo + '고 (' + (myScore.total + nextGo) + '점' + (nextGo >= 3 ? ' ×' + Math.pow(2, nextGo - 2) : '') + ')';
+    $('gsGoInfo').textContent = legal.can_go ? goTxt : '';
+    $('gsOpp').textContent = nm.oppName + ' ' + oppScore.display_total + '점' + (oppScore.go_count > 0 ? ' (' + oppScore.go_count + '고)' : '');
+    $('gsNote').textContent = '✋ 스톱하면 지금 ' + myScore.display_total + '점으로 승리! (배수 적용)'
+      + (legal.can_go ? ' · 고를 외치면 상대에게 차례가 넘어가요.' : '');
+    $('btnGoBig').classList.toggle('is-hidden', !legal.can_go);
+    var btns = $('gsBtns');
+    if (btns) btns.classList.toggle('is-single', !legal.can_go);
+    $('btnStopBig').disabled = !legal.can_stop;
+    var key = view.round + '|' + view.seq + '|gs' + (legal.can_go ? 'g' : '') + (legal.can_stop ? 's' : '');
+    if (app._gsKey !== key) { app._gsKey = key; Sfx.prompt(); }
   }
 
   function renderGame() {
     var view = app.view;
     if (!view) return;
+    var disp = app.disp;
     var nm = namesOf(view);
-    var myScore = view.scores[String(nm.you)] || { total: 0, display_total: 0, lines: [] };
-    var oppScore = view.scores[String(nm.other)] || { total: 0, display_total: 0, lines: [] };
+    var scores = (disp && disp.captured) ? displayScores(view, disp.captured) : view.scores;
+    var myScore = scores[String(nm.you)] || { total: 0, display_total: 0, lines: [] };
+    var oppScore = scores[String(nm.other)] || { total: 0, display_total: 0, lines: [] };
+    var captured = disp ? disp.captured : view.captured;
+    var floorIds = disp ? disp.floor : view.floor;
+    var deckCount = disp ? disp.deck : view.deck_count;
 
     // 상단 배지
     if (app.mode === 'ai') {
@@ -449,7 +721,9 @@
     $('oppTurnBadge').classList.toggle('is-on', !isMyTurn && (view.phase === 'turn' || view.phase === 'go_stop'));
 
     // 차례 안내
-    $('deckCount').textContent = String(view.deck_count);
+    $('deckCount').textContent = String(deckCount);
+    if ($('deckPileCount')) $('deckPileCount').textContent = String(deckCount);
+    if (app.deckPileEl) app.deckPileEl.classList.toggle('is-empty', deckCount <= 0);
     var turnChip = $('turnInfo');
     turnChip.classList.remove('is-wait');
     if (view.phase === 'waiting') {
@@ -466,40 +740,25 @@
       turnChip.textContent = '상대 차례를 기다리는 중…';
       turnChip.classList.add('is-wait');
     }
-
-    // 바닥
-    var floorEl = $('floor');
-    var playable = canPlayNow(view);
-    if (app.pendingCard) {
-      var pMonth = Cards.CARD_MAP[app.pendingCard].month;
-      var matchIds = view.floor.filter(function (id) { return Cards.CARD_MAP[id].month === pMonth; });
-      floorEl.innerHTML = view.floor.map(function (id) {
-        var cls = 'floor-card';
-        if (matchIds.indexOf(id) >= 0) cls += ' is-matchable';
-        else cls += ' is-dim';
-        if (app.recentCards && app.recentCards.indexOf(id) >= 0) cls += ' is-recent';
-        return cardHtml(id, cls, matchIds.indexOf(id) >= 0 ? ' tabindex="0" role="button" data-floor="' + id + '"' : '');
-      }).join('') || '<span class="floor-empty">바닥이 비어 있어요</span>';
-      floorEl.querySelectorAll('.is-matchable').forEach(function (el) {
-        el.addEventListener('click', function () { onFloorCardClick(el.getAttribute('data-floor')); });
-        el.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onFloorCardClick(el.getAttribute('data-floor')); } });
-      });
-    } else {
-      floorEl.innerHTML = view.floor.map(function (id) {
-        var cls = 'floor-card';
-        if (app.recentCards && app.recentCards.indexOf(id) >= 0) cls += ' is-recent';
-        return cardHtml(id, cls);
-      }).join('') || '<span class="floor-empty">바닥이 비어 있어요</span>';
+    if (disp && disp.turnText) {
+      turnChip.textContent = disp.turnText;
+      turnChip.classList.toggle('is-wait', !!disp.turnWait);
     }
+
+    // 바닥 — 고정 슬롯 12칸 + 오른쪽 고정 더미
+    layoutFloor();
+    renderFloor(floorIds);
+    var playable = canPlayNow(view);
 
     // 상대 손패(뒤집힌 패 수만큼)
     var backs = '';
     for (var i = 0; i < view.opponent_hand_count; i++) backs += backHtml();
-    $('oppHand').innerHTML = backs || '<span class="pile-empty">손에 패가 없어요</span>';
+    var oppHandEl = $('oppHand');
+    if (oppHandEl._sig !== backs) { oppHandEl._sig = backs; oppHandEl.innerHTML = backs || '<span class="pile-empty">손에 패가 없어요</span>'; }
 
-    // 먹은 패
-    renderCaptured($('oppCaptured'), view.captured[String(nm.other)]);
-    renderCaptured($('myCaptured'), view.captured[String(nm.you)]);
+    // 먹은 패 (상대 것은 폰에서 글자 칩만 간단히 — 한 줄 고정)
+    renderCaptured($('oppCaptured'), captured[String(nm.other)], { compact: (window.innerWidth || 390) < 600 });
+    renderCaptured($('myCaptured'), captured[String(nm.you)]);
 
     // 내 손패
     var handEl = $('hand');
@@ -514,9 +773,8 @@
       if (!playable) cls += ' is-disabled';
       else {
         var m = Cards.CARD_MAP[id].month;
-        if (m && view.floor.some(function (fid) { return Cards.CARD_MAP[fid].month === m; })) cls += ' is-playable-hint';
+        if (m && floorIds.some(function (fid) { return Cards.CARD_MAP[fid].month === m; })) cls += ' is-playable-hint';
       }
-      if (app.recentCards && app.recentCards.indexOf(id) >= 0) cls += ' is-recent';
       return cardHtml(id, cls, ' data-hand="' + id + '" role="button" tabindex="' + (playable ? '0' : '-1') + '" aria-disabled="' + (playable ? 'false' : 'true') + '"');
     }).join('');
     handEl.querySelectorAll('.card').forEach(function (el) {
@@ -539,26 +797,28 @@
         extraHtml += '<button type="button" class="btn bomb-btn" data-bomb="' + m + '">💥 ' + m + '월 폭탄!</button>';
       });
     }
-    extra.innerHTML = extraHtml;
-    extra.querySelectorAll('[data-shake]').forEach(function (btn) {
-      btn.addEventListener('click', function () { doAction({ type: 'shake', month: Number(btn.getAttribute('data-shake')) }); });
-    });
-    extra.querySelectorAll('[data-bomb]').forEach(function (btn) {
-      btn.addEventListener('click', function () { doAction({ type: 'bomb', month: Number(btn.getAttribute('data-bomb')) }); });
-    });
+    if (extra._sig !== extraHtml) {
+      extra._sig = extraHtml;
+      extra.innerHTML = extraHtml;
+      extra.querySelectorAll('[data-shake]').forEach(function (btn) {
+        btn.addEventListener('click', function () { doAction({ type: 'shake', month: Number(btn.getAttribute('data-shake')) }); });
+      });
+      extra.querySelectorAll('[data-bomb]').forEach(function (btn) {
+        btn.addEventListener('click', function () { doAction({ type: 'bomb', month: Number(btn.getAttribute('data-bomb')) }); });
+      });
+    }
 
-    // 고 / 스톱
-    var gs = $('goStopBar');
-    var showGS = view.phase === 'go_stop' && isMyTurn && (legal.can_stop || legal.can_go);
-    gs.classList.toggle('is-hidden', !showGS);
-    $('btnStop').disabled = !legal.can_stop;
-    $('btnGo').classList.toggle('is-hidden', !legal.can_go);
+    // 고 / 스톱 — 바닥판 위 중앙의 큰 선택 카드
+    var showGS = view.phase === 'go_stop' && isMyTurn && (legal.can_stop || legal.can_go)
+      && !app.anim.active && !app.pendingView && !app.actionBusy && !app.goStopPending;
+    renderGoStopOverlay(view, showGS, myScore, oppScore, nm, legal);
 
     // 힌트 문구
     var hint = $('handHint');
     if (view.phase === 'round_over') hint.textContent = '판이 끝났어요. 결과를 확인해 주세요.';
+    else if (app.anim.active) hint.textContent = app.anim.label ? (app.anim.label + ' — 잠시만요…') : '패를 옮기는 중이에요…';
     else if (app.pendingCard) hint.textContent = '바닥에서 맞출 패를 골라 주세요. (취소: 내 패를 다시 누르기)';
-    else if (view.phase === 'go_stop' && isMyTurn) hint.textContent = '7점을 넘었어요! 더 갈까요(고), 멈출까요(스톱)?';
+    else if (view.phase === 'go_stop' && isMyTurn) hint.textContent = '7점을 넘었어요! 고 또는 스톱을 골라 주세요.';
     else if (playable) hint.textContent = '내 차례예요. 낼 패를 콕 눌러 주세요.';
     else if (isMyTurn && app.actionBusy) hint.textContent = '보내는 중…';
     else hint.textContent = '상대 차례를 기다리는 중이에요.';
@@ -574,9 +834,8 @@
     var logEl = $('eventLog');
     logEl.innerHTML = app.log.slice(0, 10).map(function (t) { return '<li>' + escapeHtml(t) + '</li>'; }).join('');
 
-    renderScorePanel(view);
-    renderLiveCalc(view);
-    fitFloor();
+    renderScorePanel(view, scores);
+    renderLiveCalc(view, scores);
   }
 
   function escapeHtml(s) {
@@ -589,10 +848,11 @@
     return lines.map(function (l) { return '<li><span>' + escapeHtml(l.label) + '</span><b>+' + l.points + '점</b></li>'; }).join('');
   }
 
-  function renderScorePanel(view) {
+  function renderScorePanel(view, scores) {
+    scores = scores || view.scores;
     var nm = namesOf(view);
-    var myScore = view.scores[String(nm.you)];
-    var oppScore = view.scores[String(nm.other)];
+    var myScore = scores[String(nm.you)] || { total: 0, display_total: 0, lines: [] };
+    var oppScore = scores[String(nm.other)] || { total: 0, display_total: 0, lines: [] };
     $('scNameMe').textContent = (nm.myName === '나' || nm.myName === '나') ? '나' : nm.myName + ' (나)';
     $('scNameOpp').textContent = nm.oppName;
     $('scTotalMe').textContent = myScore.display_total + '점';
@@ -631,12 +891,13 @@
     renderPoints();
   }
 
-  function renderLiveCalc(view) {
+  function renderLiveCalc(view, scores) {
     var body = $('liveCalcBody');
     if (!body || !view) return;
+    scores = scores || view.scores;
     var nm = namesOf(view);
-    var myScore = view.scores[String(nm.you)];
-    var oppScore = view.scores[String(nm.other)];
+    var myScore = scores[String(nm.you)] || { total: 0, display_total: 0, lines: [] };
+    var oppScore = scores[String(nm.other)] || { total: 0, display_total: 0, lines: [] };
     function cardHtml2(name, score) {
       var lines = (score.lines || []).map(function (l) { return '<div class="lc-line"><span>' + escapeHtml(l.label) + '</span><b>+' + l.points + '점</b></div>'; }).join('');
       return '<div class="lc-card"><div class="lc-head"><span>' + escapeHtml(name) + '</span><span>' + score.display_total + '점</span></div>'
@@ -657,57 +918,462 @@
     app.countedKey = null;
     app.resultFor = null;
     app.prevScores = { me: null, opp: null };
+    app._gsKey = null;
     $('resultModal').classList.add('is-hidden');
     $('board').classList.remove('show-score');
     $('sheetBackdrop').classList.add('is-hidden');
   }
 
+  function resetAnim() {
+    app.anim.active = false;
+    app.anim.token += 1;
+    app.anim.stage = null;
+    app.anim.label = '';
+    app.disp = null;
+    app.pendingView = null;
+    app.goStopPending = false;
+    clearTimeout(app.resultTimer); app.resultTimer = null;
+    clearTimeout(app.bannerTimer); app.bannerTimer = null;
+    var fl = $('flyLayer');
+    if (fl) fl.innerHTML = '';
+  }
+
+  /* 새 상태가 오면 → (연출 중이면 최신 것만 대기) → runView */
   function applyView(view, opts) {
-    opts = opts || {};
     if (!view) return;
-    var prevSeq = app.mode === app.viewMode && app.lastSeq ? app.lastSeq : 0;
-    // 새 판이 시작되면(리매치) 결과 모달·로그 정리
-    if (view.phase === 'turn' && (view.round !== (app.view && app.view.round) || (app.view && app.view.phase === 'round_over'))) {
+    if (app.anim.active) {
+      if (!app.pendingView || view.seq >= app.pendingView.seq) app.pendingView = view;
+      return;
+    }
+    runView(view, opts);
+  }
+
+  function flushPendingViews() {
+    if (app.anim.active) return;
+    var pv = app.pendingView;
+    app.pendingView = null;
+    if (!pv) return;
+    if (pv.seq > app.lastSeq) runView(pv);
+    else { app.view = pv; renderGame(); }
+  }
+
+  function runView(view) {
+    if (!view) return;
+    var prev = app.view;
+    var prevSeq = app.lastSeq || 0;
+    if (app.viewMode !== app.mode) { prev = null; prevSeq = 0; app.lastSeq = 0; }
+    var newRound = !prev || view.round !== prev.round || (prev.phase === 'round_over' && view.phase !== 'round_over');
+    if (newRound) {
       $('resultModal').classList.add('is-hidden');
-      app.resultFor = null;
+      clearTimeout(app.resultTimer); app.resultTimer = null;
       app.countedKey = null;
       app.pendingCard = null;
       app.log = [];
       app.tableMessage = '';
       app.prevScores = { me: null, opp: null };
-      prevSeq = app.lastSeq;
+      app._gsKey = null;
     }
+    var events = (view.events || []).filter(function (ev) { return ev.seq > prevSeq; }).sort(function (a, b) { return a.seq - b.seq; });
+    if (newRound || !events.length) {
+      finishInstantView(view, prevSeq);
+      return;
+    }
+    var gap = events[0].seq !== prevSeq + 1;
+    var actions = 0;
+    events.forEach(function (ev) { if (ev.type === 'play' || ev.type === 'bomb') actions += 1; });
+    if (gap || actions === 0 || actions > 2) {
+      // 밀린 이벤트·카드 없는 이벤트(흔들기·고·스톱 등) 또는 따라잡기 — 연출 없이 바로 반영
+      finishInstantView(view, prevSeq);
+      return;
+    }
+    runAnimatedView(view, prev, events);
+  }
+
+  function finishInstantView(view, prevSeq) {
+    app.anim.active = false;
+    app.disp = null;
     app.view = view;
     app.viewMode = app.mode;
-    processEvents(view, prevSeq);
-    app.lastSeq = view.seq;
     if (app.screen !== 'game') showScreen('game');
+    layoutFloor();
+    processSimpleEvents(view, prevSeq);
+    app.lastSeq = view.seq;
+    app.pendingCard = null;
+    app.goStopPending = false;
     renderPoints();
     renderGame();
-    if (view.phase === 'round_over' && view.result) {
-      handleRoundOver(view);
-    }
+    if (view.phase === 'round_over' && view.result) handleRoundOver(view);
     if (app.mode === 'ai') scheduleAI();
+    flushPendingViews();
+  }
+
+  /* ------------------------------------------------------------ 한 턴 연출 재생 (탁 → 착 → 탁 → 쓰윽) */
+  function sleep(ms) { return new Promise(function (res) { setTimeout(res, Math.max(0, ms || 0)); }); }
+  function plainRect(r) {
+    if (!r || !(r.width > 0) || !(r.height > 0)) return null;
+    return { left: r.left, top: r.top, width: r.width, height: r.height };
+  }
+  function rectOf(el) { return el ? plainRect(el.getBoundingClientRect()) : null; }
+  function shrinkRect(r, s) {
+    if (!r) return null;
+    var w = Math.max(18, r.width * s), h = Math.max(20, r.height * s);
+    var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    return { left: cx - w / 2, top: cy - h / 2, width: w, height: h };
+  }
+
+  function snapshotAnimRects() {
+    var hand = {};
+    var handEl = $('hand');
+    if (handEl) handEl.querySelectorAll('.card').forEach(function (c) {
+      var id = c.getAttribute('data-hand');
+      var r = id ? plainRect(c.getBoundingClientRect()) : null;
+      if (id && r) hand[id] = r;
+    });
+    return {
+      hand: hand,
+      deck: rectOf($('deckPile')),
+      opp: rectOf($('oppHand')) || rectOf($('oppZone')),
+      myCap: rectOf($('myCaptured')),
+      oppCap: rectOf($('oppCaptured'))
+    };
+  }
+
+  function makeFlyClone(cardId, from, opts) {
+    var layer = $('flyLayer');
+    var floorEl = $('floor');
+    if (!layer || !floorEl || !from) return null;
+    var fr = floorEl.getBoundingClientRect();
+    var ox = fr.left + floorEl.clientLeft;
+    var oy = fr.top + floorEl.clientTop;
+    var el = document.createElement('div');
+    el.className = 'fly-card';
+    el.style.left = (from.left - ox) + 'px';
+    el.style.top = (from.top - oy) + 'px';
+    el.style.width = from.width + 'px';
+    el.style.height = from.height + 'px';
+    el.innerHTML = '<div class="fly-inner"><div class="fly-face fly-front">' + Cards.cardSvg(cardId) + '</div><div class="fly-face fly-back">' + Cards.cardBackSvg() + '</div></div>';
+    var inner = el.querySelector('.fly-inner');
+    if (opts && opts.flip) inner.style.transform = 'rotateY(180deg)';
+    layer.appendChild(el);
+    return { el: el, inner: inner };
+  }
+
+  function flyTo(clone, to, opts) {
+    opts = opts || {};
+    if (!clone || !to) return Promise.resolve();
+    var from = clone.el.getBoundingClientRect();
+    var dx = to.left - from.left;
+    var dy = to.top - from.top;
+    var sx = to.width / Math.max(1, from.width);
+    var sy = to.height / Math.max(1, from.height);
+    var dur = Math.max(40, opts.duration || 150);
+    var rot0 = opts.rot0 || 0;
+    var arc = opts.arc || 0;
+    var midS = (1 + (sx + sy) / 2) / 2;
+    var kf = arc ? [
+      { transform: 'translate(0px, 0px) rotate(' + rot0 + 'deg) scale(1, 1)' },
+      { transform: 'translate(' + (dx * 0.55).toFixed(1) + 'px, ' + (dy * 0.55 - arc).toFixed(1) + 'px) rotate(' + (rot0 * 0.35).toFixed(2) + 'deg) scale(' + midS.toFixed(3) + ', ' + midS.toFixed(3) + ')', offset: 0.55 },
+      { transform: 'translate(' + dx.toFixed(1) + 'px, ' + dy.toFixed(1) + 'px) rotate(0deg) scale(' + sx.toFixed(3) + ', ' + sy.toFixed(3) + ')' }
+    ] : [
+      { transform: 'translate(0px, 0px) rotate(' + rot0 + 'deg) scale(1, 1)' },
+      { transform: 'translate(' + dx.toFixed(1) + 'px, ' + dy.toFixed(1) + 'px) rotate(0deg) scale(' + sx.toFixed(3) + ', ' + sy.toFixed(3) + ')' }
+    ];
+    var anim = null;
+    try { anim = clone.el.animate(kf, { duration: dur, easing: opts.easing || 'cubic-bezier(.35,.05,.4,1)', fill: 'forwards' }); } catch (e) { anim = null; }
+    if (clone.inner && opts.flip) {
+      try {
+        clone.inner.animate([{ transform: 'rotateY(180deg)' }, { transform: 'rotateY(0deg)' }], { duration: Math.max(90, dur * 0.8), easing: 'ease-out', fill: 'forwards' });
+      } catch (e2) { clone.inner.style.transform = 'rotateY(0deg)'; }
+    }
+    if (anim && anim.finished && anim.finished.then) return anim.finished.catch(function () {});
+    return sleep(dur);
+  }
+
+  function setStageDebug(stage, label, player) {
+    app.anim.stage = stage;
+    app.anim.label = label || '';
+    if (app.disp && player !== undefined && player !== null) {
+      var mine = Number(player) === Number(app.view.you);
+      app.disp.turnText = mine ? '내가 패를 내는 중…' : '상대가 패를 내는 중…';
+      app.disp.turnWait = !mine;
+    }
+  }
+
+  function applyStageMessage(stage) {
+    if (!stage || !stage.message) return;
+    app.tableMessage = stage.message;
+    app.log.unshift(stage.message);
+    if (app.log.length > 14) app.log.length = 14;
+  }
+
+  async function runPlaceStage(stage, prev, rects) {
+    app.disp.floor = stage.state.floor;
+    app.disp.captured = stage.state.captured;
+    app.disp.deck = stage.state.deck;
+    app.disp.pairTop = stage.pairTop || null;
+    app.disp.landed = null;
+    var hidden = {}; hidden[stage.card] = true;
+    app.disp.hiddenFloor = hidden;
+    setStageDebug(stage.flip ? 'draw-fly' : 'play-fly', stage.label, stage.player);
+    applyStageMessage(stage);
+    renderGame();
+    var cardEl = document.querySelector('#floor [data-card="' + stage.card + '"]');
+    var target = cardEl ? plainRect(cardEl.getBoundingClientRect()) : null;
+    if (!target) { app.disp.hiddenFloor = null; renderGame(); await sleep(stage.wait || 0); return; }
+    var fromRect;
+    if (stage.from === 'deck') fromRect = rects.deck || rectOf($('deckPile')) || target;
+    else if (stage.from === 'hand') fromRect = rects.hand[stage.card] || target;
+    else fromRect = rects.opp || target;
+    if (stage.from === 'deck') Sfx.flip();
+    var clone = makeFlyClone(stage.card, fromRect, { flip: !!stage.flip });
+    if (clone) {
+      await flyTo(clone, target, {
+        duration: stage.flip ? Plan.TIMING.DRAW_FLY : Plan.TIMING.PLAY_FLY,
+        flip: !!stage.flip,
+        arc: stage.flip ? 7 : 16,
+        rot0: stage.flip ? 0 : (stage.from === 'hand' ? 8 : -6),
+        easing: stage.flip ? 'cubic-bezier(.25,.55,.4,1)' : 'cubic-bezier(.45,.02,.5,1)'
+      });
+      clone.el.remove();
+    }
+    app.disp.hiddenFloor = null;
+    app.disp.landed = stage.card;
+    setStageDebug(stage.flip ? 'draw-land' : 'play-land', stage.label, stage.player);
+    renderGame();
+    slotHit(stage.month);
+    Sfx.slap();
+    playSfxList(stage.sfx, ['slap']);
+    if (stage.result === 'bbuck') showFxBanner('뻑!', 'special', 780);
+    else if (stage.result === 'jjok') showFxBanner('쪽!', 'special', 780);
+    else if (stage.result === 'ddadak') showFxBanner('따닥!', 'special', 780);
+    else if (stage.result === 'bbuck_eat') showFxBanner('뻑 먹기!', 'special', 780);
+    await sleep(stage.wait || 0);
+    app.disp.landed = null;
+    renderGame();
+  }
+
+  async function runBonusStage(stage, prev, rects) {
+    app.disp.floor = stage.state.floor;
+    app.disp.captured = prev.captured;
+    app.disp.deck = stage.state.deck;
+    app.disp.pairTop = null;
+    app.disp.landed = null;
+    app.disp.hiddenFloor = null;
+    setStageDebug('bonus-fly', stage.label, stage.player);
+    applyStageMessage(stage);
+    renderGame();
+    var fromRect;
+    if (stage.from === 'deck') fromRect = rects.deck || rectOf($('deckPile'));
+    else if (stage.from === 'hand') fromRect = rects.hand[stage.card] || rects.myCap;
+    else fromRect = rects.opp || rects.oppCap;
+    var destEl = stage.player === app.view.you ? $('myCaptured') : $('oppCaptured');
+    var target = shrinkRect(rectOf(destEl) || rectOf($('floor')), 0.42);
+    if (stage.from === 'deck') Sfx.flip();
+    var clone = makeFlyClone(stage.card, fromRect, { flip: stage.from === 'deck' });
+    if (clone && target) {
+      await flyTo(clone, target, { duration: Plan.TIMING.BONUS_FLY, flip: stage.from === 'deck', arc: 8 });
+      clone.el.remove();
+    }
+    app.disp.captured = stage.state.captured;
+    setStageDebug('bonus-land', stage.label, stage.player);
+    renderGame();
+    Sfx.bonus();
+    capPop(destEl);
+    var pe = Cards.CARD_MAP[stage.card] ? Cards.CARD_MAP[stage.card].pe_value : 0;
+    showFxBanner('보너스! +' + pe + '피', 'special', 800);
+    await sleep(stage.wait || 0);
+  }
+
+  async function runBombStage(stage, prev, rects) {
+    app.disp.floor = stage.state.floor;
+    app.disp.captured = prev.captured;
+    app.disp.deck = stage.state.deck;
+    app.disp.pairTop = null;
+    app.disp.landed = null;
+    var hidden = {};
+    (stage.addCards || []).forEach(function (id) { hidden[id] = true; });
+    app.disp.hiddenFloor = hidden;
+    setStageDebug('bomb-fly', stage.label, stage.player);
+    applyStageMessage(stage);
+    renderGame();
+    Sfx.fan();
+    var jobs = [];
+    for (var i = 0; i < stage.addCards.length; i++) {
+      var id = stage.addCards[i];
+      var cel = document.querySelector('#floor [data-card="' + id + '"]');
+      var target = cel ? plainRect(cel.getBoundingClientRect()) : null;
+      var from = rects.hand[id] || rects.opp || target;
+      if (!target) continue;
+      var clone = makeFlyClone(id, from, { flip: false });
+      if (!clone) continue;
+      jobs.push(flyOneBomb(clone, target, i));
+      await sleep(Plan.TIMING.BOMB_STAGGER);
+    }
+    await Promise.all(jobs);
+    app.disp.hiddenFloor = null;
+    setStageDebug('bomb-land', stage.label, stage.player);
+    renderGame();
+    slotHit(stage.month);
+    Sfx.bomb();
+    showFxBanner('💥 폭탄!', 'go', 900);
+    await sleep(stage.wait || 0);
+  }
+  function flyOneBomb(clone, target, i) {
+    return flyTo(clone, target, { duration: Plan.TIMING.BOMB_FLY, rot0: (i % 2 ? -5 : 6), arc: 10, easing: 'cubic-bezier(.45,.02,.5,1)' }).then(function () {
+      clone.el.remove();
+      Sfx.slap();
+    });
+  }
+
+  async function runCaptureStage(stage, prev) {
+    var sources = [];
+    (stage.cards || []).forEach(function (id) {
+      var el = document.querySelector('#floor [data-card="' + id + '"]');
+      var r = el ? plainRect(el.getBoundingClientRect()) : null;
+      if (r) sources.push({ id: id, r: r });
+    });
+    app.disp.floor = stage.state.floor;
+    app.disp.captured = prev.captured;
+    app.disp.deck = stage.state.deck;
+    app.disp.pairTop = null;
+    app.disp.landed = null;
+    app.disp.hiddenFloor = null;
+    setStageDebug('sweep', stage.label || '쓰윽', stage.player);
+    if (stage.message) applyStageMessage(stage);
+    renderGame();
+    var destEl = stage.player === app.view.you ? $('myCaptured') : $('oppCaptured');
+    var target = shrinkRect(rectOf(destEl) || rectOf($('floor')), 0.34);
+    if (sources.length) Sfx.sweep();
+    var jobs = [];
+    sources.forEach(function (s, i) {
+      var clone = makeFlyClone(s.id, s.r, { flip: false });
+      if (!clone || !target) return;
+      jobs.push(flyTo(clone, target, { duration: Plan.TIMING.SWEEP_FLY, easing: 'cubic-bezier(.45,.05,.55,1)', rot0: (i % 2 ? -5 : 5) }).then(function () { clone.el.remove(); }));
+    });
+    if (jobs.length) await Promise.all(jobs);
+    app.disp.captured = stage.state.captured;
+    setStageDebug('sweep-done', stage.label || '쓰윽', stage.player);
+    renderGame();
+    if (destEl) capPop(destEl);
+    await sleep(stage.wait || 0);
+  }
+
+  async function runEventStage(stage, view) {
+    setStageDebug('event-' + (stage.evType || ''), stage.label || '', stage.player !== undefined ? stage.player : null);
+    if (stage.message) applyStageMessage(stage);
+    playSfxList(stage.sfx);
+    if (stage.evType === 'go') {
+      var isMe = Number(stage.player) === Number(view.you);
+      var n = stage.goCount || 1;
+      var other = 1 - view.you;
+      var oname = app.mode === 'ai' ? 'AI' : ((view.names && view.names[other]) || '상대');
+      showFxBanner(isMe ? ('🔥 ' + n + '고!!') : ('🔥 ' + oname + '가 ' + n + '고! 를 외쳤습니다!'), 'go', 1150);
+    } else if (stage.evType === 'shake') {
+      showFxBanner('🌀 ' + (stage.month || '') + '월 흔들기!', 'go', 820);
+    } else if (stage.evType === 'go_stop_prompt' || stage.evType === 'turn') {
+      if (app.disp) { app.disp.turnText = null; }
+    }
+    if (stage.wait) await sleep(stage.wait);
+  }
+
+  async function runAnimatedView(view, prev, events) {
+    var plan;
+    try { plan = Plan.buildPlan(prev, view, events); } catch (err) { plan = null; }
+    if (!plan || !plan.stages.length) { finishInstantView(view, (app.lastSeq || 0)); return; }
+    var gen = app.gen;
+    app.anim.active = true;
+    app.anim.token += 1;
+    var token = app.anim.token;
+    app.view = view;
+    app.viewMode = app.mode;
+    app.goStopPending = false;
+    if (app.screen !== 'game') showScreen('game');
+    layoutFloor();
+    var rects = snapshotAnimRects();
+    app.disp = {
+      floor: plan.pre.floor, captured: plan.pre.captured, deck: plan.pre.deck,
+      hiddenFloor: null, pairTop: null, landed: null, turnText: '패를 옮기는 중…', turnWait: false
+    };
+    setStageDebug('start', '');
+    renderGame();
+    var display = plan.pre;
+    try {
+      for (var i = 0; i < plan.stages.length; i++) {
+        if (gen !== app.gen || token !== app.anim.token) return;
+        var st = plan.stages[i];
+        if (st.kind === 'place') await runPlaceStage(st, display, rects);
+        else if (st.kind === 'bonus') await runBonusStage(st, display, rects);
+        else if (st.kind === 'bomb') await runBombStage(st, display, rects);
+        else if (st.kind === 'capture') await runCaptureStage(st, display);
+        else await runEventStage(st, view);
+        display = st.state;
+      }
+    } catch (err) {
+      /* 연출 중 예외가 나도 판은 계속 진행 */
+    }
+    if (gen !== app.gen || token !== app.anim.token) return;
+    app.anim.active = false;
+    app.disp = null;
+    app.anim.stage = null;
+    app.anim.label = '';
+    app.lastSeq = view.seq;
+    app.pendingCard = null;
+    var fl = $('flyLayer');
+    if (fl) fl.innerHTML = '';
+    renderPoints();
+    renderGame();
+    if (view.phase === 'round_over' && view.result) handleRoundOver(view);
+    if (app.mode === 'ai') scheduleAI();
+    flushPendingViews();
   }
 
   /* ------------------------------------------------------------ 결과 처리 */
   function handleRoundOver(view) {
     var result = view.result;
+    if (!result) return;
     var me = view.you;
     var key = view.round + '|' + result.reason + '|' + result.winner + '|' + result.final_points + '|' + result.base;
     if (app.countedKey === key) {
+      if (app.resultTimer) return;
+      if (!$('resultModal').classList.contains('is-hidden')) return;
       renderResult(view);
       return;
     }
     app.countedKey = key;
+    app.resultFor = key;
     var isNaegari = result.winner === null || result.winner === undefined;
     recordOutcome(me, result.winner, result.final_points || 0, isNaegari);
-    if (!isNaegari) {
-      if (result.winner === me) Sfx.win(); else Sfx.lose();
-    } else {
+    var nm = namesOf(view);
+    var won = !isNaegari && result.winner === me;
+    var delay = 0;
+    if (result.reason === 'stop') {
+      delay = 900;
+      if (won) showFxBanner('✋ 스톱! 승리!', 'win', 1300);
+      else showFxBanner('✋ ' + (app.mode === 'ai' ? 'AI' : (nm.oppName || '상대')) + ' 스톱!', 'stop', 1200);
       Sfx.stop();
+      setTimeout(function () {
+        if (app.view && app.view.phase === 'round_over' && app.view.result && app.view.result.reason === 'stop') {
+          if (won) Sfx.win(); else Sfx.lose();
+        }
+      }, 330);
+    } else if (result.reason === 'three_bbuck') {
+      showFxBanner('💥 쓰리뻑!', 'win', 1100);
+      Sfx.win();
+    } else if (isNaegari) {
+      Sfx.lose();
+    } else {
+      if (won) Sfx.win(); else Sfx.lose();
     }
-    renderResult(view);
+    clearTimeout(app.resultTimer);
+    app.resultTimer = null;
+    if (delay > 0) {
+      app.resultTimer = setTimeout(function () {
+        app.resultTimer = null;
+        if (app.view && app.view.phase === 'round_over') renderResult(app.view);
+      }, delay);
+    } else {
+      renderResult(view);
+    }
   }
 
   function renderResult(view) {
@@ -833,7 +1499,8 @@
   }
 
   function doAction(action) {
-    if (!app.view) return;
+    if (!app.view || app.anim.active) return;
+    if (action.type === 'go' || action.type === 'stop') app.goStopPending = true;
     if (app.mode === 'ai') localAction(action);
     else sendOnlineAction(action);
   }
@@ -843,6 +1510,7 @@
     preloadCards();
     endOnlineSession();
     app.gen += 1;
+    resetAnim();
     app.mode = 'ai';
     app.actionBusy = false;
     app.lastSeq = 0;
@@ -870,8 +1538,10 @@
     try {
       Engine.applyAction(app.localState, 0, action);
     } catch (err) {
+      app.goStopPending = false;
       Sfx.error();
       toast(err && err.message ? err.message : '할 수 없는 동작이에요.');
+      renderGame();
       return;
     }
     app.pendingCard = null;
@@ -881,6 +1551,7 @@
   function scheduleAI() {
     clearTimeout(app.aiTimer);
     if (app.mode !== 'ai' || !app.localState) return;
+    if (app.anim.active || app.pendingView) return;
     var st = app.localState;
     if (st.phase !== 'turn' && st.phase !== 'go_stop') return;
     if (Number(st.turn) !== 1) return;
@@ -954,6 +1625,9 @@
         endOnlineSession();
         app.mode = 'online';
         app.gen += 1;
+        resetAnim();
+        app.lastSeq = 0;
+        app.view = null; app.viewMode = null;
         app.room = { code: data.room_code, token: data.player_token, playerId: 0 };
         saveToken(data.room_code, data.player_token);
         app.lastSeq = 0;
@@ -989,6 +1663,8 @@
     endOnlineSession();
     app.mode = 'online';
     app.gen += 1;
+    resetAnim();
+    app.lastSeq = 0; app.view = null; app.viewMode = null;
     app.room = { code: code, token: stored || null, playerId: null };
     var payload = { name: name };
     if (stored) payload.token = stored;
@@ -1100,7 +1776,7 @@
 
   function sendOnlineAction(action) {
     if (app.actionBusy || app.mode !== 'online' || !app.room.code) return;
-    app.actionBusy = true;
+    app.actionBusy = true; app.goStopPending = true;
     var gen = app.gen;
     var payload = Object.assign({ token: app.room.token }, action);
     // 즉시 버튼 잠금 표시
@@ -1112,15 +1788,17 @@
           app.pendingCard = null;
           applyView(res.body.state);
         } else {
+          app.goStopPending = false;
           Sfx.error();
           toast((res.body && res.body.detail) || '동작을 보내지 못했어요.');
           // 최신 상태로 다시 맞춥니다
           apiFetch('/api/matgo/rooms/' + app.room.code + '?token=' + encodeURIComponent(app.room.token || ''), { method: 'GET' }, 8000)
-            .then(function (r2) { if (r2.ok && r2.body && r2.body.ok) applyView(r2.body.state); });
+            .then(function (r2) { if (r2.ok && r2.body && r2.body.ok) applyView(r2.body.state); else renderGame(); });
         }
       })
       .catch(function () {
         if (gen !== app.gen) return;
+        app.goStopPending = false;
         Sfx.error();
         toast('연결이 끊겼어요. 잠시 후 다시 시도해 주세요.');
       })
@@ -1134,6 +1812,7 @@
   /* ------------------------------------------------------------ 나가기 */
   function exitToHome() {
     app.gen += 1;
+    resetAnim();
     endOnlineSession();
     clearTimeout(app.aiTimer);
     app.mode = null;
@@ -1172,6 +1851,10 @@
     syncBigMonthUI();
     renderPoints();
     renderRecords();
+
+    // 고정 슬롯 바닥판(1~12월 12칸 + 더미) 만들고, CC0 효과음을 미리 받아 둡니다
+    buildFloorDom();
+    loadSounds();
 
     // 홈 히어로 카드 장식
     $('heroCard1').innerHTML = Cards.cardSvg('hw01_gwang');
@@ -1246,9 +1929,20 @@
     $('btnCloseScore').addEventListener('click', closeSheet);
     $('sheetBackdrop').addEventListener('click', closeSheet);
 
-    // 게임 버튼들
-    $('btnGo').addEventListener('click', function () { doAction({ type: 'go' }); });
-    $('btnStop').addEventListener('click', function () { doAction({ type: 'stop' }); });
+    // 게임 버튼들 — 고/스톱 선택 카드의 큰 버튼
+    $('btnGoBig').addEventListener('click', function () {
+      unlockAudio();
+      if (app.anim.active || app.actionBusy) return;
+      Sfx.go();
+      doAction({ type: 'go' });
+      renderGame();
+    });
+    $('btnStopBig').addEventListener('click', function () {
+      unlockAudio();
+      if (app.anim.active || app.actionBusy) return;
+      doAction({ type: 'stop' });
+      renderGame();
+    });
     $('btnExitGame').addEventListener('click', exitToHome);
     $('btnGiveUp').addEventListener('click', exitToHome);
 
@@ -1292,13 +1986,27 @@
     });
     $('btnCancelRoom').addEventListener('click', function () { exitToHome(); toast('방을 나왔어요.'); });
 
-    // 화면 크기가 바뀌면(회전·주소창 접힘) 바닥 패 크기를 다시 맞춥니다
+    // 화면 크기가 바뀌면(회전·주소창 접힘) 고정 바닥판 크기만 다시 맞춘다(칸 수는 그대로)
     window.addEventListener('resize', function () {
-      if (app.screen === 'game') fitFloor();
+      if (app.screen === 'game') { layoutFloor(); renderGame(); }
     });
     if (window.visualViewport) window.visualViewport.addEventListener('resize', function () {
-      if (app.screen === 'game') fitFloor();
+      if (app.screen === 'game') layoutFloor();
     });
+    if (typeof ResizeObserver !== 'undefined' && $('floor')) {
+      try {
+        var lastFloorBox = '';
+        new ResizeObserver(function () {
+          if (app.screen !== 'game') return;
+          var f = $('floor');
+          var box = f.clientWidth + 'x' + f.clientHeight;
+          if (box === lastFloorBox) return;
+          lastFloorBox = box;
+          layoutFloor();
+          if (app.view) renderGame();
+        }).observe($('floor'));
+      } catch (e) { /* */ }
+    }
 
     // 키보드
     document.addEventListener('keydown', function (e) {
@@ -1308,11 +2016,48 @@
       }
     });
 
-    // 첫 사용자 동작에서 오디오 깨우기
-    document.addEventListener('pointerdown', function unlock() {
-      audioCtx();
-      document.removeEventListener('pointerdown', unlock);
-    }, { once: true });
+    // 첫 사용자 동작에서 오디오 잠금 해제(iOS·모바일) + 효과음 미리 받기
+    document.addEventListener('pointerdown', function () {
+      unlockAudio();
+    }, { passive: true });
+
+    // 검증용 디버그 훅(테스트에서 연출 단계·효과음을 확인)
+    window.__matgoDebug = {
+      stage: function () { return app.anim.stage; },
+      label: function () { return app.anim.label; },
+      animating: function () { return !!app.anim.active; },
+      lastSfx: function () { return app.lastSfx; },
+      sfxCount: function () { return app.sfxCount || 0; },
+      soundsLoaded: function () { return Object.keys(soundBuffers).length; },
+      soundFiles: function () { return Object.keys(SOUND_FILES).length; },
+      floorMode: function () { return app.floorMode; },
+      slotIds: function () { return Object.keys(app.slotEls || {}).length; },
+      goStopShown: function () { return $('goStopOverlay') && !$('goStopOverlay').classList.contains('is-hidden'); },
+      bannerText: function () { return ($('fxBanner') && !$('fxBanner').classList.contains('is-hidden')) ? $('fxBannerText').textContent : ''; },
+      state: function () { return app.view ? { phase: app.view.phase, turn: app.view.turn, round: app.view.round, seq: app.view.seq } : null; },
+      scores: function () {
+        if (!app.view) return null;
+        var you = app.view.you;
+        var me = app.view.scores[String(you)] || {};
+        var op = app.view.scores[String(1 - you)] || {};
+        return { me: me.display_total, opp: op.display_total, myTotal: me.total, myLines: (me.lines || []).map(function (l) { return l.label + ' +' + l.points; }), goCount: me.go_count || 0 };
+      },
+      /* 검증용: 로컬 AI 대전의 먹은 패를 바꿔 고/스톱 상황을 만든다 */
+      rig: function (capturedByPlayer) {
+        if (app.mode !== 'ai' || !app.localState) return false;
+        try {
+          ['0', '1'].forEach(function (p) {
+            var c = capturedByPlayer && capturedByPlayer[p];
+            if (!c) return;
+            ['gwang', 'yeolkkeut', 'tti', 'pi'].forEach(function (k) {
+              if (c[k]) app.localState.captured[Number(p)][k] = c[k].slice();
+            });
+          });
+          syncLocalView();
+          return true;
+        } catch (e) { return false; }
+      }
+    };
 
     // 초대 링크(?room=XXXX)로 들어오면 바로 입장
     try {

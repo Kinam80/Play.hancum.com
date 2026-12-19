@@ -419,6 +419,7 @@ body.in-game { overflow: hidden; height: 100vh; height: 100dvh; }
 .mini-piles .pile-more { font-size: 10px; color: #8a5a00; font-weight: 900; }
 
 .table-zone {
+  position: relative;
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
@@ -438,40 +439,201 @@ body.in-game { overflow: hidden; height: 100vh; height: 100dvh; }
 .turn-chip { background: #e8f3e6; color: #1b5e20; border-radius: 99px; padding: 2px 10px; line-height: 1.3; }
 .turn-chip.is-wait { background: #fdeaea; color: #9d332e; }
 
+/* ------------------------------------------------------------ 고정 슬롯 바닥판
+   1~12월 = 12개 고정 슬롯(달마다 제자리) + 오른쪽 고정 더미(패 뒷면 스택).
+   패 수가 늘고 줄어도 다른 슬롯의 패는 절대 움직이지 않는다. 카드 크기는 바닥판 크기로만 정한다. */
 .floor {
+  position: relative;
   flex: 1 1 auto;
   min-height: 0;
-  overflow: hidden;
-  display: grid;
-  grid-template-columns: repeat(var(--cols, 4), var(--fw, 60px));
+  width: 100%;
+  display: flex;
+  align-items: center;
   justify-content: center;
-  align-content: center;
-  gap: var(--floor-gap, 5px);
-  padding: 5px;
+  padding: 4px;
   border-radius: 12px;
-  background: radial-gradient(circle at 50% 30%, #2c7657 0%, #1b523c 70%, #164433 100%);
+  background:
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, .025) 0 2px, transparent 2px 4px),
+    radial-gradient(circle at 50% 30%, #2c7657 0%, #1b523c 70%, #164433 100%);
   border: 3px solid #8a6a44;
   box-shadow: inset 0 4px 16px rgba(0, 0, 0, .38);
+  --fw: 56px;
+  --fh: 91px;
+  --cols: 5;
+  --rows: 3;
+  --cg: 4px;
+  --rg: 4px;
 }
-.floor .card { width: var(--fw, 60px); }
-.floor .floor-empty { grid-column: 1 / -1; color: #cfe8d8; font-size: 13px; font-weight: 700; padding: 24px 0; text-align: center; }
+.floor-grid {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), var(--fw));
+  grid-template-rows: repeat(var(--rows), var(--fh));
+  column-gap: var(--cg);
+  row-gap: var(--rg);
+  justify-content: center;
+  align-content: center;
+}
+.slot {
+  position: relative;
+  width: var(--fw);
+  height: var(--fh);
+  border-radius: 7px;
+  box-shadow: inset 0 0 0 1px rgba(255, 240, 200, .09);
+  background: rgba(0, 0, 0, .07);
+}
+.slot .slot-ghost {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(var(--fw) * .44);
+  font-weight: 900;
+  color: rgba(255, 240, 200, .16);
+  pointer-events: none;
+  user-select: none;
+}
+.slot[data-count="0"] .slot-ghost { display: flex; }
+.slot .card {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  z-index: calc(var(--i, 0) + 1);
+  box-shadow: 0 1px 3px rgba(20, 10, 0, .35);
+  /* 같은 달 패가 여러 장이면 같은 슬롯 안에서 조금씩 어긋나게 겹쳐 쌓인다 */
+  transform: translate(calc(var(--i, 0) * 4.5%), calc(var(--i, 0) * 3%)) rotate(calc(var(--i, 0) * 1.1deg));
+}
+/* 바닥 슬롯 카드는 작아도 월 번호·족보 글자가 읽히게 보조 표시를 조금 키운다 */
+.slot .card .m-badge, .slot .card .m-num { transform-box: view-box; transform-origin: 17px 17px; transform: scale(1.22); }
+.slot .card .kind-chip-t { font-size: 11.6px; }
+#app.big-month .slot .card .m-badge,
+#app.big-month .slot .card .m-num { transform: scale(1.55); }
+.slot .card.is-flying { visibility: hidden; }
+/* 맞아서 겹친 맨 위 패 — 두 장이 살짝 어긋나 겹친 모습이 확 보이게 */
+.slot .card.is-pair-top {
+  z-index: 8;
+  transform: translate(26%, 7%) rotate(8deg) scale(1.02);
+  box-shadow: 0 3px 10px rgba(20, 10, 0, .5), 0 0 0 2px rgba(255, 213, 79, .9);
+}
+/* 착지 순간의 짧은 임팩트 — 눌림+빛남 */
+.slot .card.is-landed { box-shadow: 0 0 0 3px #ffd54f, 0 0 16px 5px rgba(255, 213, 79, .7); }
+.slot .card.is-landed svg { animation: card-impact .3s cubic-bezier(.2, .8, .3, 1); }
+.slot.is-hit::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border-radius: 10px;
+  border: 3px solid rgba(255, 228, 140, .95);
+  pointer-events: none;
+  animation: slot-hit .34s ease-out forwards;
+}
+
+/* 중앙(오른쪽) 더미 — 화투 뒷면이 겹겹이 쌓인 고정 패 스택 */
+.deck-pile {
+  position: relative;
+  width: var(--fw);
+  height: var(--fh);
+  z-index: 2;
+  justify-self: center;
+  align-self: center;
+}
+.deck-pile .deck-layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 8px;
+  background: #7b1d1d;
+  border: 2px solid #f0c36a;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .35);
+}
+.deck-pile .deck-layer:nth-child(1) { transform: translate(4.5%, 4.5%); }
+.deck-pile .deck-layer:nth-child(2) { transform: translate(3%, 3%); }
+.deck-pile .deck-layer:nth-child(3) { transform: translate(1.5%, 1.5%); }
+.deck-pile .deck-layer:nth-child(4) { transform: translate(0, 0); }
+.deck-pile .deck-top {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 2px 7px rgba(0, 0, 0, .45);
+}
+.deck-pile .deck-top svg { display: block; width: 100%; height: 100%; }
+.deck-pile .deck-count {
+  position: absolute;
+  left: 50%;
+  bottom: 7%;
+  transform: translateX(-50%);
+  background: #f6d27a;
+  color: #6b3a00;
+  border: 1.5px solid #b8860b;
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 1.45;
+  padding: 0 7px;
+  border-radius: 99px;
+  white-space: nowrap;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .35);
+}
+.deck-pile.is-empty .deck-top { filter: grayscale(.55) brightness(.72); }
+.deck-pile.is-shaking { animation: deck-wiggle .28s ease; }
+
+/* 날아가는 패 클론을 얹는 레이어 (바닥 위 절대 좌표) */
+.fly-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  pointer-events: none;
+  overflow: visible;
+}
+.fly-card {
+  position: absolute;
+  z-index: 30;
+  pointer-events: none;
+  perspective: 640px;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+.fly-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+}
+.fly-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 5px 12px rgba(30, 15, 5, .45);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.fly-face svg { display: block; width: 100%; height: 100%; }
+.fly-back { transform: rotateY(180deg); }
+
 .card.is-matchable {
   cursor: pointer;
   outline: 3px solid #ffd54f;
   outline-offset: 1px;
   animation: match-glow 1s ease-in-out infinite;
-  z-index: 2;
+  z-index: 9;
 }
 .card.is-selected { outline: 3px solid #ffd54f; outline-offset: 2px; transform: translateY(-8px); transition: transform .12s ease; }
 .card.is-recent { animation: recent-pop .5s ease; }
-.card.is-dim { opacity: .5; }
+.card.is-dim { opacity: .45; }
 
 .table-message {
   flex: none;
-  min-height: 32px;
-  max-height: 54px;
+  height: 38px;
   margin-top: 4px;
-  padding: 3px 8px;
+  padding: 2px 8px;
   border-radius: 10px;
   background: #fff7e6;
   border: 1px solid #e2cdaa;
@@ -482,21 +644,106 @@ body.in-game { overflow: hidden; height: 100vh; height: 100dvh; }
   font-size: 12.5px;
   font-weight: 800;
   color: #5a2a1a;
-  line-height: 1.2;
+  line-height: 1.22;
   overflow: hidden;
 }
-.table-message.is-big { background: #fff1c9; border-color: #e0b44a; color: #8a1f1f; font-size: 13.2px; }
+.table-message.is-big { background: #fff1c9; border-color: #e0b44a; color: #8a1f1f; font-size: 13px; }
 
-.me-zone { flex: none; display: flex; flex-direction: column; padding: 4px 8px 4px; }
-.action-bar { flex: none; display: flex; flex-direction: column; gap: 4px; margin-bottom: 4px; }
-.extra-actions { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 5px; justify-content: center; scrollbar-width: none; }
+/* 고/스톱 선택 카드 — 바닥판 위에 뜨는 큰 오버레이(레이아웃 높이를 바꾸지 않는다) */
+.gostop-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 24;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  border-radius: 11px;
+  background: radial-gradient(circle at 50% 45%, rgba(35, 14, 2, .55), rgba(15, 6, 0, .74));
+  animation: gs-fade .16s ease;
+}
+.gs-card {
+  width: min(100%, 430px);
+  max-height: 100%;
+  overflow: auto;
+  background: linear-gradient(180deg, #fffaf0, #fdeed2);
+  border: 2.5px solid #d9a640;
+  border-radius: 18px;
+  padding: 9px 12px 11px;
+  text-align: center;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, .45), inset 0 0 0 2px rgba(255, 255, 255, .6);
+  animation: gs-pop .28s cubic-bezier(.2, 1.35, .4, 1);
+}
+.gs-head { display: flex; align-items: center; justify-content: center; gap: 7px; }
+.gs-emoji { font-size: 21px; line-height: 1; }
+.gs-title { margin: 0; font-size: 20px; font-weight: 900; color: #8a1f1f; letter-spacing: -.5px; }
+.gs-score { font-size: 27px; font-weight: 900; color: #b71c1c; margin-left: 4px; }
+.gs-lines { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; margin: 6px 0 5px; }
+.gs-chip {
+  background: #fff1c9;
+  border: 1.5px solid #e0b44a;
+  color: #7a3a00;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 99px;
+  white-space: nowrap;
+}
+.gs-chip.gs-bonus { background: #ffe0d2; border-color: #e07a4a; color: #8a2a00; }
+.gs-meta { display: flex; justify-content: center; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12.5px; font-weight: 800; color: #5a4034; margin-bottom: 8px; }
+.gs-opp { background: #f3e7cf; border-radius: 99px; padding: 1px 9px; white-space: nowrap; }
+.gs-goinfo { color: #9d332e; }
+.gs-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.gs-btns.is-single { grid-template-columns: 1fr; }
+.gs-btn { min-height: 58px; font-size: 19px; font-weight: 900; border-radius: 16px; padding: 6px 8px; }
+.gs-btn.go { background: linear-gradient(180deg, #ff7043, #d84315); border-color: #a3310c; color: #fff; box-shadow: 0 4px 0 #8e2a08; }
+.gs-btn.stop { background: linear-gradient(180deg, #43a047, #2e7d32); border-color: #1b5e20; color: #fff; box-shadow: 0 4px 0 #164a1a; }
+.gs-note { margin: 6px 0 0; font-size: 11.5px; font-weight: 700; color: #7a6650; line-height: 1.35; }
+
+/* 고!·스톱!·쪽! 같은 순간을 화면 가운데 크게 띄우는 배너 */
+.fx-banner {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 26;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 8px;
+}
+.fx-banner span {
+  display: inline-block;
+  padding: 8px 18px;
+  border-radius: 16px;
+  font-size: clamp(30px, 8vw, 42px);
+  font-weight: 900;
+  letter-spacing: -.5px;
+  color: #fff8ec;
+  background: linear-gradient(180deg, #d84315, #a3310c);
+  border: 2.5px solid #ffd54f;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, .45), 0 0 0 3px rgba(255, 213, 79, .25);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, .3);
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fx-banner.is-long span { white-space: normal; font-size: clamp(16px, 4.6vw, 24px); line-height: 1.25; text-align: center; }
+.fx-banner.fx-go span { background: linear-gradient(180deg, #ff6f00, #c43c00); }
+.fx-banner.fx-win span, .fx-banner.fx-stop span { background: linear-gradient(180deg, #2e7d32, #1b5e20); }
+.fx-banner.is-show span { animation: fx-pop .95s cubic-bezier(.2, 1.4, .35, 1) both; }
+
+.me-zone { flex: none; display: flex; flex-direction: column; padding: 4px 8px 4px; position: relative; }
+/* 흔들기·폭탄 버튼은 높이에 영향을 주지 않게 바닥판 아래에 떠 있게 */
+.action-bar { position: absolute; left: 8px; right: 8px; bottom: calc(100% + 2px); z-index: 20; pointer-events: none; }
+.extra-actions { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 5px; justify-content: center; scrollbar-width: none; pointer-events: auto; }
 .extra-actions::-webkit-scrollbar { display: none; }
-.extra-actions .btn { flex: none; min-height: 38px; padding: 6px 12px; font-size: 13.5px; background: #5e35b1; border-color: #4527a0; color: #fff; }
+.extra-actions .btn { flex: none; min-height: 38px; padding: 6px 12px; font-size: 13.5px; background: #5e35b1; border-color: #4527a0; color: #fff; box-shadow: 0 3px 8px rgba(0, 0, 0, .3); }
 .extra-actions .btn.bomb-btn { background: #c62828; border-color: #8e0000; }
-.gostop-bar { display: flex; gap: 8px; }
-.gostop-bar .btn { flex: 1; min-height: 50px; font-size: 18px; }
 .extra-actions:empty { display: none; }
-.action-bar:has(.extra-actions:empty):has(.gostop-bar.is-hidden) { display: none; }
 
 .me-zone .mini-piles { margin-top: 3px; }
 
@@ -698,6 +945,46 @@ body.in-game { overflow: hidden; height: 100vh; height: 100dvh; }
   60% { transform: scale(1.06) translateY(0); }
   100% { transform: scale(1); box-shadow: 0 2px 5px rgba(40, 20, 5, .28); }
 }
+@keyframes card-impact {
+  0% { transform: scale(1.18); filter: brightness(1.4) saturate(1.15); }
+  55% { transform: scale(.96); filter: brightness(1.08); }
+  100% { transform: scale(1); filter: brightness(1); }
+}
+@keyframes slot-hit {
+  0% { opacity: 1; transform: scale(.84); }
+  100% { opacity: 0; transform: scale(1.2); }
+}
+@keyframes deck-wiggle {
+  0%, 100% { transform: translateY(0); }
+  35% { transform: translateY(-4px) rotate(-1.5deg); }
+  70% { transform: translateY(1px) rotate(1deg); }
+}
+@keyframes gs-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes gs-pop {
+  0% { transform: scale(.72) translateY(8px); opacity: .4; }
+  70% { transform: scale(1.04) translateY(0); opacity: 1; }
+  100% { transform: scale(1); }
+}
+@keyframes fx-pop {
+  0% { transform: scale(.4) rotate(-6deg); opacity: 0; }
+  14% { transform: scale(1.14) rotate(2deg); opacity: 1; }
+  26% { transform: scale(1) rotate(0); }
+  76% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.08) translateY(-10px); }
+}
+@keyframes cap-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.05); }
+  100% { transform: scale(1); }
+}
+
+/* 먹은 패가 도착했을 때 살짝 튀는 표시 */
+.mini-piles.cap-pop { animation: cap-pop .25s ease; }
+/* 내 먹은 패 줄은 한 줄 고정 — 판 도중 높이가 변해 바닥판이 출렁이지 않게 */
+.me-zone .mini-piles { flex-wrap: nowrap; overflow: hidden; height: 25px; align-items: center; }
+.opp-zone .mini-piles { flex-wrap: nowrap; overflow: hidden; align-items: center; }
+.opp-zone .mini-piles.is-compact .pile-cards { display: none; }
+.opp-zone .mini-piles.is-compact .pile { padding: 1px 6px; }
 
 /* ============================================================ 반응형 */
 @media (max-width: 359px) {
@@ -718,8 +1005,8 @@ body.in-game { overflow: hidden; height: 100vh; height: 100dvh; }
   .board { gap: 4px; padding-top: 4px; padding-bottom: 4px; }
   .play-col { gap: 4px; }
   .player-zone { padding-top: 4px; padding-bottom: 4px; }
-  .table-message { min-height: 26px; max-height: 46px; font-size: 11.3px; padding: 2px 7px; margin-top: 3px; }
-  .table-message.is-big { font-size: 11.8px; }
+  .table-message { height: 30px; font-size: 11px; margin-top: 3px; padding: 1px 7px; }
+  .table-message.is-big { font-size: 11.5px; }
   .hand { --hand-gap: 3px; }
   .hand-hint { font-size: 10.5px; }
   .opp-detail { min-height: 22px; }
@@ -728,6 +1015,19 @@ body.in-game { overflow: hidden; height: 100vh; height: 100dvh; }
   .mini-piles .pile-cards .card { width: 13px; }
   .mini-piles { min-height: 24px; }
   .me-zone .mini-piles { margin-top: 2px; }
+}
+
+/* 좀 낮은 폰 — 고/스톱 선택 카드를 더 아담하게(바닥판 안에 다 들어오게) */
+@media (max-width: 899px) and (max-height: 740px) {
+  .gostop-overlay { padding: 4px; }
+  .gs-card { padding: 6px 9px 7px; }
+  .gs-title { font-size: 17px; }
+  .gs-score { font-size: 22px; }
+  .gs-btn { min-height: 46px; font-size: 16px; }
+  .gs-note { display: none; }
+  .gs-lines { margin: 3px 0; }
+  .gs-meta { margin-bottom: 5px; font-size: 11.5px; }
+  .gs-chip { font-size: 11px; padding: 1px 6px; }
 }
 
 /* 태블릿·데스크톱: 오른쪽 점수판이 화면 안에 함께 있고, 넓으면 손패가 한 줄 10장 */
@@ -760,17 +1060,22 @@ body.in-game { overflow: hidden; height: 100vh; height: 100dvh; }
   .side-close { display: none; }
   .sheet-backdrop { display: none !important; }
   #btnToggleScore { display: none; }
-  .hand { --hand-gap: 5px; max-width: 470px; margin: 0 auto; width: 100%; }
-  .floor { --floor-gap: 8px; }
+  .hand { --hand-gap: 5px; max-width: none; margin: 0 auto; width: 100%; flex-wrap: nowrap; }
+  .hand .card { flex: 0 1 88px; width: 88px; min-width: 0; }
   .opp-hand .card { width: 19px; }
   .mini-piles .pile-cards .card { width: 18px; }
+  /* 상대·내 먹은 패 줄 높이 고정 — 카드가 생겨도 바닥판이 출렁이지 않게 */
+  .opp-detail { height: 32px; align-items: center; }
+  .opp-hand { height: 100%; }
+  .opp-zone .mini-piles { height: 100%; }
+  .me-zone .mini-piles { height: 32px; }
   .hero-title { font-size: 56px; }
   .hero-card { width: 84px; }
   .home-main { max-width: 680px; }
 }
 
+/* 아주 넓은 화면에서는 손패 한 줄에 10장(위 ≥900 규칙과 같은 모양 유지) */
 @media (min-width: 1000px) {
-  .hand { flex-wrap: nowrap; justify-content: center; max-width: none; }
   .hand .card { flex: 0 1 88px; width: 88px; }
 }
 
