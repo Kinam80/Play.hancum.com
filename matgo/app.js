@@ -256,7 +256,8 @@
     app.screen = name;
     $('screenHome').classList.toggle('is-hidden', name !== 'home');
     $('screenGame').classList.toggle('is-hidden', name !== 'game');
-    window.scrollTo(0, 0);
+    document.body.classList.toggle('in-game', name === 'game');
+    if (name !== 'game') window.scrollTo(0, 0);
   }
 
   /* ------------------------------------------------------------ 카드 HTML */
@@ -271,17 +272,59 @@
 
   function renderCaptured(el, captured) {
     var html = '';
-    var any = false;
+    var groups = [];
     PILE_ORDER.forEach(function (group) {
       var ids = (captured && captured[group]) || [];
-      if (!ids.length) return;
-      any = true;
-      var shown = ids.slice(0, 12).map(function (id) { return cardHtml(id, 'mini'); }).join('');
-      var more = ids.length > 12 ? '<span class="pile-more">+' + (ids.length - 12) + '</span>' : '';
+      if (ids.length) groups.push([group, ids]);
+    });
+    // 한 줄에 다 보이도록: 폰에서는 종류가 4가지면 미니 패를 2장씩만 줄여 보여 줍니다
+    var vw = window.innerWidth || 390;
+    var maxShow = vw >= 900 ? 10 : (groups.length >= 4 ? 2 : (vw >= 360 ? 3 : 2));
+    groups.forEach(function (pair) {
+      var group = pair[0], ids = pair[1];
+      var shown = ids.slice(0, maxShow).map(function (id) { return cardHtml(id, 'mini'); }).join('');
+      var more = ids.length > maxShow ? '<span class="pile-more">+' + (ids.length - maxShow) + '</span>' : '';
       html += '<div class="pile"><span class="pile-k">' + PILE_LABELS[group] + ' ' + ids.length + '</span><span class="pile-cards">' + shown + more + '</span></div>';
     });
-    if (!any) html = '<span class="pile-empty">아직 먹은 패가 없어요</span>';
+    if (!groups.length) html = '<span class="pile-empty">아직 먹은 패가 없어요</span>';
     el.innerHTML = html;
+  }
+
+  /* ------------------------------------------------------------ 한 화면 고정: 바닥 패를 남은 칸에 맞게 줄여 배치 */
+  function fitFloor() {
+    var el = $('floor');
+    if (!el) return;
+    var cards = el.querySelectorAll('.card');
+    if (!cards.length) {
+      el.style.removeProperty('--fw');
+      el.style.removeProperty('--cols');
+      return;
+    }
+    var cs = window.getComputedStyle(el);
+    var padL = parseFloat(cs.paddingLeft) || 0, padR = parseFloat(cs.paddingRight) || 0;
+    var padT = parseFloat(cs.paddingTop) || 0, padB = parseFloat(cs.paddingBottom) || 0;
+    var gap = parseFloat(cs.columnGap) || 5;
+    var rowGap = parseFloat(cs.rowGap) || gap;
+    var W = el.clientWidth - padL - padR;
+    var H = el.clientHeight - padT - padB;
+    if (W <= 0 || H <= 0) return;
+    var n = cards.length;
+    var RATIO = 168.2 / 103.2;
+    var vw = window.innerWidth || 390;
+    var maxW = vw >= 900 ? 112 : (vw >= 600 ? 92 : 82);
+    var best = null;
+    for (var c = 1; c <= n; c++) {
+      var rows = Math.ceil(n / c);
+      var wW = (W - (c - 1) * gap) / c;
+      var wH = (H - (rows - 1) * rowGap) / (rows * RATIO);
+      var w = Math.min(wW, wH, maxW);
+      var rem = n % c || c;
+      var score = w + (rem === c ? 2 : 0) + (rem >= c - 1 ? 0.4 : 0) - rows * 0.01;
+      if (!best || score > best.score) best = { c: c, w: w, score: score };
+    }
+    var cw = Math.max(22, Math.floor(best.w * 10) / 10);
+    el.style.setProperty('--cols', String(best.c));
+    el.style.setProperty('--fw', cw + 'px');
   }
 
   /* ------------------------------------------------------------ 이벤트 처리 */
@@ -520,6 +563,7 @@
 
     renderScorePanel(view);
     renderLiveCalc(view);
+    fitFloor();
   }
 
   function escapeHtml(s) {
@@ -1233,6 +1277,14 @@
       }
     });
     $('btnCancelRoom').addEventListener('click', function () { exitToHome(); toast('방을 나왔어요.'); });
+
+    // 화면 크기가 바뀌면(회전·주소창 접힘) 바닥 패 크기를 다시 맞춥니다
+    window.addEventListener('resize', function () {
+      if (app.screen === 'game') fitFloor();
+    });
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', function () {
+      if (app.screen === 'game') fitFloor();
+    });
 
     // 키보드
     document.addEventListener('keydown', function (e) {
