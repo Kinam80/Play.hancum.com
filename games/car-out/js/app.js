@@ -1084,6 +1084,12 @@
     }
     if (elClearEyebrow) elClearEyebrow.textContent = modeEnd ? (nm ? 'MODE CLEAR' : 'ALL CLEAR') : 'PARKING CLEAR';
     elClearRecord.textContent = md.name + ' ' + S.n + '판 · 부딪힘 ' + S.bumps + '번 · 차 ' + S.stage.cars.length + '대 모두 탈출';
+    var chBtn = clearScrim.querySelector('[data-challenge]');
+    if (chBtn) {
+      chBtn.setAttribute('data-challenge-text',
+        '주차장 탈출 ' + md.name + ' ' + S.n + '판 · 별 ' + stars + '개 클리어! 차 ' + S.stage.cars.length +
+        '대 모두 탈출, 부딪힘 ' + S.bumps + '번. 내 기록 이길 수 있어?');
+    }
     btnNext.textContent = modeEnd ? (nm ? nm.name + ' 모드로' : '처음 판부터') : '다음 스테이지';
     clearScrim.hidden = false;
     renderSheet();

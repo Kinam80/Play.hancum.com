@@ -4,13 +4,24 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#dcebfd">
-<meta name="description" content="숫자를 따라 한 땀 한 땀 채우는 숫자 십자수 게임. 숫자별 실타래로 이어진 칸이 물결처럼 채워지고, 동물·꽃·음식·풍경 도안을 골라 완성합니다. 로그인 없이 바로 플레이하고 진행은 브라우저에 자동 저장됩니다.">
+<title>숫자 십자수 무료 게임 — 도안 300종·겨울 도안 31종 | Play.hancum</title>
+<meta name="description" content="숫자를 따라 한 땀 한 땀 채우는 무료 숫자 십자수 퍼즐. 숫자별 실타래로 이어진 칸이 물결처럼 채워지고, 동물·꽃·음식·사물·사람·풍경·탈것·우주 도안 300종과 12월 1~31일 하루에 하나씩 열리는 겨울 도안 31종, 모두 331종을 완성해 보세요. 로그인 없이 바로 플레이하고 진행은 브라우저에 자동 저장됩니다.">
+<link rel="canonical" href="https://play.hancum.com/games/cross-stitch/">
+<meta property="og:title" content="숫자 십자수 무료 게임 — 도안 300종·겨울 도안 31종">
+<meta property="og:description" content="숫자를 따라 한 땀 한 땀 채우는 십자수. 도안 331종을 로그인 없이 무료로 즐기고 진행은 자동 저장돼요.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://play.hancum.com/games/cross-stitch/">
+<meta property="og:site_name" content="Play.hancum">
+<meta property="og:locale" content="ko_KR">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="숫자 십자수 무료 게임 — 도안 300종·겨울 도안 31종">
+<meta name="twitter:description" content="숫자를 따라 한 땀 한 땀 채우는 십자수. 도안 331종을 로그인 없이 무료로 즐기고 진행은 자동 저장돼요.">
+<meta name="twitter:url" content="https://play.hancum.com/games/cross-stitch/">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<title>십자수 — 숫자로 놓는 한 땀</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23f7f1e6'/%3E%3Cpath d='M30 30 L70 70 M70 30 L30 70' stroke='%23c2453f' stroke-width='12' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="styles.css?v=20261213b">
-<link rel="stylesheet" href="../../invite.css?v=20261213a">
+<link rel="stylesheet" href="../../invite.css?v=20261220a">
 <link rel="stylesheet" href="../../exit.css?v=20261213a">
 </head>
 <body>
@@ -88,6 +99,11 @@
     <p>숫자를 누르면 이어진 같은 번호가 한 번에 채워져요.<br>한 색을 다 채우면 다음 실로 저절로 넘어갑니다.</p>
   </footer>
 
+  <section class="ph-seo-guide" aria-label="숫자 십자수 — 조작법과 특징">
+    <h2>숫자 십자수 — 조작법과 특징</h2>
+    <p>숫자 십자수는 도안의 숫자와 같은 번호의 실타래를 골라, 숫자가 적힌 칸을 톡톡 눌러 채우는 힐링 퍼즐입니다. 손가락으로 쓱 문지르면 지나간 칸이 차례로 채워지고, 한 번호의 실을 다 채우면 다음 실로 넘어갑니다. 동물·꽃·음식·사물·사람·풍경·탈것·우주 도안 300종과 12월 1~31일 하루에 하나씩 열리는 겨울 도안 31종, 모두 331종의 무료 도안을 즐길 수 있어요. 확대·축소와 화면 이동, 힌트, 다시 하기를 지원하며 중간까지 놓은 진행은 브라우저에 자동 저장됩니다. 설치도 로그인도 필요 없습니다. 완성한 작품은 목록에 완성 배지로 남아 언제든 다시 감상하거나 새로 시작할 수 있어요.</p>
+  </section>
+
   <div id="galleryToast" class="g-toast" role="status" aria-live="polite"></div>
 </main>
 
@@ -162,6 +178,10 @@
     <h2>완성!</h2>
     <p id="winName" class="win-name">—</p>
     <p id="winStats" class="win-stats">—</p>
+    <button id="btnWinChallenge" type="button" class="ph-challenge-btn" data-challenge="cross-stitch">
+      <span class="ph-ch-ico" aria-hidden="true">📣</span>
+      <span class="ph-ch-label">내 기록 도전장 공유하기</span>
+    </button>
     <div class="win-actions">
       <button id="btnNext" class="btn btn-primary">다음 도안 하기</button>
       <button id="btnWinGallery" class="btn btn-ghost">목록으로</button>
@@ -182,8 +202,8 @@
 </div>
 
 <script src="patterns.js?v=20261212s"></script>
-<script src="../../invite.js?v=20261213a"></script>
-<script src="app.js?v=20261212s"></script>
+<script src="../../invite.js?v=20261220a"></script>
+<script src="app.js?v=20261220a"></script>
 <script src="../../visits.js?v=20261215b" data-game="cross-stitch" defer></script>
 </body>
 </html>

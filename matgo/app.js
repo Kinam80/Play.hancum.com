@@ -1527,6 +1527,13 @@
       btnRematch.textContent = '🔄 한 판 더!';
       waitEl.classList.add('is-hidden');
     }
+    // 결과 화면 도전장 문구 — 이 판의 실제 점수 기록을 담는다
+    var chText;
+    if (isNaegari) chText = '치매예방 한판 맞고 나가리! 한 판 이길 수 있어?';
+    else if (won) chText = '치매예방 한판 맞고 ' + result.final_points + '점으로 이겼어요! 내 기록 이길 수 있어?';
+    else chText = '치매예방 한판 맞고 ' + result.final_points + '점 차로 아쉽게 졌어요! 너라면 이길 수 있어?';
+    var chBtn = $('btnResultChallenge');
+    if (chBtn) chBtn.setAttribute('data-challenge-text', chText);
     $('resultModal').classList.remove('is-hidden');
   }
 

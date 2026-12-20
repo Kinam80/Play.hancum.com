@@ -787,6 +787,12 @@
     }).join('');
     clearRecord.textContent = '화살표 ' + st.arrows.length + '개 · 부딪힘 ' + S.mistakes + '번';
     clearShape.textContent = modeOf().name + ' · ' + (APGen.SHAPE_NAME[st.shape] || '') + ' 모양';
+    var chBtn = clearScrim.querySelector('[data-challenge]');
+    if (chBtn) {
+      chBtn.setAttribute('data-challenge-text',
+        '화살표 퍼즐 ' + modeOf().name + ' ' + S.n + '번 스테이지 · 별 ' + stars + '개 클리어! 화살표 ' +
+        st.arrows.length + '개 · 부딪힘 ' + S.mistakes + '번. 내 기록 이길 수 있어?');
+    }
     btnNext.textContent = isModeEnd() ? (nm ? nm.name + ' 시작' : '처음부터') : '다음 스테이지';
     clearPraise();
     clearScrim.hidden = false;

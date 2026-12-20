@@ -743,3 +743,21 @@ canvas { display: block; }
   .hud { gap: 4px; padding-left: 8px; padding-right: 8px; }
   .hud-r { gap: 4px; }
 }
+
+/* ── 왕국 레벨 달성 결과 시트 · 퀘스트 화면 접기형 게임 안내 ── */
+.levelup-result { text-align: center; padding: 2px 0 10px; }
+.levelup-big { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 0 0 12px; }
+.levelup-big b {
+  font-size: 44px; line-height: 1; font-weight: 900; letter-spacing: -.04em;
+  color: #a8691c; text-shadow: 0 2px 0 rgba(255, 255, 255, .7);
+}
+.levelup-big span { font-size: 12px; font-weight: 800; color: #7a5f38; letter-spacing: -.02em; }
+.levelup-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-bottom: 4px; }
+.levelup-stats div {
+  padding: 9px 4px; border-radius: 13px;
+  background: rgba(120, 80, 30, .08); border: 1px solid rgba(120, 80, 30, .14);
+}
+.levelup-stats b { display: block; font-size: 14px; font-weight: 900; color: #3b2a18; }
+.levelup-stats span { display: block; margin-top: 2px; font-size: 9.5px; font-weight: 700; color: #7a5f38; }
+.levelup-result .ph-challenge-btn { margin: 12px 0 10px; }
+#scrQuest .ph-seo-guide { margin: 12px 10px 0; }

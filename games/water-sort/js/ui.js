@@ -1036,6 +1036,12 @@
         : (prev ? ('이전 기록 ' + prev.m + '수를 넘었어요!') : '첫 클리어!');
       renderClearStars(st);
       $('#btnNext').textContent = n >= TOTAL ? '목록' : '다음 스테이지';
+      var chBtn = document.querySelector('#clearScrim .clear-challenge');
+      if (chBtn) {
+        chBtn.setAttribute('data-challenge-text',
+          '컬러 워터 소트 스테이지 ' + n + ' · 별 ' + st + '개 클리어! 이동 ' + S.moves +
+          '번(기준 ' + S.stage.par + '번), 내 기록 이길 수 있어?');
+      }
       makeConfetti();
     } catch (e) { /* 연출이 실패해도 클리어 화면은 그대로 둔다 */ }
   }

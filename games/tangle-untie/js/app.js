@@ -1238,6 +1238,12 @@
     clearRecord.textContent = '실 ' + (S.ends.length >> 1) + '가닥 · ' + S.moves + '번 만에';
     clearShape.textContent = TUGen.MODES[TUGen.modeIndex(S.mode)].name + ' · ' +
       (TUGen.SHAPE_NAME[S.stage.shape] || '') + ' 모양';
+    var chBtn = clearScrim.querySelector('[data-challenge]');
+    if (chBtn) {
+      chBtn.setAttribute('data-challenge-text',
+        '꼬인 실 풀기 ' + TUGen.MODES[TUGen.modeIndex(S.mode)].name + ' ' + S.n + '번 스테이지 · 별 ' + stars +
+        '개 클리어! 실 ' + (S.ends.length >> 1) + '가닥을 ' + S.moves + '번 만에 풀었어요. 내 기록 이길 수 있어?');
+    }
     elPraise.textContent = isModeEnd()
       ? (nm ? TUGen.MODES[TUGen.modeIndex(S.mode)].name + ' 모드 완료! 다음은 ' + nm.name + ' 모드예요.'
             : '네 모드 모든 판을 다 풀었어요!')

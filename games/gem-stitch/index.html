@@ -4,12 +4,24 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#150f2b">
-<meta name="description" content="숫자대로 반짝이는 보석을 톡톡 박아 완성하는 보석 십자수(다이아몬드 페인팅) 게임. 꽃·동물·디저트·풍경·우주·보석 도안 66종을 로그인 없이 즐기세요.">
+<title>보석 십자수 무료 게임 — 다이아몬드 페인팅 도안 66종 | Play.hancum</title>
+<meta name="description" content="숫자대로 반짝이는 보석을 톡톡 박아 완성하는 무료 보석 십자수(다이아몬드 페인팅) 게임. 보석·꽃·동물·디저트·풍경·우주 도안 66종을 로그인 없이 즐기고, 한 색을 다 채우면 다음 보석으로 저절로 넘어갑니다. 진행 상황은 브라우저에 자동 저장됩니다.">
+<link rel="canonical" href="https://play.hancum.com/games/gem-stitch/">
+<meta property="og:title" content="보석 십자수 무료 게임 — 다이아몬드 페인팅 도안 66종">
+<meta property="og:description" content="숫자대로 톡톡, 반짝이는 보석을 박아 그림을 완성하는 다이아몬드 페인팅. 도안 66종을 로그인 없이 무료로 즐겨요.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://play.hancum.com/games/gem-stitch/">
+<meta property="og:site_name" content="Play.hancum">
+<meta property="og:locale" content="ko_KR">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="보석 십자수 무료 게임 — 다이아몬드 페인팅 도안 66종">
+<meta name="twitter:description" content="숫자대로 톡톡, 반짝이는 보석을 박아 그림을 완성하는 다이아몬드 페인팅. 도안 66종을 로그인 없이 무료로 즐겨요.">
+<meta name="twitter:url" content="https://play.hancum.com/games/gem-stitch/">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>보석 십자수 — 반짝이는 보석으로 그리는 그림</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23241a44'/%3E%3Cpath d='M50 18 L76 40 L50 84 L24 40 Z' fill='%23a78bfa'/%3E%3Cpath d='M50 18 L62 40 L50 84 L38 40 Z' fill='%23e9d5ff'/%3E%3Cpath d='M24 40 L76 40' stroke='%238b5cf6' stroke-width='3'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="styles.css?v=20261213g">
+<link rel="stylesheet" href="styles.css?v=20261220a">
+<link rel="stylesheet" href="../../invite.css?v=20261220a">
 <link rel="stylesheet" href="../../exit.css?v=20261213a">
 </head>
 <body>
@@ -68,6 +80,11 @@
     <p>번호 칸을 누르면 그 칸에 보석이 <b>똑</b> 박혀요. 손가락으로 쓱 문지르면 지나간 칸에 하나씩 차례로 박힙니다.<br>한 색을 다 채우면 다음 보석으로 저절로 넘어갑니다.</p>
   </footer>
 
+  <section class="ph-seo-guide" data-tone="dark" aria-label="보석 십자수 — 조작법과 특징">
+    <h2>보석 십자수 — 조작법과 특징</h2>
+    <p>보석 십자수는 숫자대로 반짝이는 보석을 톡톡 박아 그림을 완성하는 다이아몬드 페인팅 퍼즐입니다. 강조된 숫자 칸을 누르면 그 칸에 보석이 똑 박히고, 손가락으로 쓱 문지르면 지나간 칸에 하나씩 차례로 박힙니다. 한 색을 다 채우면 다음 보석으로 저절로 넘어가고, 완성하면 작품 전체에 별빛이 터져요. 보석·꽃·동물·디저트·풍경·우주 도안 66종을 8~31색 보석으로 즐길 수 있으며 확대·축소·힌트·다시 하기를 지원합니다. 진행 상황은 로그인 없이 브라우저에 자동 저장됩니다. 완성한 작품은 결과 화면에서 내 기록 도전장으로 친구에게 자랑할 수 있어요.</p>
+  </section>
+
   <div id="galleryToast" class="g-toast" role="status" aria-live="polite"></div>
 </main>
 
@@ -124,7 +141,10 @@
     <p id="winStats" class="win-stats">—</p>
     <div class="win-actions">
       <button id="btnNext" class="btn btn-primary">다음 도안 하기</button>
-      <button id="btnWinShare" class="btn btn-ghost">💌 친구에게 공유하기</button>
+      <button id="btnWinShare" type="button" class="ph-challenge-btn" data-challenge="gem-stitch">
+        <span class="ph-ch-ico" aria-hidden="true">📣</span>
+        <span class="ph-ch-label">내 기록 도전장 공유하기</span>
+      </button>
       <button id="btnWinGallery" class="btn btn-ghost">목록으로</button>
     </div>
   </div>
@@ -146,7 +166,8 @@
 <div id="shareToast" class="share-toast" role="status" aria-live="polite"></div>
 
 <script src="patterns.js?v=20261213f"></script>
-<script src="app.js?v=20261214d"></script>
+<script src="app.js?v=20261220a"></script>
+<script src="../../invite.js?v=20261220a"></script>
 <script src="../../visits.js?v=20261215b" data-game="gem-stitch" defer></script>
 </body>
 </html>

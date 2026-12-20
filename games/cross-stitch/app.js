@@ -2149,6 +2149,7 @@
       composite();
       el.winName.textContent = p.emoji + ' ' + p.name;
       el.winStats.textContent = p.total + '개의 한 땀을 모두 놓았어요';
+      setWinChallenge();
       setTimeout(function () { el.winOverlay.classList.remove('hidden'); }, 260);
     }
     window.scrollTo(0, 0);
@@ -3101,6 +3102,14 @@
     }
   }
 
+  /* 완성 화면의 도전장 문구 — 작품 이름과 놓은 한 땀 수를 담는다 */
+  function setWinChallenge() {
+    var b = document.getElementById('btnWinChallenge');
+    if (!b || !G || !G.p) return;
+    b.setAttribute('data-challenge-text',
+      '숫자 십자수 ' + G.p.name + ' 도안, ' + G.total + '칸을 한 땀 한 땀 다 완성했어요! 너도 완성해 볼래?');
+  }
+
   function onComplete() {
     if (G.completed) return;
     cancelIntro();
@@ -3124,6 +3133,7 @@
 
     el.winName.textContent = G.p.emoji + ' ' + G.p.name;
     el.winStats.textContent = G.total + '개의 한 땀을 모두 놓았어요';
+    setWinChallenge();
     setTimeout(function () {
       confettiBurst(colors, 130);
       playChime();

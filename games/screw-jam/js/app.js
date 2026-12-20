@@ -1151,6 +1151,12 @@
          (stars === 2 ? '깔끔하게 풀었어요' : '끝까지 풀었어요'));
     $('clearRecord').textContent = modeInfo(S.mode).name + ' 스테이지 ' + S.data.n + ' · 나사 ' +
       S.moves + '개 · 남은 되돌리기 ' + S.undoLeft + '번';
+    var chBtn = $('clearScrim').querySelector('[data-challenge]');
+    if (chBtn) {
+      chBtn.setAttribute('data-challenge-text',
+        '나사 풀기 ' + modeInfo(S.mode).name + ' ' + S.data.n + '번 스테이지 · 별 ' + stars +
+        '개 클리어! 나사 ' + S.moves + '개 풀기 · 남은 되돌리기 ' + S.undoLeft + '번. 내 기록 이길 수 있어?');
+    }
     $('btnNext').textContent = modeEnd ? (nextM ? nextM.name + ' 시작' : '처음부터 다시') : '다음 스테이지';
     $('clearScrim').hidden = false;
     SJSfx.win();

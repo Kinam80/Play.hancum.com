@@ -200,8 +200,138 @@
   word-break: keep-all;
 }
 
+/* ------------------------------- 도전장 공유 버튼 ------------------------------- */
+/* 결과·클리어 화면에서 그 판의 실제 기록을 담아 친구에게 보내는 눈에 띄는 버튼 */
+.ph-challenge-btn {
+  -webkit-appearance: none;
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  margin: 12px 0 10px;
+  padding: 13px 16px;
+  border: 0;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #ff9a3c 0%, #f4634b 46%, #d93a55 100%);
+  color: #fffaf2;
+  font-family: 'Pretendard', 'Pretendard Variable', 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif;
+  font-size: 14.5px;
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: -.03em;
+  text-align: center;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 9px 22px rgba(217, 58, 85, .34), inset 0 1px 0 rgba(255, 255, 255, .32);
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: transform .14s ease, box-shadow .18s ease, filter .18s ease;
+}
+.ph-challenge-btn .ph-ch-ico {
+  flex: none;
+  display: block;
+  font-size: 17px;
+  line-height: 1;
+  transform: translateY(-.5px);
+}
+.ph-challenge-btn .ph-ch-label {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ph-challenge-btn:hover { filter: brightness(1.04); box-shadow: 0 12px 26px rgba(217, 58, 85, .4), inset 0 1px 0 rgba(255, 255, 255, .32); }
+.ph-challenge-btn:active,
+.ph-challenge-btn.is-pressed { transform: scale(.96); box-shadow: 0 3px 10px rgba(217, 58, 85, .3); }
+.ph-challenge-btn:focus-visible { outline: 2px solid #7d2a26; outline-offset: 2px; }
+
+/* ------------------------------- SEO 안내 문구 ------------------------------- */
+/* 목록·스테이지 시트 아래에 붙는 조작법·규칙·특징 안내. 크롤러가 읽을 수 있게
+   항상 DOM 에 두고, 접기(details)로 모바일 놀이 화면을 가리지 않습니다. */
+.ph-seo-guide {
+  margin: 18px auto 0;
+  max-width: 960px;
+  padding: 18px 18px 16px;
+  border-radius: 18px;
+  background: rgba(255, 252, 244, .86);
+  border: 1px solid rgba(90, 68, 48, .12);
+  color: #4a4038;
+  font-family: 'Pretendard', 'Pretendard Variable', 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif;
+  font-size: 13px;
+  line-height: 1.72;
+  letter-spacing: -.01em;
+  text-align: left;
+  -webkit-user-select: text;
+  user-select: text;
+  box-shadow: 0 6px 18px rgba(90, 68, 48, .06);
+}
+.ph-seo-guide h2 {
+  margin: 0 0 8px;
+  font-size: 15.5px;
+  font-weight: 900;
+  letter-spacing: -.02em;
+  color: #3b2e22;
+}
+.ph-seo-guide p { margin: 0; }
+.ph-seo-guide[data-tone="dark"] {
+  background: rgba(255, 255, 255, .055);
+  border-color: rgba(255, 255, 255, .14);
+  color: rgba(255, 248, 235, .8);
+  box-shadow: none;
+}
+.ph-seo-guide[data-tone="dark"] h2 { color: #fff1cf; }
+.ph-seo-guide[data-tone="paper"] {
+  background: rgba(255, 251, 242, .9);
+  border-color: rgba(150, 112, 64, .18);
+  color: #5a4630;
+}
+.ph-seo-guide[data-tone="paper"] h2 { color: #3b2a18; }
+
+/* 접기형 — 스테이지 목록·퀘스트 화면처럼 이미 스크롤되는 곳에 한 줄로 붙습니다 */
+details.ph-seo-guide {
+  padding: 0;
+  overflow: hidden;
+  flex: none;
+}
+details.ph-seo-guide > summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 11px 14px;
+  list-style: none;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: -.02em;
+  color: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+details.ph-seo-guide > summary::-webkit-details-marker { display: none; }
+details.ph-seo-guide > summary .ph-seo-caret {
+  margin-left: auto;
+  flex: none;
+  font-size: 10px;
+  opacity: .6;
+  transition: transform .18s ease;
+}
+details.ph-seo-guide[open] > summary .ph-seo-caret { transform: rotate(180deg); }
+details.ph-seo-guide > .ph-seo-body {
+  padding: 0 14px 14px;
+  max-height: 34dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+details.ph-seo-guide > .ph-seo-body h2 { margin-top: 2px; }
+.ph-seo-inline { margin: 8px 0 0; border-radius: 14px; }
+
 @media (prefers-reduced-motion: reduce) {
   .invite-btn,
-  .ph-invite-toast { transition: none; }
-  .invite-btn:hover { transform: none; }
+  .ph-invite-toast,
+  .ph-challenge-btn,
+  details.ph-seo-guide > summary .ph-seo-caret { transition: none; }
+  .invite-btn:hover,
+  .ph-challenge-btn:hover { transform: none; filter: none; }
 }

@@ -2274,6 +2274,7 @@
       composite();
       el.winName.textContent = p.emoji + ' ' + p.name;
       el.winStats.textContent = p.total + '개의 보석을 모두 박았어요';
+      setWinChallenge();
       setTimeout(function () { el.winOverlay.classList.remove('hidden'); }, 260);
     }
     window.scrollTo(0, 0);
@@ -2739,6 +2740,14 @@
     }
   }
 
+  /* 완성 화면의 도전장 문구 — 작품 이름과 박은 보석 수를 담는다 */
+  function setWinChallenge() {
+    var b = document.getElementById('btnWinShare');
+    if (!b || !G || !G.p) return;
+    b.setAttribute('data-challenge-text',
+      '보석 십자수 ' + G.p.name + ' 작품에 보석 ' + G.total + '개를 모두 박았어요! 반짝이는 완성작 볼래?');
+  }
+
   function onComplete() {
     if (!G || G.completed) return;
     cancelIntro();
@@ -2759,6 +2768,7 @@
 
     el.winName.textContent = G.p.emoji + ' ' + G.p.name;
     el.winStats.textContent = G.total + '개의 보석을 모두 박았어요 · ' + G.palette.length + '색';
+    setWinChallenge();
     setTimeout(function () {
       confettiBurst(colors, 130);
       playChime();
@@ -2999,10 +3009,7 @@
     });
 
     $('#btnShare').addEventListener('click', function () { shareGame(); });
-    $('#btnWinShare').addEventListener('click', function () {
-      var name = (G && G.p) ? (G.p.emoji + ' ' + G.p.name) : '';
-      shareGame('보석 십자수로 ' + (name ? name + ' ' : '') + '작품을 완성했어요! 같이 해 봐요 💎');
-    });
+    // #btnWinShare 는 invite.js 의 data-challenge 도전장 공유가 처리한다
 
     $('#btnWinGallery').addEventListener('click', function () {
       el.winOverlay.classList.add('hidden');

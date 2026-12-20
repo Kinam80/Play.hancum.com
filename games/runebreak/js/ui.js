@@ -1104,12 +1104,16 @@
       else if (nextDiff) primary = '<button class="btn btn-primary" data-act="nextdiff">' + DIFF_META[nextDiff].label + ' 시작 →</button>';
       else primary = '<button class="btn btn-primary" data-act="list">스테이지 목록</button>';
 
+      var chText = '룬브레이크 ' + DIFF_META[this.diff].label + ' ' + stage.no + '번 스테이지 ' +
+        stars + '별 · ' + fmt(Engine.score) + '점 클리어! 내 점수 이길 수 있어?';
       var html =
         '<h2>스테이지 클리어</h2>' +
         '<p class="sub">' + DIFF_META[this.diff].label + ' · ' + stage.no + '. ' + stage.name + '</p>' +
         '<div class="star-row">' + svgStar(stars >= 1) + svgStar(stars >= 2) + svgStar(stars >= 3) + '</div>' +
         '<div class="result-score"><b>' + fmt(Engine.score) + '</b><span>점</span></div>' +
         '<div class="result-lines">' + rows + '</div>' +
+        '<button type="button" class="ph-challenge-btn" data-challenge="runebreak" data-challenge-text="' + chText + '">' +
+        '<span class="ph-ch-ico" aria-hidden="true">📣</span><span class="ph-ch-label">내 기록 도전장 공유하기</span></button>' +
         '<div class="modal-actions">' + primary +
         '<div class="btn-row">' +
         '<button class="btn btn-ghost" data-act="retry">다시 하기</button>' +

@@ -639,11 +639,18 @@
 
   function showOver(info) {
     if (!el.overScrim) return;
+    var biggestName = WM.FRUITS[Math.min(11, Math.max(1, info.biggest))].name;
     el.overScore.textContent = fmt(info.score);
     el.overBest.textContent = fmt(info.best);
-    el.overBiggest.textContent = WM.FRUITS[Math.min(11, Math.max(1, info.biggest))].name;
+    el.overBiggest.textContent = biggestName;
     el.overNew.hidden = !info.newRecord;
     el.overEyebrow.textContent = info.newRecord ? 'NEW RECORD' : 'GAME OVER';
+    var chBtn = document.getElementById('btnOverChallenge');
+    if (chBtn) {
+      chBtn.setAttribute('data-challenge-text',
+        '수박 합치기 ' + fmt(info.score) + '점! 가장 큰 과일은 ' + biggestName +
+        (info.newRecord ? ' (새 최고 기록!)' : '') + '. 내 점수 이길 수 있어?');
+    }
     WM.drawIcon(el.biggestCanvas, Math.min(11, Math.max(1, info.biggest)), 0.44);
     el.overScrim.hidden = false;
     requestAnimationFrame(function () { el.overScrim.classList.add('show'); });
@@ -828,6 +835,21 @@
     });
     document.getElementById('btnAskNo').addEventListener('click', function () { S.unlock(); S.tap(); closeAsk(); });
     document.getElementById('btnAskYes').addEventListener('click', function () { S.unlock(); doRestart(); });
+    // 게임 안내 모달 (조작법·규칙)
+    var guideScrim = document.getElementById('guideScrim');
+    function openGuide() {
+      if (!guideScrim) return;
+      guideScrim.hidden = false;
+      requestAnimationFrame(function () { guideScrim.classList.add('show'); });
+    }
+    function closeGuide() {
+      if (!guideScrim) return;
+      guideScrim.classList.remove('show');
+      setTimeout(function () { guideScrim.hidden = true; }, 180);
+    }
+    document.getElementById('btnGuide').addEventListener('click', function () { S.unlock(); S.tap(); openGuide(); });
+    document.getElementById('btnGuideClose').addEventListener('click', closeGuide);
+    guideScrim.addEventListener('click', function (e) { if (e.target === guideScrim) closeGuide(); });
     el.overScrim.addEventListener('click', function (e) {
       if (e.target === el.overScrim) return;
     });

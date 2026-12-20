@@ -548,3 +548,10 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round
   font-size: 13px;
   color: var(--ink);
 }
+
+/* ── 스테이지 목록 아래 접기형 게임 안내 · 클리어 도전장 버튼 ── */
+.panel > details.ph-seo-guide {
+  margin: 4px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+  border-radius: 13px;
+}
+.clear-challenge { margin: 12px 0 2px; }

@@ -666,6 +666,7 @@
       A.play('levelup');
       toast('왕국 레벨 ' + p.level + ' 달성!');
       renderMapBuildings();
+      openLevelUpSheet(p);
     });
     E.on('build', function (p) {
       A.play('build');
@@ -673,6 +674,34 @@
     E.on('region', function () { A.play('region'); });
     E.on('quest', function (p) { A.play('quest'); });
     E.on('sell', function () { A.play('coin'); });
+  }
+
+  /* 왕국 레벨 달성 결과 시트 — 이번 기록을 도전장으로 바로 보낼 수 있다 */
+  function openLevelUpSheet(p) {
+    var s = E.state;
+    if (!s) return;
+    var chText = '머지 킹덤 왕국 레벨 ' + p.level + ' 달성! 골드 ' + fmt(s.gold) +
+      ' · 합성 ' + s.stats.merges + '회 · 개방 지역 ' + s.regions.length +
+      '곳. 내 왕국 이길 수 있어?';
+    var html = '' +
+      '<div class="sheet-head">' +
+        '<span class="sheet-icon"><span class="big-emoji">🏰</span></span>' +
+        '<div><h3>왕국 레벨 ' + p.level + ' 달성!</h3><p>Merge Kingdom</p></div>' +
+        '<button class="icon-close" data-close aria-label="닫기">✕</button>' +
+      '</div>' +
+      '<div class="levelup-result">' +
+        '<p class="levelup-big"><b>' + p.level + '</b><span>왕국 레벨</span></p>' +
+        '<div class="levelup-stats">' +
+          '<div><b>' + fmt(s.gold) + '</b><span>골드</span></div>' +
+          '<div><b>' + s.stats.merges + '회</b><span>합성</span></div>' +
+          '<div><b>' + s.regions.length + '곳</b><span>개방 지역</span></div>' +
+        '</div>' +
+        '<button type="button" class="ph-challenge-btn" data-challenge="merge-kingdom" data-challenge-text="' + chText + '">' +
+          '<span class="ph-ch-ico" aria-hidden="true">📣</span><span class="ph-ch-label">내 기록 도전장 공유하기</span>' +
+        '</button>' +
+      '</div>' +
+      '<button class="primary" data-act="close-sheet">계속하기</button>';
+    openSheet(html);
   }
 
   /* ==================================================================

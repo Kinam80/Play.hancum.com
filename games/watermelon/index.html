@@ -4,15 +4,26 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#f7efe0">
-<title>수박 합치기 — 같은 과일을 합쳐 수박을 만드는 과일 퍼즐</title>
-<meta name="description" content="체리부터 수박까지 열한 단계 과일을 같은 것끼리 합쳐 키우는 힐링 퍼즐. 끌어서 놓기만 하면 되고, 로그인 없이 바로 플레이하며 최고 점수와 판은 브라우저에 자동 저장됩니다.">
+<title>수박 합치기 — 같은 과일을 합쳐 수박을 만드는 무료 과일 퍼즐 | Play.hancum</title>
+<meta name="description" content="체리부터 수박까지 열한 단계 과일을 같은 것끼리 합쳐 키우는 무료 힐링 과일 퍼즐. 끌어서 놓기만 하면 되고, 수박 두 개가 만나면 큰 보너스가 터집니다. 로그인 없이 바로 플레이하고 최고 점수와 판은 브라우저에 자동 저장됩니다.">
+<link rel="canonical" href="https://play.hancum.com/games/watermelon/">
+<meta property="og:title" content="수박 합치기 — 같은 과일을 합쳐 수박을 만드는 무료 과일 퍼즐">
+<meta property="og:description" content="체리부터 수박까지, 같은 과일을 끌어다 합치는 과일 퍼즐! 로그인 없이 바로 즐기고 최고 점수는 자동 저장돼요.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://play.hancum.com/games/watermelon/">
+<meta property="og:site_name" content="Play.hancum">
+<meta property="og:locale" content="ko_KR">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="수박 합치기 — 같은 과일을 합쳐 수박을 만드는 무료 과일 퍼즐">
+<meta name="twitter:description" content="체리부터 수박까지, 같은 과일을 끌어다 합치는 과일 퍼즐! 로그인 없이 바로 즐기고 최고 점수는 자동 저장돼요.">
+<meta name="twitter:url" content="https://play.hancum.com/games/watermelon/">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23f7efe0'/%3E%3Ccircle cx='50' cy='54' r='32' fill='%232e9e4b'/%3E%3Cpath d='M18 54a32 32 0 0 0 64 0z' fill='%23e2354a'/%3E%3Cpath d='M42 54l3-4 3 4 3-4 3 4 3-4 3 4' fill='none' stroke='%23251c15' stroke-width='2.4'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="styles.css?v=20261213c">
+<link rel="stylesheet" href="styles.css?v=20261220a">
 <link rel="stylesheet" href="../../exit.css?v=20261213a">
-<link rel="stylesheet" href="../../invite.css?v=20261213a">
+<link rel="stylesheet" href="../../invite.css?v=20261220a">
 </head>
 <body>
 
@@ -90,6 +101,7 @@
   <footer class="foot">
     <div class="evo" id="evoStrip" aria-label="합치기 순서: 체리에서 수박까지"></div>
     <p class="foot-hint"><b>같은 과일</b>끼리 닿으면 합쳐져요<span class="foot-range">체리 → 수박</span></p>
+    <button type="button" class="foot-guide" id="btnGuide">📖 게임 안내 · 조작법 · 규칙</button>
   </footer>
 
   <!-- ================================ 게임 오버 ================================ -->
@@ -113,9 +125,26 @@
         </div>
       </div>
       <p class="over-new" id="overNew" hidden>🎉 최고 기록을 넘었어요!</p>
+      <button type="button" class="ph-challenge-btn over-challenge" id="btnOverChallenge" data-challenge="watermelon">
+        <span class="ph-ch-ico" aria-hidden="true">📣</span>
+        <span class="ph-ch-label">내 기록 도전장 공유하기</span>
+      </button>
       <div class="over-actions">
         <button class="btn primary" id="btnAgain" type="button">다시하기</button>
         <a class="btn ghost" href="../../">게임 목록</a>
+      </div>
+    </section>
+  </div>
+
+  <!-- ================================ 게임 안내 ================================ -->
+  <div class="ask-scrim guide-scrim" id="guideScrim" hidden>
+    <section class="ask-card guide-card" role="dialog" aria-modal="true" aria-labelledby="guideTitle">
+      <h2 id="guideTitle">수박 합치기 — 조작법과 규칙</h2>
+      <div class="guide-body">
+        <p>수박 합치기는 체리부터 수박까지 열한 단계 과일을 같은 것끼리 합쳐 키우는 힐링 과일 퍼즐입니다. 다음 차례에 나올 과일을 손가락으로 끌어 원하는 위치에 놓고, 손을 떼면 떨어집니다. 같은 과일끼리 닿으면 한 단계 큰 과일로 합쳐지며 점수를 얻고, 수박 두 개가 만나면 큰 보너스가 터져요. 상자가 가득 차 더 이상 놓을 곳이 없으면 게임이 끝나고 이번 점수·최고 점수·가장 큰 과일을 보여 줍니다. 한 손으로 즐기는 간단한 조작, 최고 점수와 하던 판은 로그인 없이 브라우저에 자동 저장됩니다. 합칠 때마다 점수가 늘고, 연속으로 합치면 보너스 점수도 붙어요.</p>
+      </div>
+      <div class="ask-actions">
+        <button class="btn primary" id="btnGuideClose" type="button">닫기</button>
       </div>
     </section>
   </div>
@@ -142,9 +171,9 @@
 <script src="js/store.js?v=20261213c" defer></script>
 <script src="js/physics.js?v=20261213c" defer></script>
 <script src="js/game.js?v=20261213c" defer></script>
-<script src="js/ui.js?v=20261213c" defer></script>
+<script src="js/ui.js?v=20261220a" defer></script>
 <script src="js/main.js?v=20261213c" defer></script>
-<script src="../../invite.js?v=20261213a" defer></script>
+<script src="../../invite.js?v=20261220a" defer></script>
 <script src="../../visits.js?v=20261215b" data-game="watermelon" defer></script>
 </body>
 </html>

@@ -67,6 +67,11 @@
       path: '/games/car-out/',
       title: '주차장 탈출 — 차를 톡 눌러 막힌 주차장을 비우는 퍼즐',
       text: '차가 바라보는 쪽 앞길이 트였으면 톡 눌러 빼내는 주차장 퍼즐! 네 모드에 400판이나 있어요, 같이 해 봐요.'
+    },
+    matgo: {
+      path: '/matgo/',
+      title: '치매예방 한판 맞고 — AI 맞고 · 친구 초대 1:1 화투',
+      text: '큰 글씨, 큰 패로 즐기는 치매예방 두뇌 훈련 무료 화투, 한판 맞고! 같이 한 판 해 봐요.'
     }
   };
 
@@ -87,8 +92,9 @@
     return toastEl;
   }
 
-  function showToast(title, sub) {
+  function showToast(title, sub, icon) {
     var el = ensureToast();
+    el.querySelector('.ph-invite-mark').textContent = icon || '💌';
     el.querySelector('.ph-invite-tt').textContent = title;
     var subEl = el.querySelector('.ph-invite-sub');
     subEl.textContent = sub || '';
@@ -141,6 +147,52 @@
     });
   }
 
+  /* ------------------------------------------------------------ 도전장 공유 */
+  /* 결과·클리어 화면에서 부릅니다. text 에는 그 판의 실제 기록이 담긴 문구가 들어오고,
+     뒤에 게임 주소를 붙여 navigator.share 로 보내거나 클립보드에 복사합니다. */
+  function tellChallengeCopied(msg) {
+    copyText(msg).then(function (ok) {
+      if (ok) {
+        showToast('도전장이 복사됐어요!', '친구에게 붙여넣어 도전해 보세요', '📣');
+      } else {
+        showToast('도전장을 복사하지 못했어요', '주소창의 주소를 복사해 친구에게 보내 주세요', '📣');
+      }
+    });
+  }
+
+  function challenge(key, text, btn) {
+    var info = INVITES[key] || INVITES.portal;
+    var url = ORIGIN + info.path;
+    var base = String(text || info.text).replace(/\s+$/, '');
+    var msg = base + ' 👉 ' + url;
+
+    if (btn) {
+      btn.classList.add('is-pressed');
+      setTimeout(function () { btn.classList.remove('is-pressed'); }, 220);
+    }
+
+    if (navigator.share) {
+      var data = { title: info.title, text: msg };
+      var can = true;
+      if (navigator.canShare) {
+        try { can = navigator.canShare(data); } catch (e) { can = false; }
+      }
+      if (can) {
+        try {
+          navigator.share(data).then(null, function (err) {
+            /* 사용자가 공유 시트를 닫은 경우는 조용히 넘어갑니다 */
+            if (err && (err.name === 'AbortError' || err.name === 'NotAllowedError')) return;
+            tellChallengeCopied(msg);
+          });
+          return;
+        } catch (e) {
+          /* 공유 호출 자체가 막힌 브라우저는 복사로 넘어갑니다 */
+        }
+      }
+    }
+    tellChallengeCopied(msg);
+  }
+
   /* ------------------------------------------------------------ 공유 */
   function invite(key, btn) {
     var info = INVITES[key] || INVITES.portal;
@@ -176,6 +228,11 @@
   document.addEventListener('click', function (e) {
     var t = e.target;
     while (t && t !== document) {
+      if (t.getAttribute && t.hasAttribute && t.hasAttribute('data-challenge')) {
+        e.preventDefault();
+        challenge(t.getAttribute('data-challenge'), t.getAttribute('data-challenge-text') || '', t);
+        return;
+      }
       if (t.getAttribute && t.hasAttribute && t.hasAttribute('data-invite')) {
         e.preventDefault();
         invite(t.getAttribute('data-invite'), t);
@@ -187,4 +244,5 @@
 
   /* 테스트·다른 스크립트에서 부를 수 있게 열어 둡니다 */
   window.phInvite = invite;
+  window.phChallenge = challenge;
 })();

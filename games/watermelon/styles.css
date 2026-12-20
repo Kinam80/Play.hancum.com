@@ -558,3 +558,49 @@ body{
   .boot-fruit svg{animation:none}
   .stat-value.bump{animation:none}
 }
+
+/* ── 게임 안내 버튼·모달 · 게임 오버 도전장 버튼 ── */
+.foot-guide{
+  display:block;
+  margin:6px auto 0;
+  padding:6px 12px;
+  border-radius:99px;
+  border:1px solid rgba(160,120,60,.24);
+  background:rgba(255,250,240,.86);
+  color:#8a6a45;
+  font-family:inherit;
+  font-size:10.5px;
+  font-weight:800;
+  letter-spacing:-.02em;
+  line-height:1.2;
+  cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+}
+.foot-guide:active{transform:scale(.97)}
+.guide-card{
+  max-width:340px;
+  max-height:84dvh;
+  display:flex;
+  flex-direction:column;
+  text-align:left;
+  padding:20px 18px 16px;
+}
+.guide-card h2{ text-align:center; margin-bottom:10px; }
+.guide-body{
+  min-height:0;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;
+  margin-bottom:12px;
+  -webkit-user-select:text;
+  user-select:text;
+}
+.guide-body p{
+  margin:0;
+  font-size:12px;
+  line-height:1.7;
+  color:#6d543a;
+  letter-spacing:-.02em;
+  word-break:keep-all;
+}
+.over-challenge{ margin:12px 0 2px; }
