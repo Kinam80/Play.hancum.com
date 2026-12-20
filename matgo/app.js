@@ -170,8 +170,9 @@
     renderPoints();
   }
 
-  /* ------------------------------------------------------------ 소리 (CC0 실제 카드·징글 에셋)
-     Kenney Casino Audio · Impact Sounds · Music Jingles (CC0)를 잘라·섞어 matgo/sounds/ 에 담았다.
+  /* ------------------------------------------------------------ 소리 (CC0 실제 카드·징글·음악 에셋)
+     Kenney Casino Audio · Impact Sounds · Music Jingles, Fupi Win Jingle, Rafael Krux 'Ukulele Song'(FreePD)
+     (모두 CC0)을 잘라·섞어 matgo/sounds/ 에 담았다.
      첫 터치에서 AudioContext 잠금을 풀고, 미리 받아 둔 AudioBuffer로 지연 없이 바로 울린다. */
   var SOUND_FILES = {
     slap1: 'sounds/slap1.mp3', slap2: 'sounds/slap2.mp3', slap3: 'sounds/slap3.mp3',
@@ -180,7 +181,8 @@
     fan: 'sounds/fan.mp3', shuffle: 'sounds/shuffle.mp3',
     buck: 'sounds/buck.mp3', bomb: 'sounds/bomb.mp3',
     go: 'sounds/go.mp3', stop: 'sounds/stop.mp3', win: 'sounds/win.mp3', lose: 'sounds/lose.mp3',
-    special: 'sounds/special.mp3', bonus: 'sounds/bonus.mp3', prompt: 'sounds/prompt.mp3'
+    special: 'sounds/special.mp3', bonus: 'sounds/bonus.mp3', prompt: 'sounds/prompt.mp3',
+    bgm: 'sounds/bgm.mp3'
   };
   var soundBuffers = {};
   var soundLoadPromise = null;
@@ -210,7 +212,7 @@
           } catch (e) { bad(); }
         });
       }).catch(function () { /* 실패한 소리는 합성음으로 대체 */ });
-    })).then(function () { app.soundsReady = true; });
+    })).then(function () { app.soundsReady = true; syncBgm(0); });
     return soundLoadPromise;
   }
   function unlockAudio() {
@@ -240,6 +242,65 @@
     } catch (e) { return false; }
   }
   function pickSound(list) { return list[Math.floor(Math.random() * list.length)]; }
+
+  /* ------------------------------------------------------------ 배경음악 (BGM)
+     판이 진행되는 동안(차례·고/스톱 선택)에만 은은하게 깔리는 루프.
+     카드 치는 소리("탁!", "착!")를 가리지 않도록 낮은 볼륨으로 재생하고,
+     판이 끝나거나 홈으로 나가거나 소리를 끄면 부드럽게 멈춘다. */
+  var BGM_GAIN = 0.24;
+  var bgmSource = null, bgmGain = null;
+  function wantBgm() {
+    return !!(app.sound && app.screen === 'game' && app.view && (app.view.phase === 'turn' || app.view.phase === 'go_stop'));
+  }
+  function startBgm() {
+    if (bgmSource) return true;
+    if (!app.sound) return false;
+    var ctx = audioCtx();
+    var buf = soundBuffers.bgm;
+    if (!ctx || !buf) return false;
+    try {
+      if (ctx.state === 'suspended') { try { ctx.resume(); } catch (e0) { /* */ } }
+      var src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      var g = ctx.createGain();
+      var t0 = ctx.currentTime;
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(BGM_GAIN, t0 + 0.9);
+      src.connect(g); g.connect(ctx.destination);
+      src.start(0);
+      bgmSource = src; bgmGain = g;
+      app.bgmPlaying = true;
+      app.bgmStarts = (app.bgmStarts || 0) + 1;
+      return true;
+    } catch (e) { return false; }
+  }
+  function stopBgm(fadeSec) {
+    var src = bgmSource, g = bgmGain;
+    bgmSource = null; bgmGain = null; app.bgmPlaying = false;
+    if (!src) return;
+    var ctx = app.soundCtx;
+    try {
+      if (fadeSec > 0 && ctx && g) {
+        var t = ctx.currentTime;
+        try { g.gain.cancelScheduledValues(t); } catch (e1) { /* */ }
+        var cur = Math.max(0.0001, g.gain.value);
+        g.gain.setValueAtTime(cur, t);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + fadeSec);
+        setTimeout(function () { try { src.stop(); } catch (e2) { /* */ } try { src.disconnect(); g.disconnect(); } catch (e3) { /* */ } }, fadeSec * 1000 + 80);
+      } else {
+        try { src.stop(); } catch (e2) { /* */ }
+        try { src.disconnect(); if (g) g.disconnect(); } catch (e3) { /* */ }
+      }
+    } catch (e) { /* 소리 실패는 조용히 */ }
+  }
+  function syncBgm(fadeSec) {
+    if (wantBgm()) {
+      if (!bgmSource) startBgm();
+    } else if (bgmSource) {
+      stopBgm(fadeSec === undefined ? 0.25 : fadeSec);
+    }
+  }
 
   /* 합성음 — 실제 효과음이 아직 안 받아졌거나 없는 경우의 안전망, 그리고 UI 틱 */
   function tone(freq, dur, type, gain, delay, slideTo) {
@@ -291,10 +352,12 @@
     shuffle: function () { if (!playBuf('shuffle', { gain: 0.85 })) { noise(0.3, 0.06); } },
     buck: function () { if (!playBuf('buck', { gain: 1 })) { tone(170, 0.28, 'sawtooth', 0.06); } },
     bomb: function () { if (!playBuf('bomb', { gain: 1 })) { noise(0.25, 0.18); tone(95, 0.38, 'sawtooth', 0.09, 0, 45); } },
-    go: function () { if (!playBuf('go', { gain: 1 })) { [523, 659, 784].forEach(function (f, i) { tone(f, 0.16, 'triangle', 0.07, i * 0.1); }); } },
+    /* 고! — 부드러운 스틸드럼 상승 3음(D-E-F#-G), 날카로운 타격음 대신 낮춘 볼륨으로 */
+    go: function () { if (!playBuf('go', { gain: 0.62 })) { [523, 659, 784].forEach(function (f, i) { tone(f, 0.16, 'triangle', 0.07, i * 0.1); }); } },
     stop: function () { if (!playBuf('stop', { gain: 1 })) { [523, 659, 784, 1046].forEach(function (f, i) { tone(f, 0.2, 'triangle', 0.075, i * 0.11); }); } },
-    win: function () { if (!playBuf('win', { gain: 1 })) { [523, 659, 784, 1046, 1318].forEach(function (f, i) { tone(f, 0.24, 'sine', 0.07, i * 0.12); }); } },
-    lose: function () { if (!playBuf('lose', { gain: 0.95 })) { [440, 392, 330, 262].forEach(function (f, i) { tone(f, 0.24, 'sine', 0.055, i * 0.14); }); } },
+    /* 승리 — 따뜻한 그랜드피아노 팡파르(Win Jingle), 패배 — 부드러운 피치카토 하강음 */
+    win: function () { if (!playBuf('win', { gain: 0.92 })) { [523, 659, 784, 1046, 1318].forEach(function (f, i) { tone(f, 0.24, 'sine', 0.07, i * 0.12); }); } },
+    lose: function () { if (!playBuf('lose', { gain: 0.55 })) { [440, 392, 330, 262].forEach(function (f, i) { tone(f, 0.24, 'sine', 0.055, i * 0.14); }); } },
     special: function () { if (!playBuf('special', { gain: 0.95 })) { [660, 880, 1100, 1320].forEach(function (f, i) { tone(f, 0.1, 'triangle', 0.055, i * 0.07); }); } },
     bonus: function () { if (!playBuf('bonus', { gain: 0.95 })) { [880, 1174, 1568].forEach(function (f, i) { tone(f, 0.12, 'sine', 0.05, i * 0.06); }); } },
     prompt: function () { if (!playBuf('prompt', { gain: 0.9 })) { tone(660, 0.1, 'triangle', 0.05); } },
@@ -325,6 +388,7 @@
     app.sound = !app.sound;
     safeSet(STORE.sound, app.sound ? '1' : '0');
     syncSoundUI();
+    syncBgm(0.2);
     if (app.sound) { Sfx.tap(); toast('🔊 소리를 켰어요'); } else toast('🔇 소리를 껐어요');
   }
   function syncBigMonthUI() {
@@ -354,6 +418,7 @@
     $('screenGame').classList.toggle('is-hidden', name !== 'game');
     document.body.classList.toggle('in-game', name === 'game');
     if (name !== 'game') window.scrollTo(0, 0);
+    syncBgm(0.25);
   }
 
   /* ------------------------------------------------------------ 카드 HTML */
@@ -674,6 +739,7 @@
   function renderGame() {
     var view = app.view;
     if (!view) return;
+    syncBgm();
     var disp = app.disp;
     var nm = namesOf(view);
     var scores = (disp && disp.captured) ? displayScores(view, disp.captured) : view.scores;
@@ -2031,6 +2097,10 @@
       sfxCount: function () { return app.sfxCount || 0; },
       soundsLoaded: function () { return Object.keys(soundBuffers).length; },
       soundFiles: function () { return Object.keys(SOUND_FILES).length; },
+      bgmPlaying: function () { return !!bgmSource; },
+      bgmGain: function () { return bgmGain ? bgmGain.gain.value : 0; },
+      bgmLoaded: function () { return !!soundBuffers.bgm; },
+      bgmStarts: function () { return app.bgmStarts || 0; },
       floorMode: function () { return app.floorMode; },
       slotIds: function () { return Object.keys(app.slotEls || {}).length; },
       goStopShown: function () { return $('goStopOverlay') && !$('goStopOverlay').classList.contains('is-hidden'); },
