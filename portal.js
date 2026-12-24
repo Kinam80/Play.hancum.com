@@ -2604,9 +2604,8 @@
     window.requestAnimationFrame(tick);
   }
 
-  function featuredCard(game) {
-    var p = readProgress(game);
-    var badge = (game.preview && game.preview.kind === 'runebreak') ? runeBadge()
+  function tileBadge(game, p) {
+    return (game.preview && game.preview.kind === 'runebreak') ? runeBadge()
       : (game.preview && game.preview.kind === 'merge-kingdom') ? mergeBadge()
       : (game.preview && game.preview.kind === 'water-sort') ? waterBadge()
       : (game.preview && game.preview.kind === 'watermelon') ? watermelonBadge()
@@ -2616,67 +2615,62 @@
       : (game.preview && game.preview.kind === 'screw-jam') ? screwJamBadge()
       : (game.preview && game.preview.kind === 'matgo') ? matgoBadge()
       : statusBadge(p);
+  }
+
+  /* 플레이스토어형 아이콘 타일 — 둥근 정사각 미리보기 + 짧은 이름 + 작은 진행/접속 뱃지 */
+  function gameTile(game) {
+    var p = readProgress(game);
+    var badge = tileBadge(game, p);
     var a = document.createElement('a');
-    a.className = 'game-card featured';
+    a.className = 'game-tile';
     a.href = game.href;
     a.setAttribute('data-id', game.id);
+    a.title = game.title + (game.meta && game.meta.length ? ' · ' + game.meta.join(' · ') : '');
 
-    var saved = '';
-    if (p.stitches > 0) {
-      saved =
-        '<div class="saved">' +
-          '<span class="saved-bar" aria-hidden="true"><i style="width:' + Math.max(5, p.pct) + '%"></i></span>' +
-          '<span class="saved-label">전체 ' + Math.max(1, p.pct) + '% 진행 · 이어서 할 수 있어요</span>' +
-        '</div>';
-    }
-
-    // 게임별 누적 접속 수 (visits.js 가 읽어 옵니다 · 처음엔 '—') 
+    // 게임별 누적 접속 수 (visits.js 가 읽어 옵니다 · 값이 오면 아이콘 위에 작게 나타납니다)
     var visits =
       '<p class="card-visits" data-visits="' + esc(game.id) + '" aria-label="누적 접속 수">' +
-        '<svg class="cv-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.2 12S6 5.6 12 5.6 21.8 12 21.8 12 18 18.4 12 18.4 2.2 12 2.2 12Z"/><circle cx="12" cy="12" r="2.7"/></svg>' +
-        '<span class="cv-k">누적 접속</span>' +
+        '<svg class="cv-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.2 12S6 5.6 12 5.6 21.8 12 21.8 12 18 18.4 12 18.4 2.2 12 2.2 12Z"/><circle cx="12" cy="12" r="2.7"/></svg>' +
+        '<span class="cv-k">접속</span>' +
         '<b class="cv-n">—</b>' +
         '<span class="cv-u">회</span>' +
       '</p>';
 
     a.innerHTML =
-      '<div class="thumb">' +
-        '<canvas role="img" aria-label="' + esc(game.title) + ' 도안 미리보기"></canvas>' +
-        (badge ? '<span class="badge live"><i class="pulse"></i>' + esc(badge) + '</span>' : '') +
-        '<span class="thumb-tag">' + esc(game.meta[0] || '') + '</span>' +
-      '</div>' +
-      '<div class="body">' +
-        tagsHtml(game.categories) +
-        '<h3 class="card-title"><span class="emoji" aria-hidden="true">' + esc(game.emoji) + '</span>' + esc(game.title) + '</h3>' +
-        '<p class="card-sub">' + esc(game.subtitle) + '</p>' +
-        '<p class="card-desc">' + esc(game.desc) + '</p>' +
-        '<ul class="meta">' + game.meta.map(function (m) { return '<li>' + esc(m) + '</li>'; }).join('') + '</ul>' +
-        saved +
+      '<div class="tile-icon">' +
+        '<canvas role="img" aria-label="' + esc(game.title) + ' 미리보기"></canvas>' +
+        (badge ? '<span class="tile-badge" title="' + esc(badge) + '"><i class="pulse" aria-hidden="true"></i>' + esc(badge) + '</span>' : '') +
         visits +
-        '<span class="play-btn">' + esc(game.cta) +
-          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13"/><path d="m12 5 7 7-7 7"/></svg>' +
-        '</span>' +
-      '</div>';
+      '</div>' +
+      '<span class="tile-name">' + esc(game.title) + '</span>';
 
     return { el: a, game: game, canvas: a.querySelector('canvas'), kind: 'stitch' };
   }
 
-  function soonCard(game) {
+  function soonTile(game) {
     var d = document.createElement('div');
-    d.className = 'game-card soon';
+    d.className = 'game-tile soon';
     d.setAttribute('data-id', game.id);
     d.innerHTML =
-      '<div class="thumb">' +
+      '<div class="tile-icon">' +
         '<canvas role="img" aria-label="준비 중인 게임 자리"></canvas>' +
-        '<span class="badge soon">준비 중</span>' +
+        '<span class="tile-badge soon">준비 중</span>' +
       '</div>' +
-      '<div class="body">' +
-        tagsHtml(game.categories) +
-        '<h3 class="card-title">' + esc(game.title) + '</h3>' +
-        '<p class="card-desc">' + esc(game.desc) + '</p>' +
-        '<p class="soon-line"><span class="soon-dot" aria-hidden="true"></span>COMING SOON</p>' +
-      '</div>';
+      '<span class="tile-name">' + esc(game.title) + '</span>';
     return { el: d, game: game, canvas: d.querySelector('canvas'), kind: 'soon' };
+  }
+
+  /* 게임별 소개 (그리드 아래 접기 영역) */
+  function renderGuide() {
+    var guide = $('#gameGuide');
+    if (!guide || typeof GAMES === 'undefined') return;
+    guide.innerHTML = GAMES.map(function (g) {
+      return '<div class="guide-item">' +
+        '<h3><span aria-hidden="true">' + esc(g.emoji || '') + '</span>' + esc(g.title) +
+          (g.subtitle ? '<small>' + esc(g.subtitle) + '</small>' : '') + '</h3>' +
+        '<p>' + esc(g.desc || '') + '</p>' +
+      '</div>';
+    }).join('');
   }
 
   /* ------------------------------------------------------------ 필터 */
@@ -2857,7 +2851,7 @@
     cardEls = [];
 
     GAMES.forEach(function (g) {
-      var item = g.status === 'live' ? featuredCard(g) : soonCard(g);
+      var item = g.status === 'live' ? gameTile(g) : soonTile(g);
       grid.appendChild(item.el);
       cardEls.push(item);
       paintCard(item, firstRender && item.kind === 'stitch');
@@ -2865,6 +2859,8 @@
 
     var liveCount = GAMES.filter(function (g) { return g.status === 'live'; }).length;
     if (countEl) countEl.textContent = liveCount + '개 플레이 가능';
+    var heroCount = $('#heroCount');
+    if (heroCount) heroCount.textContent = String(liveCount);
 
     renderChips();
     applyFilter(activeCat, true);
@@ -2916,6 +2912,7 @@
     if (!grid || typeof GAMES === 'undefined') return;
 
     buildFilters();
+    renderGuide();
     render(true);
 
     // 게임별 누적 접속 수는 카드가 그려진 뒤에 읽어 온다(첫 그림을 막지 않게)
