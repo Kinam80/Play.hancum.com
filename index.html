@@ -20,7 +20,7 @@
 <!-- 네이버 서치어드바이저 사이트 소유 확인 -->
 <meta name="naver-site-verification" content="674ebb0541891f3a2a007b6c7a7ee712818a76ed" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23c2453f'/%3E%3Cpath d='M38 30 L72 50 L38 70 Z' fill='%23fff6ec'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="portal.css?v=20261215a">
+<link rel="stylesheet" href="portal.css?v=20261225a">
 <link rel="stylesheet" href="invite.css?v=20261220a">
 <!-- Google AdSense: 사이트 소유권 확인 + 심사용 로더 (광고 슬롯은 아래 .ad-inner 주석 참고) -->
 <meta name="google-adsense-account" content="ca-pub-6398827381664797">
@@ -30,6 +30,7 @@
 
 <a class="skip-link" href="#games">게임 목록으로 건너뛰기</a>
 
+<!-- ============================== 슬림 헤더 ============================== -->
 <header class="topbar">
   <div class="wrap topbar-in">
     <a class="brand" href="./" aria-label="Play.hancum 홈">
@@ -40,28 +41,25 @@
     </a>
     <div class="topbar-right">
       <!-- 버전 배지: 배포가 새로 올라오면 이 숫자만 바꾸면 됩니다 -->
-      <span class="ver-badge" id="verBadge" title="지금 열린 화면의 버전 · v2026.12.20-02">
+      <span class="ver-badge" id="verBadge" title="지금 열린 화면의 버전 · v2026.12.25-01">
         <span class="ver-dot" aria-hidden="true"></span>
-        <span class="ver-k">ver</span><b>2026.12.20-02</b>
+        <span class="ver-k">ver</span><b>2026.12.25-01</b>
       </span>
-      <span class="top-note">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 7.5-1.9"/></svg>
-        <span>로그인 없이 바로</span>
-      </span>
+      <button type="button" class="invite-btn is-icon is-mini is-round top-invite" data-invite="portal" data-tone="warm" aria-label="친구에게 초대하기" title="친구에게 초대하기">
+        <span class="invite-ico" aria-hidden="true">💌</span>
+        <span class="invite-label">친구에게 초대하기</span>
+      </button>
     </div>
   </div>
 </header>
 
 <main>
-  <!-- ============================== 소개 ============================== -->
+  <!-- ============================== 1줄 요약 히어로 ============================== -->
   <section class="hero wrap" aria-labelledby="heroTitle">
-    <p class="eyebrow">Play.hancum · 작은 오락실</p>
-    <h1 class="hero-title" id="heroTitle">로그인 없이,<br><span class="hl">바로 한 판.</span></h1>
-    <p class="hero-lede">
-      한 땀 한 땀 채우는 십자수와 반짝이는 보석을 박는 보석 십자수부터, 겹친 룬을 깨우는 판타지 퍼즐, 작은 마을을 왕국으로 키우는 머지,
-      병에 섞인 색을 정리하는 물감 퍼즐, 꼬불꼬불 화살표를 빼내는 화살표 퍼즐, 과일을 합쳐 수박을 만드는 수박 합치기, 얽힌 실을 풀어 정리하는 꼬인 실 풀기, 차를 톡 눌러 비우는 주차장 탈출, 겹친 판의 나사를 푸는 나사 풀기, AI와 친구 초대 1:1로 즐기는 치매예방 한판 맞고까지. 설치도 가입도 없이 브라우저에서 바로 즐기고, 하던 곳은 조용히 기억해 둡니다.
-    </p>
-    <div class="chips" id="heroChips" aria-label="플레이 안내"></div>
+    <div class="hero-main">
+      <h1 class="hero-title" id="heroTitle">로그인 없이, <span class="hl">바로 한 판.</span></h1>
+      <p class="hero-sub">설치·가입 없이 즐기는 무료 웹게임 <span id="heroCount">11</span>종 · 진행 자동 저장</p>
+    </div>
 
     <!-- 방문자 수 (한국 시간 자정에 오늘 방문자가 새로 시작) + 친구에게 초대하기 -->
     <div class="hero-actions">
@@ -71,40 +69,14 @@
         <span class="visit-sep" aria-hidden="true"></span>
         <span class="visit-item"><span class="visit-k">누적</span><b id="visitTotal">—</b><span class="visit-u">명</span></span>
       </p>
-      <button type="button" class="invite-btn" data-invite="portal" data-tone="warm">
+      <button type="button" class="invite-btn hero-invite" data-invite="portal" data-tone="warm">
         <span class="invite-ico" aria-hidden="true">💌</span>
         <span class="invite-label">친구에게 초대하기</span>
       </button>
     </div>
-
-    <!-- 자수 hoop 장식 (데스크톱) -->
-    <svg class="hero-art" viewBox="0 0 300 300" aria-hidden="true">
-      <defs>
-        <pattern id="stitchX" width="13" height="13" patternUnits="userSpaceOnUse">
-          <path d="M3 3 10 10M10 3 3 10" stroke="#c2453f" stroke-width="2.7" stroke-linecap="round" fill="none"/>
-        </pattern>
-        <pattern id="stitchGhost" width="13" height="13" patternUnits="userSpaceOnUse">
-          <path d="M3 3 10 10M10 3 3 10" stroke="#d9bf9f" stroke-width="1.9" stroke-linecap="round" fill="none"/>
-        </pattern>
-        <clipPath id="heartClip">
-          <path d="M150 214C112 186 80 156 80 123a41 41 0 0 1 70-29 41 41 0 0 1 70 29c0 33-32 63-70 91Z"/>
-        </clipPath>
-      </defs>
-      <circle cx="150" cy="150" r="113" fill="#f2e9d9"/>
-      <circle cx="150" cy="150" r="113" fill="none" stroke="#d9a86a" stroke-width="13"/>
-      <circle cx="150" cy="150" r="104" fill="none" stroke="#b6854b" stroke-width="2.5" opacity=".65"/>
-      <rect x="40" y="40" width="220" height="220" fill="url(#stitchGhost)" opacity=".5"/>
-      <rect x="40" y="40" width="220" height="220" fill="url(#stitchX)" clip-path="url(#heartClip)"/>
-      <path d="M150 214C112 186 80 156 80 123a41 41 0 0 1 70-29 41 41 0 0 1 70 29c0 33-32 63-70 91Z"
-            fill="none" stroke="#9d332e" stroke-width="2.5" stroke-linejoin="round" opacity=".45"/>
-      <g fill="#b6854b" opacity=".55">
-        <circle cx="150" cy="36" r="2.6"/><circle cx="150" cy="264" r="2.6"/>
-        <circle cx="36" cy="150" r="2.6"/><circle cx="264" cy="150" r="2.6"/>
-      </g>
-    </svg>
   </section>
 
-  <!-- ============================== 게임 목록 ============================== -->
+  <!-- ============================== 게임 아이콘 그리드 ============================== -->
   <section class="wrap catalog" id="games" aria-labelledby="catalogTitle">
     <div class="catalog-head">
       <div class="catalog-title">
@@ -117,6 +89,30 @@
     <div class="game-grid" id="gameGrid"></div>
 
     <p class="empty-state" id="emptyState" hidden>아직 이 분류의 게임이 없어요. 새 게임을 준비하고 있습니다.</p>
+  </section>
+
+  <!-- ============================== 하단 안내 (소개·내 기록·게임별 설명) ============================== -->
+  <section class="wrap about" aria-labelledby="aboutTitle">
+    <div class="about-card">
+      <p class="eyebrow">Play.hancum · 작은 오락실</p>
+      <h2 class="about-title" id="aboutTitle">한 땀 한 땀, 한 판 한 판</h2>
+      <p class="hero-lede">
+        한 땀 한 땀 채우는 십자수와 반짝이는 보석을 박는 보석 십자수부터, 겹친 룬을 깨우는 판타지 퍼즐, 작은 마을을 왕국으로 키우는 머지,
+        병에 섞인 색을 정리하는 물감 퍼즐, 꼬불꼬불 화살표를 빼내는 화살표 퍼즐, 과일을 합쳐 수박을 만드는 수박 합치기, 얽힌 실을 풀어 정리하는 꼬인 실 풀기, 차를 톡 눌러 비우는 주차장 탈출, 겹친 판의 나사를 푸는 나사 풀기, AI와 친구 초대 1:1로 즐기는 치매예방 한판 맞고까지. 설치도 가입도 없이 브라우저에서 바로 즐기고, 하던 곳은 조용히 기억해 둡니다.
+      </p>
+
+      <!-- 내 기록 요약 칩 -->
+      <div class="chips" id="heroChips" aria-label="플레이 안내"></div>
+
+      <!-- 게임별 소개 (접기) -->
+      <details class="guide" id="gameGuideBox">
+        <summary>
+          <span>게임별 소개 보기</span>
+          <span class="guide-caret" aria-hidden="true">▾</span>
+        </summary>
+        <div class="guide-list" id="gameGuide"></div>
+      </details>
+    </div>
   </section>
 
   <!-- ============================== 광고 자리 ==============================
@@ -157,7 +153,7 @@
 
 <script src="games.js?v=20261219a" defer></script>
 <script src="visits.js?v=20261215c" defer></script>
-<script src="portal.js?v=20261219a" defer></script>
+<script src="portal.js?v=20261225a" defer></script>
 <script src="invite.js?v=20261220a" defer></script>
 <script src="https://api.hancum.com/static/hancum-track.js" defer></script>
 </body>
