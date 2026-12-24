@@ -742,12 +742,24 @@
     };
   }
 
+  /* 씨앗 섞기 — 씨앗 a 와 번호 b 로 서로 독립적인 씨앗을 만든다.
+     2026-12-25: 예전에는 시도마다 spec.seed + t*7919, 판마다 spec.seed = … + n*7919
+     처럼 '더하기'만 했다. 그래서 n+1 판의 씨앗들이 n 판의 씨앗들과 98% 겹쳐
+     (n+1 판의 t번째 = n 판의 t+1번째), 이웃한 판이 같은 후보 풀에서 같은 최고점
+     판을 골라 1~15번이 똑같은 배치가 됐다. 이제는 (씨앗, 번호)를 해시해 섞는다. */
+  function seedMix(a, b) {
+    var h = (a ^ Math.imul((b | 0) + 1, 0x9E3779B1)) >>> 0;
+    h = Math.imul(h ^ (h >>> 16), 0x85EBCA6B) >>> 0;
+    h = Math.imul(h ^ (h >>> 13), 0xC2B2AE35) >>> 0;
+    return (h ^ (h >>> 16)) >>> 0;
+  }
+
   /* 목표에 가장 가까운 판 하나를 고른다 */
   function buildBest(spec, tries) {
     var best = null, bestScore = -1e9, t;
     tries = tries || 24;
     for (t = 0; t < tries; t++) {
-      var s = buildOne(Object.assign({}, spec, { seed: (spec.seed + t * 7919) >>> 0 }));
+      var s = buildOne(Object.assign({}, spec, { seed: seedMix(spec.seed, t) }));
       if (s.cars.length < spec.cars) continue;
       var a = analyze(s);
       if (!a.solved) continue;
@@ -824,6 +836,7 @@
     buildOne: buildOne,
     buildBest: buildBest,
     specFor: specFor,
+    seedMix: seedMix,
     generate: generate,
     modeIndex: modeIndex,
     modeOf: modeOf,

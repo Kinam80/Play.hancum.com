@@ -12,10 +12,11 @@
   · 같은 방향 연속 배치: 같은 줄에서 앞뒤로 맞닿은 차(줄줄이)와 바로 옆 줄에서
     범위가 겹치며 맞닿은 차(나란히)가 몇 대까지 이어지는지. 3대 이상은 실패.
 
-  python3 games/car-out/tools/verify-stages.py
-  · 같은 방향 연속 배치: 같은 줄에서 앞뒤로 맞닿은 차(줄줄이)와 바로 옆 줄에서
-    범위가 겹치며 맞닿은 차(나란히)가 몇 대까지 이어지는지. 3대 이상은 실패.
+  · 중복 배치: 판의 모양(차 위치·길이·방향 + 기둥)을 회전 4가지 × 좌우 뒤집기 2가지
+    8가지로 돌려 가장 작은 서명을 만들고, 모드 안·전체 400판에서 같은 서명이 두 번
+    나오면 실패한다(2026-12-25: 1~15번이 똑같던 중복 사고 재발 방지).
 
+  python3 games/car-out/tools/verify-stages.py
   python3 games/car-out/tools/verify-stages.py --verbose   (400줄 모두)
 """
 import argparse
@@ -31,6 +32,44 @@ JS = os.path.join(GAME, "js")
 DIRS = {"up": (-1, 0), "down": (1, 0), "left": (0, -1), "right": (0, 1)}
 DIR_LIST = ["up", "down", "left", "right"]
 MODES = [("easy", "쉬움"), ("normal", "노멀"), ("hard", "하드"), ("hell", "헬")]
+
+# 방향 번호(0=위 1=아래 2=왼 3=오) 변환 — 시계 90° 회전, 좌우 뒤집기
+ROT_DIR = [3, 2, 0, 1]
+FLIP_DIR = [0, 1, 3, 2]
+
+
+def canon_sig(enc):
+    """판의 모양 서명 — 회전 4 × 좌우 뒤집기 2 = 8가지 중 가장 작은 글자열.
+    차종·색(index 4,5)은 빼고 위치·길이·방향과 기둥만 본다."""
+    w, h = enc["w"], enc["h"]
+    best = None
+    for f in range(2):
+        for r in range(4):
+            W, H = (w, h) if r % 2 == 0 else (h, w)
+
+            def tf(rr, cc, d):
+                Wc, Hc = w, h
+                if f:
+                    cc = Wc - 1 - cc
+                    if d is not None:
+                        d = FLIP_DIR[d]
+                for _ in range(r):
+                    rr, cc = cc, Hc - 1 - rr
+                    if d is not None:
+                        d = ROT_DIR[d]
+                    Wc, Hc = Hc, Wc
+                return rr, cc, d
+
+            cs = []
+            for a in enc["c"]:
+                rr, cc, d = tf(a[0], a[1], a[3])
+                cs.append((rr, cc, d, a[2]))
+            cs.sort()
+            ps = sorted(tf(p[0], p[1], None)[:2] for p in enc.get("p", []))
+            sig = json.dumps([W, H, cs, ps], separators=(",", ":"))
+            if best is None or sig < best:
+                best = sig
+    return best
 
 
 def load_mode(mode):
@@ -220,12 +259,23 @@ def main():
     bad = 0
     total = 0
     summary = []
+    seen_all = {}
 
     for mode, label in MODES:
         stages, meta = load_mode(mode)
         if len(stages) != 100:
             print("!! %s 판이 %d장이다 (100장이어야 한다)" % (label, len(stages)))
             bad += 1
+        seen_mode = {}
+        for i, enc in enumerate(stages):
+            seen_mode.setdefault(canon_sig(enc), []).append(i + 1)
+            seen_all.setdefault(canon_sig(enc), []).append((label, i + 1))
+        dup_mode = sorted(v for v in seen_mode.values() if len(v) > 1)
+        print("%-4s 고유 배치 %d/%d (회전·뒤집기 포함) · 중복 묶음 %d" % (
+            label, len(seen_mode), len(stages), len(dup_mode)))
+        if dup_mode:
+            bad += len(dup_mode)
+            print("     !! 같은 배치: " + ", ".join("~".join(map(str, g)) for g in dup_mode[:10]))
         rows = []
         prev_cars, prev_depth, prev_cells = 0, -1, 0
         mode_bad = 0
@@ -285,6 +335,13 @@ def main():
 
     # 모드 사이의 계단
     print()
+    dup_all = sorted(v for v in seen_all.values() if len(v) > 1)
+    print("전체 400판 고유 배치 %d/400 (모드 넘어선 회전·뒤집기 중복 %d)" % (
+        len(seen_all), len(dup_all)))
+    if dup_all:
+        bad += len(dup_all)
+        for g in dup_all[:10]:
+            print("  !! 같은 배치: " + " ".join("%s %d번" % (m, n) for m, n in g))
     for a in range(len(summary) - 1):
         la, _, ca, fa, da, _, _, _ = summary[a]
         lb, _, cb, fb, db, _, _, _ = summary[a + 1]

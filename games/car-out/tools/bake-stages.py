@@ -74,18 +74,58 @@ def main():
                 """([mode, tries, salts]) => {
                   const out = [];
                   const SALTS = salts;
+                  const used = new Set();
+
+                  /* 판의 '모양' 서명 — 회전 4가지 × 좌우 뒤집기 2가지(8가지)를
+                     모두 해 보고 가장 작은 글자열을 고른다. 두 판의 서명이 같으면
+                     자리를 돌리거나 뒤집어서 겹치는 같은 판이다. (차종·색은 뺀다) */
+                  function canon(st) {
+                    const ROT = [3, 2, 0, 1];   /* 시계 90°: 위→오, 아래→왼, 왼→위, 오→아래 */
+                    const FLIP = [0, 1, 3, 2];  /* 좌우 뒤집기: 왼↔오 */
+                    let minSig = null;
+                    for (let f = 0; f < 2; f++) {
+                      for (let r = 0; r < 4; r++) {
+                        const W0 = st.w, H0 = st.h;
+                        const Wf = (r % 2 === 0) ? W0 : H0;
+                        const Hf = (r % 2 === 0) ? H0 : W0;
+                        const tf = (rr, cc, d) => {
+                          let W = W0, H = H0;
+                          if (f) { cc = W - 1 - cc; if (d != null) d = FLIP[d]; }
+                          for (let q = 0; q < r; q++) {
+                            const nr = cc, nc = H - 1 - rr;
+                            rr = nr; cc = nc;
+                            if (d != null) d = ROT[d];
+                            const t = W; W = H; H = t;
+                          }
+                          return [rr, cc, d];
+                        };
+                        const cs = st.c.map(a => tf(a[0], a[1], a[3]).concat([a[2]]));
+                        cs.sort((x, y) => {
+                          for (let q = 0; q < x.length; q++) if (x[q] !== y[q]) return x[q] - y[q];
+                          return 0;
+                        });
+                        const ps = (st.p || []).map(p => tf(p[0], p[1], null).slice(0, 2));
+                        ps.sort((x, y) => x[0] !== y[0] ? x[0] - y[0] : x[1] - y[1]);
+                        const sig = JSON.stringify([Wf, Hf, cs, ps]);
+                        if (minSig === null || sig < minSig) minSig = sig;
+                      }
+                    }
+                    return minSig;
+                  }
+
                   let lastDepth = 0;
                   for (let n = 1; n <= CarOutGen.TOTAL; n++) {
                     const spec = CarOutGen.specFor(mode, n);
-                    /* 앞 판보다 사슬이 얕아지지 않게 씨앗을 바꿔 가며 고른다.
-                       (판마다 씨앗이 달라 깊이가 ±2 흔들리는데, 그대로 두면
-                        뒤 판이 앞 판보다 쉬워 보인다.) */
                     /* 씨앗을 바꿔 여러 번 빚어 보고, 목표(차 수·열린 차·깊이)에 가장
-                       가까운 판을 고른다. (예전에는 조건을 처음 통과한 판에서 멈춰서
-                       깊이가 목표보다 얕은 판이 그대로 들어갔다.) */
+                       가까운 판을 고른다.
+                       2026-12-25: 씨앗을 '더하기'로 바꾸면 판 n+1 의 시도들이 판 n 의
+                       시도들과 98% 겹쳐(예전: spec.seed + k*104729, buildBest 가 + t*7919,
+                       specFor 가 + n*7919) 이웃한 판이 같은 판을 골랐다.
+                       이제 salt 씨앗도 seedMix 로 섞고, 이미 쓴 모양(회전·뒤집기 포함)은
+                       다시 쓰지 않는다. */
                     let best = null, salt = -1, bestScore = -1e9, near = null;
                     for (let k = 0; k < SALTS; k++) {
-                      const sp = Object.assign({}, spec, { seed: (spec.seed + k * 104729) >>> 0 });
+                      const sp = Object.assign({}, spec, { seed: CarOutGen.seedMix(spec.seed, 0x5000 + k) });
                       const b = CarOutGen.buildBest(sp, tries);
                       if (!b) continue;
                       if (b.stats.cars !== spec.cars) continue;
@@ -93,22 +133,26 @@ def main():
                         near = {d: b.stats.depth, f: b.stats.free};
                       }
                       if (b.stats.free > spec.free + 2) continue;
-                      /* 깊이는 앞 판보다 2겹 넘게 얕아지지도, 3겹 넘게 깊어지지도 않게 —
-                         계단이 매끄럽게 오르도록 '앞 판'을 기준으로 잡는다. */
-                      /* 깊이는 앞 판에서 2겹 넘게 내려가지도, 4겹 넘게 뛰지도 않게 */
+                      /* 깊이는 앞 판에서 3겹 넘게 내려가지도, 4겹 넘게 뛰지도 않게 */
                       const lo = Math.max(spec.depth - 4, lastDepth ? lastDepth - 3 : 0);
                       const hi = spec.depth + 4;
                       if (b.stats.depth < lo) continue;
                       if (b.stats.depth > hi) continue;
+                      /* 쉬움·노멀·하드는 같은 방향으로 맞닿은 차(2대 연속)가 한 쌍도 없어야 한다 */
+                      if (mode !== 'hell' && b.stats.adjPairs > 0) continue;
+                      const sig = canon(CarOutGen.encodeStage(b.stage));
+                      if (used.has(sig)) continue;
                       let sc = 0;
                       sc -= Math.abs(b.stats.depth - spec.depth) * 12;
                       sc -= Math.abs(b.stats.free - spec.free) * 6;
                       sc += b.stats.crossRatio * 40;
                       sc -= b.stats.adjPairs * 60;
-                      if (sc > bestScore) { bestScore = sc; best = b; salt = k; }
+                      if (sc > bestScore) { bestScore = sc; best = b; salt = k; best.sig = sig; }
+                      break;   /* 첫 합격판을 쓴다 — 씨앗이 판마다 독립이라 다음 씨앗도 같은 분포 */
                     }
                     if (!best) { out.push({n: n, fail: 'build', near: near, maxDepth: lastDepth}); continue; }
                     lastDepth = best.stats.depth;
+                    used.add(best.sig);
                     const enc = CarOutGen.encodeStage(best.stage);
                     const back = CarOutGen.decodeStage(JSON.parse(JSON.stringify(enc)));
                     const a = CarOutGen.analyze(back);
