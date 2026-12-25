@@ -1,3 +1,6 @@
+/* 다크 모드 · 삼성 인터넷 강제 다크 반전 방지 — 브라우저가 색을 임의로 뒤집지 않게 고정 */
+:root, html, body { color-scheme: light only !important; -webkit-forced-color-adjust: none; forced-color-adjust: none; }
+
 /* =====================================================================
    틀린 그림 찾기 — 스타일 (모바일 390×844 우선)
    따뜻한 크림·복숭아 톤, 라운드 카드, 큼직한 터치 영역
