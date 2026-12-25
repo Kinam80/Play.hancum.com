@@ -24,7 +24,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230a0f14'/%3E%3Crect x='22' y='30' width='56' height='40' rx='8' fill='%23243038'/%3E%3Crect x='28' y='36' width='44' height='16' rx='3' fill='%23141d24'/%3E%3Ccircle cx='33' cy='72' r='7' fill='%23091015'/%3E%3Ccircle cx='67' cy='72' r='7' fill='%23091015'/%3E%3Crect x='42' y='24' width='16' height='7' rx='2' fill='%23ffb04a'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="styles.css?v=20261225c">
+<link rel="stylesheet" href="styles.css?v=20261225e">
 <link rel="stylesheet" href="../../invite.css?v=20261225d">
 <link rel="stylesheet" href="../../exit.css?v=20261225c">
 </head>
@@ -52,15 +52,16 @@
     </div>
 
     <div class="title-main">
-      <span class="sample-badge">심야 국도 판별 게임 · v3 공포 사운드</span>
+      <span class="sample-badge">심야 국도 판별 게임 · v4 비·와이퍼·원거리 공포</span>
       <h1>404번<br><b>막차</b></h1>
       <p class="title-sub">안개 낀 국도 심야버스 · 기사석 1인칭</p>
-      <p class="title-lead">새벽 1시 40분, 안개가 국도를 삼킨다.<br>정류장에 서면 <b>문이 저절로 열린다</b>.<br><b class="g">정상 승객</b>은 그대로 태우고, <b class="r">이상한 것</b>은 즉시 문을 닫아 차단하라.</p>
+      <p class="title-lead">새벽 1시 40분, 안개가 국도를 삼킨다.<br>정류장에 서면 <b>문이 저절로 열린다</b> — <b class="g">정상 승객</b>은 태우고 <b class="r">이상한 것</b>은 즉시 문을 닫아 차단하라.</p>
 
-      <div class="howto">
-        <div class="how-row"><i>1</i><span>정류장에 도착하면 <b>문이 자동으로 열려요</b> — <b>사이드미러</b>로 걸어오는 손님을 먼저 봐요 (반사된 모습이 진짜!)</span></div>
-        <div class="how-row"><i>2</i><span>정상 승객은 그대로 두면 걸어와 <b class="g">삑! 승차입니다</b> · 수상하면 <b class="r">문 닫기</b> — 문이 <b>무겁게 닫히는 1초</b> 사이 괴물이 유리창 코앞까지 달려옵니다! 아슬아슬하게 닫으면 <b class="g">보너스</b></span></div>
-        <div class="how-row"><i>3</i><span>걸어오다 얼굴이 갈라지거나 목이 꺾이는 손님도! · 정상 승객을 두고 <b>그냥 출발</b>하면 민원 <b class="r">3건이면 배차 실패</b></span></div>
+      <!-- v4: 한눈에 들어오는 3줄 조작 가이드 (시작 버튼 바로 위 1박스) -->
+      <div class="quickguide" id="quickGuide" aria-label="조작 가이드">
+        <div class="qg-row qg-person"><i aria-hidden="true">👤</i><span><b>사람</b> → 탑승 확인 후 <b class="g">문 닫기 → 출발</b></span></div>
+        <div class="qg-row qg-ghost"><i aria-hidden="true">👻</i><span><b>귀신</b> → 다가오기 전에 <b class="r">문 닫기 → 출발!</b></span></div>
+        <div class="qg-row qg-warn"><i aria-hidden="true">⚠️</i><span><b>주의</b> → 문이 열려 있으면 <b>출발 불가</b> (귀신이 있으면 <b class="r">열린 문으로 난입!</b>)</span></div>
       </div>
 
       <button class="start-btn" id="btnStart" type="button">
@@ -71,7 +72,7 @@
       <p class="best-line" id="bestLine">아직 도착 기록이 없어요</p>
     </div>
 
-    <p class="title-foot">Play.hancum · 안개 낀 국도 심야버스 · v<span id="verNum">20261225c</span></p>
+    <p class="title-foot">Play.hancum · 안개 낀 국도 심야버스 · v<span id="verNum">20261225e</span></p>
   </section>
 
   <!-- ===================== 게임 ===================== -->
@@ -160,10 +161,10 @@
   <div class="toast" id="toast" role="status" hidden></div>
 </div>
 
-<script src="js/data.js?v=20261225c"></script>
-<script src="js/art.js?v=20261225c"></script>
-<script src="js/audio.js?v=20261225c"></script>
-<script src="js/game.js?v=20261225c"></script>
+<script src="js/data.js?v=20261225e"></script>
+<script src="js/art.js?v=20261225e"></script>
+<script src="js/audio.js?v=20261225e"></script>
+<script src="js/game.js?v=20261225e"></script>
 <script src="../../invite.js?v=20261225d" defer></script>
 <script src="../../visits.js?v=20261225d" data-game="bus-404" defer></script>
 <script src="https://api.hancum.com/static/hancum-track.js" defer></script>

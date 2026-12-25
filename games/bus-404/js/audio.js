@@ -1,17 +1,28 @@
 /* =====================================================================
-   404번 막차 — 사운드 (v3 진짜 공포 사운드 개편)
+   404번 막차 — 사운드 (v4: 빗소리 루프 · 와이퍼 찍찍 · 엔진 저음 · 변신 충격음)
    - 배경음악: assets/audio/bgm_horror.mp3 (music 생성 · 어두운 공포 앰비언트, 75초 루프)
    - 귀신 목소리: assets/audio/ghost_{laugh,please,why_close,not_human}.mp3
        (speech 생성 + ffmpeg 저음 피치·이중 에코·리버브·밴드패스 변조 → HTMLAudio 재생)
-   - 효과음: Web Audio API 합성 — 에어 브레이크 '치익—', 묵직한 문 닫힘 '치이익—'(doorClosing),
-       유리창 충돌 '쾅!!'(glassSlam), 발소리, 교통카드 '삑!', 단말기 '삐—이—',
-       변이음, 하차벨, 심장박동, 점프스케어, 불협화음 스팅(sting).
-   - 기존 전자음 배경 드론(삥삥 41Hz 오실레이터)은 완전히 끄고 빗소리만 보조로 남김.
+   - v4 생성 음원 (ffmpeg 합성 · 유료 도구 0건):
+       assets/audio/sfx_rain.mp3        — 16초 seamless 루프 빗소리 (핑크/브라운 노이즈 3레이어 → WebAudio 디코드 루프)
+       assets/audio/sfx_morph_sting.mp3 — 변신 순간 전용 충격음 (서브 쿵 + 금속 스크리치 + 들숨 노이즈 + 글리치 크랙)
+   - v4 Web Audio 합성: 와이퍼 스윽+찍찍(wiper), 버스 엔진 저음(setEngine), 거리 비례 묵직한 발소리(step 'heavy'),
+       에어브레이크 '취익—'(airBrake), 문 닫힘 '치이익—'(doorClosing), 유리창 '쾅!!'(glassSlam) + 금속 긁힘,
+       교통카드 '삑!', 단말기 '삐—이—', 변이음, 하차벨, 심장박동, 점프스케어, 스팅(sting).
    - 음소거 토글은 localStorage 'bus404.mute.v1' 에 기억. 첫 터치(운행 시작)에서 오디오 언락.
    ===================================================================== */
 window.BUS_SFX = (function () {
   var ctx = null, master = null, noiseBuf = null;
   var rainGain = null, ambientOn = false;
+  var RAIN_SRC = 'assets/audio/sfx_rain.mp3';
+  var MORPH_SRC = 'assets/audio/sfx_morph_sting.mp3';
+  var RAIN_LEVEL = 0.22;
+  var rainRaw = null, rainBuf = null, rainDecoding = false, rainBufGain = null, rainBufSrc = null;
+  var morphRaw = null, morphBuf = null, morphDecoding = false;
+  var engine = null;
+  var sfxCounts = { wiper: 0, wiperOut: 0, wiperBack: 0, morphSting: 0, morphFile: 0, step: 0, airBrake: 0, doorClose: 0, doorSlam: 0, jump: 0 };
+  var wiperLog = [], morphLog = [];
+  function nowMs() { return Math.round((window.performance && performance.now) ? performance.now() : Date.now()); }
   var muted = false;
   try { muted = localStorage.getItem('bus404.mute.v1') === '1'; } catch (e) {}
 
@@ -27,8 +38,41 @@ window.BUS_SFX = (function () {
   var bgm = null, bgmWanted = false, bgmUnlocked = false, bgmLevel = 0.62, bgmFadeTimer = null;
   var ghostEls = {}, ghostPlayed = {}, ghostLog = [], ghostTimers = {};
 
+  function fetchBinary(url, key) {
+    try {
+      if (typeof fetch !== 'function') return;
+      fetch(url).then(function (r) { return r.ok ? r.arrayBuffer() : null; }).then(function (ab) {
+        if (!ab) return;
+        if (key === 'rain') rainRaw = ab; else morphRaw = ab;
+        if (ctx) decodeKey(key);
+      }).catch(function () {});
+    } catch (e) {}
+  }
+  function decodeKey(key) {
+    if (!ctx || typeof ctx.decodeAudioData !== 'function') return;
+    try {
+      if (key === 'rain') {
+        if (!rainRaw || rainBuf || rainDecoding) return;
+        rainDecoding = true;
+        var r0 = rainRaw; rainRaw = null;
+        var pr = ctx.decodeAudioData(r0);
+        if (pr && pr.then) pr.then(function (buf) { rainBuf = buf; rainDecoding = false; startRainBuffer(); }, function () { rainDecoding = false; });
+        else rainDecoding = false;
+      } else if (key === 'morph') {
+        if (!morphRaw || morphBuf || morphDecoding) return;
+        morphDecoding = true;
+        var m0 = morphRaw; morphRaw = null;
+        var pm = ctx.decodeAudioData(m0);
+        if (pm && pm.then) pm.then(function (buf) { morphBuf = buf; morphDecoding = false; }, function () { morphDecoding = false; });
+        else morphDecoding = false;
+      }
+    } catch (e) { rainDecoding = false; morphDecoding = false; }
+  }
+
   function initAudioFiles() {
     try {
+      fetchBinary(RAIN_SRC, 'rain');
+      fetchBinary(MORPH_SRC, 'morph');
       if (typeof Audio === 'undefined') return;
       if (!bgm) {
         bgm = new Audio(BGM_SRC);
@@ -114,6 +158,39 @@ window.BUS_SFX = (function () {
     });
   }
 
+  /* ------------------------- v4: 버스 엔진 저음 ------------------------- */
+  function setupEngine() {
+    if (!ctx || engine) return;
+    try {
+      var eg = ctx.createGain(); eg.gain.value = 0.0001; eg.connect(master);
+      var lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 140; lp.Q.value = 0.8; lp.connect(eg);
+      var o1 = ctx.createOscillator(); o1.type = 'sawtooth'; o1.frequency.value = 40;
+      var g1 = ctx.createGain(); g1.gain.value = 0.42; o1.connect(g1); g1.connect(lp);
+      var o2 = ctx.createOscillator(); o2.type = 'triangle'; o2.frequency.value = 60;
+      var g2 = ctx.createGain(); g2.gain.value = 0.30; o2.connect(g2); g2.connect(lp);
+      var ns = ctx.createBufferSource(); ns.buffer = noiseBuf; ns.loop = true;
+      var nf = ctx.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = 115; nf.Q.value = 0.5;
+      var ng = ctx.createGain(); ng.gain.value = 0.5; ns.connect(nf); nf.connect(ng); ng.connect(eg);
+      var lfo = ctx.createOscillator(); lfo.type = 'sine'; lfo.frequency.value = 7.6;
+      var lg = ctx.createGain(); lg.gain.value = 0.30; lfo.connect(lg); lg.connect(g1.gain);
+      var t = t0();
+      o1.start(t); o2.start(t); ns.start(t); lfo.start(t);
+      engine = { gain: eg, osc1: o1, osc2: o2, lp: lp, level: 0 };
+    } catch (e) { engine = null; }
+  }
+
+  function startRainBuffer() {
+    if (!ctx || !rainBuf) return;
+    try {
+      if (!rainBufGain) { rainBufGain = ctx.createGain(); rainBufGain.gain.value = 0.0001; rainBufGain.connect(master); }
+      if (!rainBufSrc) {
+        rainBufSrc = ctx.createBufferSource(); rainBufSrc.buffer = rainBuf; rainBufSrc.loop = true;
+        rainBufSrc.connect(rainBufGain); rainBufSrc.start(t0());
+      }
+      if (ambientOn) rainBufGain.gain.setTargetAtTime(muted ? 0.0001 : RAIN_LEVEL, t0(), 0.9);
+    } catch (e) {}
+  }
+
   /* ------------------------- Web Audio 합성 효과음 ------------------------- */
   function ensure() {
     if (ctx) {
@@ -130,6 +207,9 @@ window.BUS_SFX = (function () {
     noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
     var d = noiseBuf.getChannelData(0);
     for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    setupEngine();
+    decodeKey('rain'); decodeKey('morph');
+    if (ambientOn) { if (rainBuf) startRainBuffer(); }
     return ctx;
   }
   function t0() { return ctx ? ctx.currentTime : 0; }
@@ -173,10 +253,11 @@ window.BUS_SFX = (function () {
     } catch (e) {}
   }
 
-  /* v3: 전자음 배경 드론 제거 — 빗소리만 보조로 남긴다. BGM은 HTMLAudio가 담당 */
+  /* v4: 빗소리 — sfx_rain.mp3 루프(디코드 완료 시) 우선, 실패 시 노이즈 폴백. 볼륨은 은은하게(RAIN_LEVEL) */
   function startAmbient() {
     if (!ensure()) return;
     ambientOn = true;
+    if (rainBuf) { startRainBuffer(); }
     if (!rainGain) {
       try {
         var t = t0();
@@ -185,24 +266,36 @@ window.BUS_SFX = (function () {
         rainGain = ctx.createGain(); rainGain.gain.value = 0.0001;
         rsrc.connect(rf); rf.connect(rainGain); rainGain.connect(master);
         rsrc.start(t);
-        rainGain.gain.setTargetAtTime(0.04, t, 0.6);
+        rainGain.gain.setTargetAtTime(rainBuf ? 0.0001 : 0.035, t, 0.6);
       } catch (e) {}
     } else {
-      try { rainGain.gain.setTargetAtTime(0.04, t0(), 0.4); } catch (e) {}
+      try { rainGain.gain.setTargetAtTime(rainBuf ? 0.0001 : 0.035, t0(), 0.4); } catch (e) {}
     }
   }
   function stopAmbient() {
     ambientOn = false;
     if (!ctx) return;
+    try { if (rainBufGain) rainBufGain.gain.setTargetAtTime(0.0001, t0(), 0.25); } catch (e) {}
     try { if (rainGain) rainGain.gain.setTargetAtTime(0.0001, t0(), 0.25); } catch (e) {}
   }
   function setEngine(level, rev) {
-    /* v3: 전자음 엔진 드론 제거(비활성). BGM 볼륨은 duckBgm 이 조절 */
-    if (!ctx || !rainGain) return;
-    try {
-      var lvl = (level == null ? 0.04 : Math.max(0.02, Math.min(0.12, 0.02 + (level || 0) * 0.5)));
-      rainGain.gain.setTargetAtTime(lvl, t0(), 0.4);
-    } catch (e) {}
+    /* v4: 버스 엔진 저음(디젤 럼블) — 주행 중엔 묵직하게, 정차 중엔 잔떨림만 */
+    if (!ctx) return;
+    level = level == null ? 0.04 : level;
+    if (!engine) setupEngine();
+    if (engine) {
+      try {
+        var t = t0();
+        var g = (level <= 0.025) ? 0.0001 : (0.02 + level * 0.9);
+        engine.gain.gain.setTargetAtTime(g, t, 0.35);
+        var f = 39 + (rev || 0) * 22;
+        engine.osc1.frequency.setTargetAtTime(f, t, 0.4);
+        engine.osc2.frequency.setTargetAtTime(f * 1.51, t, 0.4);
+        engine.lp.frequency.setTargetAtTime(120 + (rev || 0) * 170, t, 0.4);
+        engine.level = level;
+      } catch (e) {}
+    }
+    if (rainGain && !rainBuf) { try { rainGain.gain.setTargetAtTime(0.035, t0(), 0.4); } catch (e) {} }
   }
 
   var api = {
@@ -222,6 +315,7 @@ window.BUS_SFX = (function () {
         } catch (e) {}
       }
       if (muted) stopGhosts();
+      else if (ambientOn && rainBuf) startRainBuffer();
       return muted;
     },
     startAmbient: startAmbient,
@@ -235,12 +329,61 @@ window.BUS_SFX = (function () {
 
     click: function () { if (!ensure()) return; beep('square', 620, 480, t0(), 0.045, 0.06); },
 
-    /* 에어 브레이크 '치익—' */
+    /* v4: 에어 브레이크 '취익—' — 정류장 정차 + 문 열린 채 출발 경고음 */
     airBrake: function () {
       if (!ensure()) return; var t = t0();
-      noise(t, 0.62, 0.22, 'bandpass', 3600, 1100, 1.4, 0.1);
-      noise(t + 0.48, 0.12, 0.10, 'bandpass', 900, 500, 1.0);
-      beep('sine', 120, 60, t + 0.55, 0.12, 0.10);
+      sfxCounts.airBrake++;
+      noise(t, 0.70, 0.20, 'bandpass', 3800, 1400, 1.3, 0.1);
+      beep('triangle', 2350, 1250, t + 0.02, 0.42, 0.050, master, 0.1);
+      beep('triangle', 3120, 1700, t + 0.05, 0.30, 0.026, master, 0.1);
+      noise(t + 0.52, 0.16, 0.12, 'bandpass', 950, 480, 1.0);
+      beep('sine', 120, 58, t + 0.60, 0.14, 0.11);
+      noise(t + 0.62, 0.22, 0.06, 'highpass', 4200, 2400, 0.8);
+    },
+
+    /* v4: 변신 순간 전용 충격음 — 서브 쿵 + 금속 스크리치 + 들숨 + 글리치 크랙 (morph 프레임에 1:1) */
+    morphSting: function (kind) {
+      if (!ensure() || muted) return;
+      var t = t0();
+      sfxCounts.morphSting++;
+      morphLog.push({ kind: kind || '', at: nowMs() }); if (morphLog.length > 40) morphLog.shift();
+      if (morphBuf) {
+        try {
+          var s = ctx.createBufferSource(); s.buffer = morphBuf;
+          var rate = kind === 'longRush' ? 1.14 : kind === 'invert' ? 0.86 : kind === 'snapNeck' ? 1.06 : kind === 'splitFace' ? 0.96 : 1.0;
+          try { s.playbackRate.value = rate; } catch (e) {}
+          var g = ctx.createGain(); g.gain.value = 0.62;
+          s.connect(g); g.connect(master); s.start(t);
+          sfxCounts.morphFile++;
+        } catch (e) {}
+      } else {
+        /* 폴백: 즉석 합성 충격음 */
+        beep('sine', 74, 26, t, 0.55, 0.5);
+        beep('sine', 120, 44, t, 0.30, 0.30);
+        noise(t, 0.07, 0.30, 'highpass', 4800, 2000, 1.0);
+        noise(t, 0.42, 0.22, 'bandpass', 3600, 2400, 1.2);
+        beep('sawtooth', 1850, 260, t + 0.01, 0.36, 0.16);
+        noise(t + 0.02, 0.30, 0.14, 'bandpass', 900, 2400, 1.4);
+      }
+    },
+
+    /* v4: 와이퍼 스윽— + 고무 '찍찍' — 게임의 와이퍼 애니메이션 스윕 시작에 1:1 로 호출 */
+    wiper: function (dir, dur) {
+      if (!ensure() || muted) return;
+      var t = t0(); dur = Math.max(0.3, dur || 0.5);
+      sfxCounts.wiper++; sfxCounts[dir === 'back' ? 'wiperBack' : 'wiperOut']++;
+      wiperLog.push({ dir: dir === 'back' ? 'back' : 'out', at: nowMs() }); if (wiperLog.length > 40) wiperLog.shift();
+      var pan = dir === 'back' ? 0.12 : -0.12;
+      /* 젖은 유리를 쓸고 가는 스윽— */
+      noise(t, dur * 0.95, 0.050, 'lowpass', 780, 460, 0.7, pan);
+      noise(t, dur * 0.80, 0.028, 'bandpass', 2100, 1300, 1.1, pan);
+      /* 고무가 유리에 걸려 찍— (스틱슬립), 스윕 끝 회전 직전 */
+      var sq = t + dur * 0.70;
+      beep('triangle', 2520, 1750, sq, 0.085, 0.030, master, pan);
+      beep('triangle', 2360, 1640, sq + 0.105, 0.055, 0.019, master, pan);
+      noise(sq, 0.07, 0.040, 'bandpass', 2900, 1900, 5.0, pan);
+      noise(sq + 0.105, 0.05, 0.026, 'bandpass', 2600, 1800, 5.0, pan);
+      beep('sine', 1760, 1400, sq + 0.22, 0.05, 0.014, master, pan);
     },
 
     doorOpen: function () {
@@ -260,6 +403,7 @@ window.BUS_SFX = (function () {
     doorClosing: function (dur) {
       if (!ensure()) return; var t = t0();
       dur = Math.max(0.8, dur || 1.05);
+      sfxCounts.doorClose++;
       /* 에어 실린더 압력 '치이익—' */
       noise(t, dur * 0.98, 0.27, 'bandpass', 3400, 480, 1.3, 0.18);
       noise(t, dur * 0.5, 0.10, 'highpass', 5200, 1800, 0.9, 0.12);
@@ -278,8 +422,9 @@ window.BUS_SFX = (function () {
           o.start(t); o.stop(t + dur + 0.1);
         } catch (e) {}
       }
-      /* 금속 레일 삐걱 */
+      /* 금속 레일 삐걱 + 고무 씰 꺼익— */
       noise(t + dur * 0.16, dur * 0.52, 0.07, 'bandpass', 1350, 760, 4.0, 0.2);
+      noise(t + dur * 0.30, dur * 0.36, 0.065, 'bandpass', 2200, 900, 6.0, 0.22);
       /* 닫히는 끝 — 공기 압축 */
       noise(t + dur * 0.86, 0.12, 0.17, 'lowpass', 700, 240, 1.0, 0.1);
     },
@@ -287,11 +432,16 @@ window.BUS_SFX = (function () {
     /* 문 닫기 '쾅!' — 묵직한 타격감 */
     doorSlam: function () {
       if (!ensure()) return; var t = t0();
+      sfxCounts.doorSlam++;
       noise(t, 0.30, 0.44, 'lowpass', 460, 90, 0.7);
       beep('sine', 78, 34, t, 0.34, 0.42);
       noise(t, 0.09, 0.24, 'bandpass', 2500, 900, 1.4);
       noise(t + 0.05, 0.20, 0.20, 'bandpass', 900, 280, 1.0);
       beep('square', 160, 60, t + 0.01, 0.08, 0.10);
+      /* v4: 유리창이 쨍그랑 흔들리는 여운 + 금속 레일 긁힘 '꺼익' */
+      noise(t + 0.01, 0.22, 0.16, 'bandpass', 3100, 1300, 3.6, 0.1);
+      beep('triangle', 2300, 1500, t + 0.02, 0.12, 0.035);
+      noise(t + 0.08, 0.30, 0.10, 'highpass', 5200, 3200, 1.0);
     },
 
     /* v3: 괴물이 유리창에 '쾅!!' 부딪히는 충격 — 저역 쿵 + 유리 금 가는 소리 + 차체 흔들림 */
@@ -305,6 +455,7 @@ window.BUS_SFX = (function () {
       noise(t + 0.05, 0.30, 0.16, 'bandpass', 5200, 2400, 3.0);
       beep('square', 210, 60, t + 0.02, 0.09, 0.13);
       noise(t + 0.09, 0.50, 0.18, 'lowpass', 180, 70, 0.8);
+      noise(t + 0.14, 0.45, 0.10, 'highpass', 4600, 2800, 1.4, 0.1);
     },
 
     /* v3: 불협화음 현악 스팅 — 돌변·위협 순간 등골 오싹 */
@@ -371,10 +522,20 @@ window.BUS_SFX = (function () {
       noise(t, 0.5, 0.09, 'bandpass', 2400, 800, 3.0);
     },
 
-    /* 발소리 — dist 0(멀리)~1(코앞) */
+    /* 발소리 — dist 0(멀리)~1(코앞), 거리 비례 볼륨 */
     step: function (dist, kind, pan) {
       if (!ensure() || muted) return; var t = t0();
-      var g = 0.035 + 0.20 * Math.max(0, Math.min(1, dist));
+      dist = Math.max(0, Math.min(1, dist == null ? 0.4 : dist));
+      sfxCounts.step++;
+      var g = 0.020 + 0.22 * dist;
+      pan = pan || 0;
+      if (kind === 'heavy') {
+        /* v4: 저 멀리서 다가오는 묵직한 발소리 — 거리 비례 서브 쿵 */
+        beep('sine', 58, 30, t, 0.20, g * 1.05, master, pan);
+        noise(t, 0.20, g * 1.15, 'lowpass', 150 + 220 * dist, 70, 0.8, pan);
+        noise(t + 0.02, 0.10, g * 0.5, 'bandpass', 800 + 700 * dist, 380, 1.4, pan);
+        return;
+      }
       if (kind === 'chaser') {
         noise(t, 0.16, g * 1.5, 'lowpass', 260 + 240 * dist, 80, 0.8, pan || 0.3);
         beep('sine', 62, 38, t, 0.18, g * 1.2, master, pan || 0.3);
@@ -442,6 +603,7 @@ window.BUS_SFX = (function () {
 
     jumpscare: function () {
       if (!ensure()) return; var t = t0();
+      sfxCounts.jump++;
       noise(t, 0.9, 0.42, 'highpass', 300, 2400, 0.6);
       noise(t, 0.7, 0.30, 'bandpass', 1800, 500, 0.9);
       beep('sawtooth', 1500, 70, t, 0.85, 0.28);
@@ -492,7 +654,19 @@ window.BUS_SFX = (function () {
         } : null,
         ghosts: gs,
         ghostLog: ghostLog.slice(-16),
-        ctxState: ctx ? ctx.state : 'none'
+        ctxState: ctx ? ctx.state : 'none',
+        rain: {
+          src: RAIN_SRC, loaded: !!rainBuf, decoding: rainDecoding,
+          duration: rainBuf ? +rainBuf.duration.toFixed(2) : 0, fallback: !rainBuf,
+          ambientOn: ambientOn, level: rainBufGain ? +rainBufGain.gain.value.toFixed(3) : 0
+        },
+        wiper: { played: sfxCounts.wiper, out: sfxCounts.wiperOut, back: sfxCounts.wiperBack, log: wiperLog.slice(-8) },
+        morphSting: {
+          src: MORPH_SRC, loaded: !!morphBuf, duration: morphBuf ? +morphBuf.duration.toFixed(2) : 0,
+          played: sfxCounts.morphSting, filePlayed: sfxCounts.morphFile, log: morphLog.slice(-8)
+        },
+        engine: { on: !!engine, level: engine ? engine.level : 0, gain: engine ? +engine.gain.gain.value.toFixed(4) : 0 },
+        counts: { wiper: sfxCounts.wiper, morphSting: sfxCounts.morphSting, step: sfxCounts.step, airBrake: sfxCounts.airBrake, doorClose: sfxCounts.doorClose, doorSlam: sfxCounts.doorSlam, jump: sfxCounts.jump }
       };
     }
   };

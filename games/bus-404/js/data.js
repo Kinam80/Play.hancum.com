@@ -1,13 +1,15 @@
 /* =====================================================================
-   404번 막차: 안개 낀 국도 심야버스 — 데이터 슬롯 (v3 공포 사운드·문 닫힘 스릴 개편)
+   404번 막차: 안개 낀 국도 심야버스 — 데이터 슬롯 (v4 비·와이퍼·문 열린 출발 차단·원거리 공포 개편)
    - 100% 창작 오리지널 한국 심야 국도 버스 공포·판별 게임
    - 정상 승객 8종 · 이상현상 8종 + 도중 돌변(중간 변이) 4종 · 12개 정류장 노선
    - 한 판(12정류장)에 ① 거울 반전 ② 도중 돌변(얼굴 갈라짐·목 꺾임·팔 늘어남·거꾸로)
      ③ 단말기 빨간불 ④ 탑승 직후 추격자 ⑤ 빈 정류장 페이크 ⑥ 룸미러 차내 반전이 섞여 나온다
+   - v4: 도중 돌변은 멀리 안개 낀 도로(스케일 0.25~0.35)에서부터 기괴한 모습으로 드러나
+         점점 커지며 걸어온다 (변이 순간은 경련하듯 겹쳐 떨리는 morph 0→1 + 전용 충격음)
    - 나중에 assets/*.png (집 PC GPU 생성) 로 교체 가능
    ===================================================================== */
 window.BUS_DATA = (function () {
-  var version = '20261225c';
+  var version = '20261225e';
 
   /* 정상 승객 8종 — 모두 평범한 심야 귀가객. 반드시 태워야 한다. */
   var NORMALS = [
@@ -33,13 +35,14 @@ window.BUS_DATA = (function () {
     { id: 'wet',        slot: 'anomaly_08', name: '젖지 않은 승객', desc: '비가 쏟아지는데 옷도 머리도 젖지 않은, 물기 없는 창백한 승객.' }
   ];
 
-  /* 도중 돌변(중간 변이) 4종 — 평범하게 걸어오다가 도중에 '착—' 변한다.
-     art: 변이 후 그림 종류 · speedMul: 변이 후 걸음 배속 · freeze: 변이 순간 멈춰 서서 노려본다 */
+  /* 도중 돌변(중간 변이) 4종 — 멀리 안개 낀 도로에서부터 착— 변한다.
+     art: 변이 후 그림 · speedMul: 변이 후 걸음 배속 · morphSec: 겹쳐 떨리며 변하는 시간 ·
+     sound: 변이 순간 효과음 · sting: 변이 전용 충격음 피치 변주 키 */
   var MIDWALK = {
-    splitFace: { id: 'splitFace', name: '얼굴 갈라짐', text: '얼굴이 착— 갈라진다!', sub: '즉시 문 닫기!', art: 'splitFace', speedMul: 1.0, freeze: true, sound: 'crack' },
-    snapNeck:  { id: 'snapNeck',  name: '목 꺾임',   text: '뚝— 목이 꺾였다!',     sub: '즉시 문 닫기!', art: 'bentNeck',  speedMul: 1.3, freeze: true, sound: 'snap' },
-    longRush:  { id: 'longRush',  name: '팔 늘어남', text: '팔이 땅까지 늘어진다!', sub: '달려온다 — 문 닫아!', art: 'longArms', speedMul: 2.1, freeze: false, sound: 'rush' },
-    invert:    { id: 'invert',    name: '거꾸로',    text: '몸이 거꾸로 뒤집혔다!', sub: '즉시 문 닫기!', art: 'invert',   speedMul: 1.2, freeze: true, sound: 'creak' }
+    splitFace: { id: 'splitFace', name: '얼굴 갈라짐', text: '얼굴이 착— 갈라진다!', sub: '즉시 문 닫기!', art: 'splitFace', speedMul: 0.95, morphSec: 0.52, sound: 'crack' },
+    snapNeck:  { id: 'snapNeck',  name: '목 꺾임',   text: '뚝— 목이 꺾였다!',     sub: '즉시 문 닫기!', art: 'bentNeck',  speedMul: 1.22, morphSec: 0.42, sound: 'snap' },
+    longRush:  { id: 'longRush',  name: '팔 늘어남', text: '팔이 땅까지 늘어진다!', sub: '달려온다 — 문 닫아!', art: 'longArms', speedMul: 2.0, morphSec: 0.38, sound: 'rush' },
+    invert:    { id: 'invert',    name: '거꾸로',    text: '몸이 거꾸로 뒤집혔다!', sub: '즉시 문 닫기!', art: 'invert',   speedMul: 0.86, morphSec: 0.54, sound: 'creak' }
   };
 
   /* 12개 심야 정류장 노선 (0~10 = 승차 정류장, 11 = 종점)
@@ -90,8 +93,8 @@ window.BUS_DATA = (function () {
     { id: 'lastroad', name: '종점 가는 길', sub: '마지막 정류장', plan: [
       { t: 'normal', art: 'nurse', delay: 0.15 },
       { t: 'midwalk', sub: 'snapNeck', disguise: 'office', delay: 1.25 },
-      { t: 'midwalk', sub: 'longRush', disguise: 'worker', delay: 3.40 },
-      { t: 'cardErr', disguise: 'rider', reveal: 'bentNeck', msg: '하차입니다', delay: 5.00 }
+      { t: 'midwalk', sub: 'longRush', disguise: 'worker', delay: 4.40 },
+      { t: 'cardErr', disguise: 'rider', reveal: 'bentNeck', msg: '하차입니다', delay: 7.60 }
     ]},
     { id: 'terminal', name: '안개 터미널 종점', sub: '404번 종점', terminal: true, plan: [] }
   ];
@@ -105,11 +108,12 @@ window.BUS_DATA = (function () {
     missLimit: 3,
     minRescued: 10,
     walkSec: 4.8,          /* 걸어오는 시간 — 천천히 뚜벅뚜벅, 여유 있게 관찰 */
-    walkSecChaser: 3.0,    /* 추격자 접근 */
-    chaserStartP: 0.30,
+    walkSecChaser: 3.6,    /* 추격자 접근 (먼 안개 속 p=0.18 에서부터) */
+    chaserStartP: 0.18,
     boardSec: 0.42,
     cardThreatSec: 2.00,   /* 단말기 빨간불 — 2.0초 안에 문 닫기 */
-    midTransformP: 0.62,   /* 도중 돌변 위치 (정류장 중경) */
+    midTransformP: 0.22,   /* v4: 도중 돌변 위치 — 먼 안개 도로(미러 스케일 ~0.34)에서부터 이미 기괴한 자세 */
+    midMorphSec: 0.5,      /* v4: 변이 순간 겹쳐 떨리며 뒤틀리는 시간(순간이동 금지) */
     midThreatSec: 2.00,    /* 도중 돌변 — 2.0초 안에 문 닫기 */
     hollowDelay: 1.60,
     hollowThreatSec: 2.20,
@@ -123,7 +127,10 @@ window.BUS_DATA = (function () {
     doorBonus: 40,          /* 아슬아슬 차단 보너스 점수 */
     doorBonusWindow: 1.0,   /* 위협 유예가 이만큼 남았을 때 닫으면 아슬아슬 */
     doorGapBoard: 0.42,     /* 문이 이만큼 열려 있으면 정상 승객이 아슬아슬 탑승 */
-    doorRushT: 0.84         /* 닫히는 동안 괴물이 코앞까지 달려오는 시점(진행 비율) */
+    doorRushT: 0.84,         /* 닫히는 동안 괴물이 코앞까지 달려오는 시점(진행 비율) */
+    /* v4: 문 열린 채 출발 차단 — 문이 완전히 닫혀야만 출발 가능 */
+    openDoorPunishSec: 1.25, /* 열린 문으로 괴물 난입 → 점프스케어 후 배차 중단 */
+    goShakeMs: 520            /* 출발 버튼 흔들림 경고 */
   };
 
   var shareText = '🚌 404번 막차: 안개 낀 국도 심야버스 — 12개 정류장 종점 도착 기록';

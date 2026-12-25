@@ -1,21 +1,19 @@
 /* =====================================================================
-   404번 막차: 안개 낀 국도 심야버스 — 게임 상태 기계 (v3 공포 사운드·문 닫힘 스릴 개편)
+   404번 막차: 안개 낀 국도 심야버스 — 게임 상태 기계 (v4: 비·와이퍼·문 열린 출발 차단·원거리 공포)
    phase: title → transit → stop → transit → … → ending / gameover
    - 정류장에 도착하면 문이 자동으로 열린다(치익—). 걸어오는 손님을 보고 판단:
        정상 승객 → 그대로 두면 걸어와 '삑! 승차입니다' → 구출 → 액셀 출발
-       수상하면 '문 닫기' → v3: 문이 묵직하게 0.95~1.15초에 걸쳐 '치이익—' 닫히는 동안
+       수상하면 '문 닫기' → 문이 묵직하게 0.95~1.15초에 걸쳐 '치이익—' 닫히는 동안
          괴물이 갑자기 가속해 유리창 코앞까지 달려들고, 문이 닫히는 순간 '쾅!!' 막힌다.
          위협 유예가 1.0초 이하로 남았을 때 닫으면 '아슬아슬 차단! (+보너스 40점)'.
-         정상 승객은 닫히는 틈으로 아슬아슬하게 탑승하거나 문 앞에서 막힌다.
-       (잘못 닫았으면 '문 열기'로 다시 연다 — 닫히는 도중에도 취소 가능)
-   - 거울 반전형(사이드미러): 앞모습은 평범, 사이드미러 반사가 괴물 → 문 닫으면 차단, 열어 두면 실패(정신력 -1)
-   - 도중 돌변형: 평범하게 걸어오다 중경에서 얼굴 갈라짐·목 꺾임·팔 늘어남·거꾸로로 변함
-       → 2.0초 안에 문 닫기 (팔 늘어남은 그대로 달려온다)
-   - 단말기 이상형: 카드 대는 순간 빨간불 '삐—이—' → 2.0초 안에 문 닫기
-   - 추격자: 정상 승객 탑승 직후 사이드미러에 따라붙음 → 문 닫고 출발
-   - 빈 정류장 페이크: 가로등이 꺼졌다 켜지면 유리창 코앞에 얼굴 → 2.2초 안에 문 닫기
-   - 차내 변장 반전(이동 중): 룸미러 속 기존 승객이 바뀜 → 4.0초 안에 하차벨
-   - 무작정 '출발'만 누르면 놓친 승객 민원 3건 → 배차 실패(게임오버)
+   - v4 문 열린 채 출발 금지: 문이 열린 상태로 '액셀 출발'을 누르면
+       · 귀신·위험 승객이 문 밖에 있으면 → 버스가 덜컹거리다 열린 문으로 괴물 난입(점프스케어 → 운행 중단)
+       · 정상 승객만 있거나 아무도 없으면 → 출발 차단 + 버튼 흔들림 + 에어브레이크 경고 + '문을 먼저 닫으세요!'
+       문이 완전히 닫힌 뒤에만 안전 출발.
+   - v4 원거리 공포: 도중 돌변은 먼 안개 도로(p=0.22, 미러 스케일 0.25~0.35)에서부터 기괴한 자세로
+       드러나 morph(0→1, 0.4~0.55초)로 겹쳐 떨리며 변한 뒤(전용 충격음 morphSting 1:1) 점점 커지며 걸어온다.
+   - v4 앞유리 와이퍼가 실제로 왔다 갔다 하며 스윕 시작에 1:1 싱크로 '스윽— 찍찍' 소리를 낸다.
+   - 거울 반전형(사이드미러)·단말기 이상형·추격자·빈 정류장 페이크·룸미러 변장은 v3 그대로.
    검증 훅: window.__B404
    ===================================================================== */
 (function () {
@@ -55,6 +53,8 @@
     cabinEvent: null,
     transitT: 0, transitDur: 2.4, nextStopIdx: 0, lastDepartedIdx: -1,
     roadScroll: 0,
+    wiperT: 0, wiperPhase: null, wiper: { a: 0, moving: false, dir: 0 },
+    doorWarn: null, openDoorPunish: null,
     terminal: { state: 'idle', line1: '카드를 대 주세요', line2: '', glitch: 0, flash: 0, holdUntil: 0 },
     jumpscare: null,
     shake: 0,
@@ -134,7 +134,8 @@
     el.btnClose.classList.toggle('ready', !el.btnClose.disabled && !hasThreat);
     el.btnClose.classList.toggle('hot', isStop && S.doorOpen && hasThreat && !closing);
     el.btnClose.classList.toggle('closing', closing);
-    el.btnGo.classList.toggle('ready', !el.btnGo.disabled && !coming && !hasThreat);
+    el.btnGo.classList.toggle('ready', !el.btnGo.disabled && !coming && !hasThreat && !S.doorOpen && S.doorAmt < 0.05);
+    el.btnGo.classList.toggle('needs-close', isStop && S.doorOpen && !closing);
     el.btnGo.classList.toggle('hot', isStop && S.doorOpen && hasThreat && !closing);
     el.btnBell.classList.toggle('ringing', cabinActive);
     el.hint.classList.toggle('danger', hasThreat || closing || (S.hollowState && S.hollowState.phase === 'threat') || cabinActive);
@@ -206,6 +207,8 @@
     S.threat = null; S.hollowState = null; S.hollowFace = 0; S.cabinEvent = null;
     S.transitT = 0; S.transitDur = 2.2; S.nextStopIdx = 0; S.lastDepartedIdx = -1;
     S.roadScroll = 0; S.jumpscare = null; S.shake = 0; S.hbT = 0; S.result = null; S.cid = 0;
+    S.wiperT = 0; S.wiperPhase = null; S.wiper = { a: 0, moving: false, dir: 0 };
+    S.doorWarn = null; S.openDoorPunish = null;
     S.terminal = { state: 'idle', line1: '카드를 대 주세요', line2: '', glitch: 0, flash: 0, holdUntil: 0 };
     showScreen('game');
     updateHUD(); updateButtons();
@@ -268,6 +271,7 @@
     S.stopPlan = buildStopPlan(idx);
     S.candidates = []; S.pending = S.stopPlan.items.slice();
     S.stopHintSpawn = false;
+    S.wiperT = 0; S.wiperPhase = 'stop';
     S.terminal = { state: 'idle', line1: '카드를 대 주세요', line2: '', glitch: 0, flash: 0, holdUntil: 0 };
     S.phase = 'stop';
     SFX.airBrake(); SFX.setEngine(0.05, 0.04); SFX.doorOpen();
@@ -288,7 +292,8 @@
       dur: it.dur || R.walkSec,
       p: 0, state: 'approach', walk: 0, lane: 0, alpha: 1, fade: 0,
       isMonster: false, boardT: 0, after: it.after || null, glitch: 0, _monsterMirror: false,
-      transformed: false, mw: null, monsterArt: null, transformP: R.midTransformP, speedMul: 1, jolt: 0
+      transformed: false, mw: null, monsterArt: null, transformP: R.midTransformP, speedMul: 1, jolt: 0,
+      morph: it.kind === 'midwalk' ? 0 : 1, postMorphSpeed: 1, stepT: 0.12, stepGap: 0.42
     };
     if (c.kind === 'normal') { c.mirrorArt = c.art; }
     else if (c.kind === 'cardErr') { c.mirrorArt = null; /* 거울에 비치지 않는 흔적 */ c._monsterMirror = false; }
@@ -299,7 +304,8 @@
       c.mirrorArt = c.disguise; /* 변이 전까지는 거울에도 평범한 사람 */
       c.transformP = R.midTransformP;
     }
-    else if (c.kind === 'chaser') { c.mirrorArt = c.art; c.frontArt = c.art; c.isMonster = true; c._monsterMirror = true; c.p = R.chaserStartP; c.state = 'approach'; c.lane = 0; }
+    else if (c.kind === 'chaser') { c.mirrorArt = c.art; c.frontArt = c.art; c.isMonster = true; c._monsterMirror = true; c.p = R.chaserStartP; c.state = 'approach'; c.lane = 0; c.stepGap = 0.34; }
+    if (c.mirrorKind) { c.frontArt = c.disguise; }
     /* 같은 정류장에서 연달아 오는 승객은 사이드미러·앞유리에서 서로 다른 자리로 — 절대 겹치지 않게 */
     var lanePad = [0, -1, -2, -1.5];
     if (c.kind !== 'chaser') c.lane = lanePad[S.candidates.length % lanePad.length];
@@ -358,6 +364,30 @@
     for (var j = 0; j < S.candidates.length; j++) {
       var c = S.candidates[j];
       if (c.jolt > 0) c.jolt = Math.max(0, c.jolt - dt);
+      /* v4: 변이 진행 — 위장 모습과 괴물이 겹쳐 떨리며 자연스럽게(0.4~0.55초) 뒤틀린다 (순간이동 금지) */
+      var morphing = (c.kind === 'midwalk' && c.transformed && c.morph < 1);
+      if (morphing) {
+        var mSec = (c.mw && c.mw.morphSec) || R.midMorphSec || 0.5;
+        c.morph = Math.min(1, c.morph + dt / mSec);
+        c.walk += dt * 15;
+        if (c.morph >= 1) {
+          c.frontArt = c.mw.art; c.mirrorArt = c.mw.art;
+          c.speedMul = c.postMorphSpeed == null ? 1 : c.postMorphSpeed;
+          c.jolt = Math.max(c.jolt, 0.25);
+        }
+      }
+      /* v4: 발소리 — 거리(p) 비례 볼륨, 괴물은 묵직한 무거운 발소리 */
+      if (c.state === 'approach' && c.p > 0.02 && c.p < 0.97 && !morphing) {
+        c.stepT += dt;
+        if (c.stepT >= c.stepGap) {
+          c.stepT = 0;
+          var pan = Math.max(-0.5, Math.min(0.5, (c.lane || 0) * 0.16 + 0.12));
+          if (c.kind === 'chaser' || (c.kind === 'midwalk' && c.transformed)) SFX.step(c.p, 'heavy', pan);
+          else if (c.kind === 'cardErr') SFX.step(c.p * 0.8, 'heavy', pan);
+          else if (c.kind === 'mirror') SFX.step(c.p, 'heavy', pan);
+          else SFX.step(c.p, c.art === 'grandma' ? 'slipper' : (c.art === 'student' ? 'drag' : 'heel'), pan);
+        }
+      }
       var isMonsterC = c.kind === 'chaser' || c.kind === 'mirror' || (c.kind === 'midwalk' && c.transformed) ||
         (c.state === 'threat' && S.threat && S.threat.cand === c && c.frontArt !== c.disguise);
       /* v3: 문이 닫히는 동안 괴물이 갑자기 가속해 유리창 코앞까지 달려든다 */
@@ -375,11 +405,13 @@
       if (c.state === 'approach') {
         var mul = c.speedMul == null ? 1 : c.speedMul;
         var closeBoost = (dcAct && c.kind === 'normal') ? 1.18 : 1;
-        c.p += dt / c.dur * mul * closeBoost;
+        if (morphing) { c.p += 0; }
+        else c.p += dt / c.dur * mul * closeBoost;
         var ws = c.kind === 'chaser' ? 11 : (c.kind === 'midwalk' && c.transformed) ? (c.sub === 'longRush' ? 15 : 8.6) : c.kind === 'cardErr' ? 6.2 : 6.6;
         c.walk += dt * ws * (mul <= 0 ? 0.25 : 1);
         if (c.kind === 'midwalk' && !c.transformed && c.p >= c.transformP) {
           c.p = c.transformP;
+          c.walk = 0;
           midTransform(c);
           if (c.state !== 'approach') continue;
         }
@@ -392,8 +424,13 @@
         c.fade += dt * 1.6;
         if (c.fade >= 1) { c.fade = 1; c.state = 'done'; }
       } else if (c.state === 'atdoor' || c.state === 'waiting' || c.state === 'threat') {
-        /* 대기 중 미세한 움직임 */
+        /* 대기 중 미세한 움직임 — v4: 돌변 괴물은 멈추지 않고 천천히 커지며 다가온다 */
         c.walk += dt * 0.4;
+        if (c.state === 'threat' && !morphing && c.kind === 'midwalk' && c.transformed && c.p < 1) {
+          var tmul = c.speedMul == null ? 1 : c.speedMul;
+          c.p = Math.min(1, c.p + dt / c.dur * tmul);
+          c.walk += dt * 6.5;
+        }
       }
     }
 
@@ -514,9 +551,17 @@
   function midTransform(c) {
     var mw = c.mw || D.MIDWALK.splitFace;
     c.transformed = true;
-    c.frontArt = mw.art; c.mirrorArt = mw.art; c.isMonster = true;
-    c.jolt = 0.45;
+    c.morph = 0;
+    c.monsterArt = mw.art;
+    c.postMorphSpeed = (mw.speedMul == null ? 1 : mw.speedMul);
+    c.speedMul = 0;                 /* 변이하는 동안 제자리에서 경련하듯 떨다가, 끝나면 다시 걸어온다 */
+    c.frontArt = c.disguise || c.frontArt;
+    c.mirrorArt = c.disguise || c.mirrorArt;
+    c.isMonster = true;
+    c.jolt = 0.65;
     S.shake = Math.max(S.shake, 0.9);
+    /* v4: 변이 "바로 그 프레임" 전용 충격음(서브 쿵 + 금속 스크리치 + 들숨 + 크랙) + 기존 변이음·스팅·귀신 목소리 */
+    SFX.morphSting(mw.id);
     if (mw.sound && SFX[mw.sound]) SFX[mw.sound](); else SFX.glitch();
     SFX.sting(); heartbeat();
     fxBurst(1, 0.95, 1, '215,228,255');
@@ -526,14 +571,10 @@
     if (S.doorOpen && !S.threat && !S.jumpscare) {
       c.state = 'threat';
       S.threat = { active: true, type: 'midwalk', cand: c, remain: R.midThreatSec, max: R.midThreatSec, mw: mw };
-      /* '팔 늘어남'은 그대로 달려오고, 나머지는 멈춰 서서 노려보다 문이 닫히면 막힌다 */
-      c.speedMul = mw.freeze ? 0 : (mw.speedMul || 1);
-      setHint('⚠ ' + mw.name + '! ' + (mw.freeze ? '즉시 문 닫기!' : '달려온다 — 문 닫아!'));
+      setHint('⚠ ' + mw.name + '! ' + (mw.id === 'longRush' ? '달려온다 — 문 닫아!' : '즉시 문 닫기!'));
     } else if (!S.doorOpen) {
-      c.speedMul = mw.speedMul || 1;
       setHint('⚠ ' + mw.name + '! 문은 닫혀 있다 — 문 앞에서 막아선다');
     } else {
-      c.speedMul = mw.speedMul || 1;
       setHint('⚠ ' + mw.name + '! 문 닫고 출발!');
     }
     updateButtons();
@@ -746,6 +787,7 @@
     /* 3) 탑승 중이던 정상 승객 마무리 */
     S.candidates.forEach(function (c) { if (c.state === 'boarding') finishBoard(c); });
     updateHUD(); updateButtons();
+    /* (v4: 문 열린 채 출발은 depart()에서 차단되므로 reason==='depart' 경로는 더 이상 쓰지 않는다) */
     if (dc.reason === 'depart') completeDepart();
   }
 
@@ -786,12 +828,86 @@
     updateButtons();
   }
 
+  /* v4: 문이 열린 채 '출발'을 누를 때 — 문 밖에 귀신·위험 승객이 있는지 */
+  function openDoorDanger() {
+    if (S.threat && S.threat.active) {
+      var th = S.threat, art = 'redEyes';
+      if (th.type === 'card' && th.cand) art = th.cand.reveal || 'noFace';
+      else if (th.type === 'midwalk' && th.cand) art = th.cand.monsterArt || th.cand.frontArt || 'redEyes';
+      else if (th.type === 'hollow') art = 'windowFace';
+      return { kind: th.type, cand: th.cand || null, art: JS_OF_ART[art] || art };
+    }
+    if (S.hollowState && (S.hollowState.phase === 'face' || S.hollowState.phase === 'threat')) {
+      return { kind: 'hollow', cand: null, art: 'windowFace' };
+    }
+    var mon = null;
+    S.candidates.forEach(function (c) {
+      if (c.state === 'blocked' || c.state === 'done' || c.state === 'boarding') return;
+      var isMon = c.kind === 'chaser' || c.kind === 'mirror' || c.kind === 'cardErr' || (c.kind === 'midwalk' && c.transformed);
+      if (isMon && (!mon || c.p > mon.p)) mon = c;
+    });
+    if (mon) {
+      var mart = mon.kind === 'mirror' ? (mon.mirrorKind || 'redEyes') : (mon.kind === 'cardErr' ? (mon.reveal || 'noFace') : (mon.monsterArt || mon.frontArt || 'redEyes'));
+      return { kind: mon.kind, cand: mon, art: JS_OF_ART[mart] || mart };
+    }
+    return null;
+  }
+
+  /* v4: 문 열린 채 출발 — 귀신이 열린 문으로 즉시 난입 (점프스케어 → 운행 중단, 살아서 못 도망감) */
+  function punishOpenDepart(info) {
+    if (S.jumpscare || S.phase !== 'stop') return;
+    S.openDoorPunish = { at: +S.clock.toFixed(2), kind: (info && info.kind) || 'unknown', art: (info && info.art) || 'redEyes' };
+    var c = info && info.cand;
+    if (c) {
+      c.p = 1; c.morph = 1;
+      if (c.monsterArt) { c.frontArt = c.monsterArt; c.mirrorArt = c.monsterArt; }
+      if (c.kind === 'mirror') { c.frontArt = c.mirrorKind || 'redEyes'; }
+      if (c.kind === 'cardErr') { c.frontArt = c.reveal || 'noFace'; }
+      c.state = 'done'; c.alpha = 0; c.isMonster = true;
+    }
+    S.doorOpen = true; S.doorState = 'open';
+    S.threat = null;
+    S.mental = 0; mentalHitAnim();
+    SFX.airBrake(); SFX.buzz();
+    S.shake = 1.5;
+    fxBurst(1, 0.95, 1, '255,232,222');
+    S.fx.red = 1;
+    setTerminal('err', '문 열린 채 출발', '귀신 난입', 2.4);
+    feedback('문 열린 채 출발!', 'block', '열린 문으로 귀신이 뛰어든다', 1150);
+    setHint('⚠ 문을 닫지 않고 출발했다 — 열린 문으로 귀신이 난입!');
+    SFX.jumpscare(); SFX.ghost('laugh');
+    updateHUD(); updateButtons();
+    startJumpscare((info && info.art) || 'redEyes', R.openDoorPunishSec || 1.25, function () {
+      if (S.phase === 'stop') gameOver('dooropen');
+    });
+  }
+
+  /* v4: 문 열린 채 출발(귀신 없음) — 출발 차단 + 버튼 흔들림 + 에어브레이크 경고 + 안내 */
+  function warnDoorOpen() {
+    S.doorWarn = { at: +S.clock.toFixed(2), count: ((S.doorWarn && S.doorWarn.count) || 0) + 1 };
+    if (el.btnGo) {
+      el.btnGo.classList.remove('shake'); void el.btnGo.offsetWidth; el.btnGo.classList.add('shake');
+      clearTimeout(warnDoorOpen._t);
+      warnDoorOpen._t = setTimeout(function () { if (el.btnGo) el.btnGo.classList.remove('shake'); }, R.goShakeMs || 520);
+    }
+    SFX.airBrake(); SFX.buzz();
+    S.shake = Math.max(S.shake, 0.28);
+    feedback('문을 먼저 닫으세요!', 'warn', '문이 열린 채로는 출발할 수 없습니다', 1150);
+    setHint('⚠ 문을 먼저 닫으세요! — 문이 완전히 닫힌 뒤에만 출발할 수 있습니다');
+  }
+
   function depart() {
     if (S.phase !== 'stop' || S.jumpscare) return;
     if (S.doorClosing && !S.doorClosing.done) return;
     SFX.click();
-    /* 문이 열려 있으면 먼저 무겁게 닫는다(닫히면서 위협·괴물 차단 → 그 뒤 출발) */
-    if (S.doorOpen) { startDoorClosing('depart'); return; }
+    /* v4: 문이 열려 있으면 출발 불가 — 위험 승객이 남아 있으면 열린 문으로 난입(운행 중단) */
+    if (S.doorOpen || S.doorAmt > 0.02) {
+      var danger = openDoorDanger();
+      if (danger) { punishOpenDepart(danger); return; }
+      warnDoorOpen();
+      return;
+    }
+    /* 문이 완전히 닫힌 뒤에만 안전 출발 */
     completeDepart();
   }
 
@@ -994,6 +1110,9 @@
     } else if (reason === 'mind') {
       title = '정신력 소진 — 운행 불가';
       sub = '핸들을 잡을 수 없다. 안개가 앞유리를 삼키고, 차는 국도 한가운데 멈춘다.';
+    } else if (reason === 'dooropen') {
+      title = '문 열린 채 출발 — 귀신 난입';
+      sub = '문을 닫지 않고 출발하려 한 순간, 열려 있던 문으로 괴물이 뛰어들었다. 문이 완전히 닫히기 전에는 절대 출발할 수 없다.';
     }
     el.overKicker.textContent = kicker;
     el.overTitle.textContent = title;
@@ -1046,6 +1165,8 @@
         frontArt: c.state === 'threat' && c.kind === 'cardErr' ? c.reveal : c.frontArt,
         mirrorArt: c.mirrorArt, isMonster: c.isMonster, alpha: c.alpha, fade: c.fade, walk: c.walk,
         sub: c.sub || null, transformed: !!c.transformed, jolt: c.jolt || 0,
+        morph: (c.kind === 'midwalk') ? (c.transformed ? c.morph : 0) : 1,
+        monsterArt: c.monsterArt || null, disguiseArt: c.disguise || null,
         base: (c.kind === 'cardErr' && c.state === 'threat') ? c.disguise : (c.kind === 'midwalk' && c.transformed ? c.disguise : null),
         lean: (c.kind === 'midwalk' && c.transformed && c.sub === 'longRush') ? 0.16 : 0
       };
@@ -1053,6 +1174,7 @@
     return {
       driving: S.phase === 'transit',
       doorAmt: S.doorAmt,
+      wiper: S.wiper,
       candidates: cands,
       boarded: S.boarded,
       cabin: (S.cabinEvent && S.cabinEvent.active)
@@ -1104,6 +1226,31 @@
     titleCtx.setTransform(sc, 0, 0, sc, 0, 0);
   }
 
+  /* ---------------------------- v4: 앞유리 와이퍼 (애니메이션 + 찍찍 사운드 1:1) ---------------------------- */
+  function wiperCycle() {
+    return (S.phase === 'transit') ? { P: 2.15, outDur: 0.50, backAt: 0.90, backDur: 0.50 }
+      : { P: 2.60, outDur: 0.54, backAt: 1.08, backDur: 0.54 };
+  }
+  function easeW(t) { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }
+  function updateWiper(dt) {
+    if (S.phase !== 'stop' && S.phase !== 'transit') { S.wiper = { a: 0, moving: false, dir: 0 }; return; }
+    if (S.wiperPhase !== S.phase) { S.wiperPhase = S.phase; S.wiperT = 0; }
+    var w = wiperCycle();
+    var off = 0.75;
+    var prevC = (S.wiperT + off) % w.P;
+    S.wiperT += dt;
+    var curC = (S.wiperT + off) % w.P;
+    var a = 0, moving = false, dir = 0;
+    if (curC < w.outDur) { a = easeW(curC / w.outDur); moving = true; dir = 1; }
+    else if (curC < w.backAt) { a = 1; }
+    else if (curC < w.backAt + w.backDur) { a = 1 - easeW((curC - w.backAt) / w.backDur); moving = true; dir = -1; }
+    else { a = 0; }
+    /* 스윕 시작 순간에 사운드 호출 — 화면 와이퍼 움직임과 1:1 싱크 */
+    if (curC < prevC) SFX.wiper('out', w.outDur);
+    if (prevC < w.backAt && curC >= w.backAt) SFX.wiper('back', w.backDur);
+    S.wiper = { a: +a.toFixed(3), moving: moving, dir: dir };
+  }
+
   /* ---------------------------- 메인 루프 ---------------------------- */
   var lastNow = 0;
   function frame(now) {
@@ -1125,6 +1272,7 @@
         if (S.jumpscare) updateJumpscare(dt);
         else if (S.phase === 'stop') updateStop(dt);
         else if (S.phase === 'transit') updateTransit(dt);
+        updateWiper(dt);
         if (S.doorClosing && !S.doorClosing.done) {
           /* v3: 묵직하게 닫히는 문 — 천천히 좁혀지다 끝에서 쾅 */
           var ck = Math.min(1, S.doorClosing.t / S.doorClosing.dur);
@@ -1151,6 +1299,11 @@
         phase: S.phase, screen: S.screen, seed: S.seed,
         stopIdx: S.stopIdx, stopName: S.stopName, stopSub: S.stopSub, stopTime: +S.stopTime.toFixed(2),
         doorOpen: S.doorOpen, doorAmt: +S.doorAmt.toFixed(2), doorState: S.doorState,
+        wiper: { a: S.wiper.a, moving: S.wiper.moving, dir: S.wiper.dir },
+        doorWarn: S.doorWarn ? { at: S.doorWarn.at, count: S.doorWarn.count } : null,
+        openDoorPunish: S.openDoorPunish ? { at: S.openDoorPunish.at, kind: S.openDoorPunish.kind, art: S.openDoorPunish.art } : null,
+        hint: el.hint ? el.hint.textContent : '',
+        goShake: !!(el.btnGo && el.btnGo.classList.contains('shake')),
         doorClosing: S.doorClosing ? {
           active: !S.doorClosing.done, t: +S.doorClosing.t.toFixed(3), dur: +S.doorClosing.dur.toFixed(2),
           k: +(Math.min(1, S.doorClosing.t / S.doorClosing.dur)).toFixed(2), art: S.doorClosing.art || null,
@@ -1163,7 +1316,7 @@
         mental: S.mental, rescued: S.rescued, blocked: S.blocked, cabinSaved: S.cabinSaved, missed: S.missed, score: S.score,
         elapsed: +S.elapsed.toFixed(1),
         candidates: S.candidates.map(function (c) {
-          return { id: c.id, kind: c.kind, sub: c.sub || null, state: c.state, p: +c.p.toFixed(3), frontArt: c.frontArt, mirrorArt: c.mirrorArt, reveal: c.reveal, msg: c.msg, isMonster: c.isMonster, lane: c.lane, transformed: !!c.transformed, speedMul: c.speedMul };
+          return { id: c.id, kind: c.kind, sub: c.sub || null, state: c.state, p: +c.p.toFixed(3), frontArt: c.frontArt, mirrorArt: c.mirrorArt, reveal: c.reveal, msg: c.msg, isMonster: c.isMonster, lane: c.lane, transformed: !!c.transformed, speedMul: c.speedMul, morph: +(c.morph == null ? 1 : c.morph).toFixed(2), monsterArt: c.monsterArt || null };
         }),
         pending: S.pending.map(function (p) { return { kind: p.kind, delay: p.delay || 0 }; }),
         threat: S.threat ? { type: S.threat.type, remain: +S.threat.remain.toFixed(2), max: S.threat.max, msg: S.threat.cand ? S.threat.cand.msg : '', sub: (S.threat.mw && S.threat.mw.id) || null } : null,
@@ -1180,6 +1333,16 @@
     clearSave: function () { try { localStorage.removeItem('bus404.best.v1'); } catch (e) {} refreshBestLine(); },
     freeze: function (v) { S.frozen = !!v; },
     audio: function () { return SFX.status ? SFX.status() : null; },
+    /* QA용: 와이퍼 사이클 위치를 강제로 맞춘다 (0=cycle 시작, 0.25=스윕 중반) */
+    wiperSet: function (frac) {
+      var w = wiperCycle(); var off = 0.75;
+      var cyc = Math.max(0, Math.min(0.999, frac || 0)) * w.P;
+      S.wiperT = (cyc - off + w.P * 4) % w.P;
+      S.wiperPhase = S.phase;
+      var a = (cyc < w.outDur) ? easeW(cyc / w.outDur) : (cyc < w.backAt ? 1 : (cyc < w.backAt + w.backDur ? 1 - easeW((cyc - w.backAt) / w.backDur) : 0));
+      S.wiper = { a: +a.toFixed(3), moving: cyc < w.outDur || (cyc >= w.backAt && cyc < w.backAt + w.backDur), dir: cyc < w.outDur ? 1 : (cyc >= w.backAt ? -1 : 0) };
+      return S.wiper;
+    },
     version: D.version
   };
 

@@ -89,7 +89,7 @@ svg { display: block; }
 .title-main {
   position: relative; z-index: 2; flex: 1;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  text-align: center; padding: 8px 22px;
+  text-align: center; padding: 6px 20px;
 }
 .sample-badge {
   display: inline-block; padding: 4px 12px; border-radius: 99px;
@@ -105,7 +105,7 @@ svg { display: block; }
   text-shadow: 0 2px 0 #000, 0 0 34px rgba(255, 160, 60, .40);
 }
 .title-sub { margin-top: 8px; font-size: 12.5px; font-weight: 800; letter-spacing: 1px; color: #a9bfc8; }
-.title-lead { margin-top: 12px; font-size: 14px; line-height: 1.6; color: #cfd6d2; }
+.title-lead { margin-top: 8px; font-size: 13px; line-height: 1.5; color: #cfd6d2; }
 .title-lead b { color: #cfe6ee; }
 .g { color: #6fe6a8 !important; }
 .r { color: #ff7f70 !important; }
@@ -123,8 +123,31 @@ svg { display: block; }
 .how-row b { color: #f1f3ee; }
 .how-row b.g { color: #6fe6a8; }
 .how-row b.r { color: #ff7f70; }
+/* v4: 타이틀 3줄 조작 가이드 — 시작 버튼 바로 위 1박스 */
+.quickguide {
+  width: 100%; max-width: 342px; margin-top: 11px;
+  background: rgba(8, 12, 16, .82); border: 1px solid rgba(255, 185, 84, .36); border-radius: 15px;
+  padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; text-align: left;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .05);
+  backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+}
+.qg-row { display: flex; align-items: center; gap: 8px; font-size: 12.5px; line-height: 1.32; color: #d3d9d5; font-weight: 600; }
+.qg-row i {
+  flex: none; width: 24px; height: 24px; border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-style: normal; font-size: 14px;
+  background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .10);
+}
+.qg-row span { flex: 1 1 auto; min-width: 0; }
+.qg-row b { color: #f2f4ef; font-weight: 800; }
+.qg-row b.g { color: #6fe6a8; }
+.qg-row b.r { color: #ff7f70; }
+.qg-person i { background: rgba(110, 230, 170, .14); border-color: rgba(110, 230, 170, .35); }
+.qg-ghost i { background: rgba(255, 110, 90, .15); border-color: rgba(255, 110, 90, .42); }
+.qg-warn i { background: rgba(255, 200, 90, .14); border-color: rgba(255, 200, 90, .42); }
+.qg-warn span { color: #ffe2b0; }
 .start-btn {
-  margin-top: 16px; width: 100%; max-width: 326px; height: 62px; border-radius: 18px;
+  margin-top: 12px; width: 100%; max-width: 326px; height: 62px; border-radius: 18px;
   background: linear-gradient(#ffd98a, #f0a840 58%, #c97f1e);
   color: #221604; font-weight: 900; font-size: 19px; letter-spacing: -.4px;
   display: flex; align-items: center; justify-content: center; gap: 8px;
@@ -306,6 +329,19 @@ svg { display: block; }
   to { box-shadow: 0 2px 0 rgba(0, 0, 0, .55), inset 0 0 26px rgba(255, 110, 60, .75), 0 0 18px rgba(255, 110, 60, .55); }
 }
 .ctl.go.ready { box-shadow: 0 3px 0 rgba(0, 0, 0, .55), 0 0 18px rgba(255, 170, 70, .26), inset 0 1px 0 rgba(255, 255, 255, .12); }
+/* v4: 문 열린 채 출발 금지 — 출발 버튼 흔들림 경고 + 닫힘 필요 표시 */
+.ctl.go.needs-close { border-color: rgba(255, 130, 80, .55); }
+.ctl.go.shake { animation: ctlShake .5s ease; }
+@keyframes ctlShake {
+  0% { transform: translateX(0); }
+  12% { transform: translateX(-7px) rotate(-1.2deg); }
+  26% { transform: translateX(6px) rotate(1deg); }
+  40% { transform: translateX(-5px); }
+  55% { transform: translateX(4px); }
+  70% { transform: translateX(-3px); }
+  85% { transform: translateX(2px); }
+  100% { transform: translateX(0); }
+}
 .ctl.hot {
   animation: ctlHot .32s infinite alternate;
   border-color: rgba(255, 95, 75, .9);
