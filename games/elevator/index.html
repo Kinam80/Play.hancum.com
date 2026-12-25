@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#070a0e">
+<meta name="robots" content="noindex, nofollow">
+<title>한밤의 복도 승강기 — 30층에서 1층까지 (샘플 체험판)</title>
+<meta name="description" content="밤 12시, 낡은 복도식 아파트 승강기. 문이 열릴 때마다 3초 안에 주민인지 괴담인지 가려내는 한국형 야간 판별 게임 — 뼈대 샘플 체험판.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230b0f14'/%3E%3Crect x='26' y='14' width='48' height='72' rx='4' fill='%23323a42'/%3E%3Cpath d='M50 14v72' stroke='%23090c10' stroke-width='4'/%3E%3Cpath d='M40 40l-7 10h14zM60 60l7-10h-14z' fill='%23ffcf6b'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css?v=20261225a">
+<link rel="stylesheet" href="../../exit.css?v=20261225a">
+</head>
+<body>
+
+<div class="app" id="app">
+
+  <!-- ===================== 타이틀 ===================== -->
+  <section class="screen title" id="screenTitle">
+    <div class="title-bg" id="titleBg" aria-hidden="true"></div>
+    <div class="title-shade" aria-hidden="true"></div>
+
+    <div class="title-top">
+      <a class="portal-exit is-compact" data-tone="amber" href="../../" aria-label="Play.hancum 전체 게임으로" title="전체 게임으로">
+        <svg class="pe-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
+        <span class="pe-full">전체 게임</span><span class="pe-short">전체</span>
+      </a>
+      <button class="mute-btn" id="btnMuteTitle" type="button" aria-label="소리 켜기/끄기" title="소리">🔊</button>
+    </div>
+
+    <div class="title-main">
+      <span class="sample-badge">샘플 체험판 · 뼈대</span>
+      <h1>한밤의<br><b>복도 승강기</b></h1>
+      <p class="title-sub">한밤의 아파트 · 30층 → 1층</p>
+      <p class="title-lead">밤 12시가 넘은 낡은 복도식 아파트.<br>문이 열릴 때마다 <b class="g">사람</b>인지 <b class="r">괴담</b>인지<br>3초 안에 가려내야 해요.</p>
+
+      <div class="howto">
+        <div class="how-row"><i>1</i><span>문이 열리기 전, <b>유리창 실루엣</b>부터 살펴요</span></div>
+        <div class="how-row"><i>2</i><span>3초 안에 — <b class="g">주민</b>이면 <b class="g">열림</b>, <b class="r">괴담</b>이면 <b class="r">닫힘 연타!</b></span></div>
+        <div class="how-row"><i>3</i><span>정신력 3칸을 지키고 <b>1층</b>까지 내려가면 살아남아요</span></div>
+      </div>
+
+      <button class="start-btn" id="btnStart" type="button">
+        <span class="sb-ico" aria-hidden="true">🛗</span>
+        <span class="sb-txt">승강기 타기</span>
+        <small>30F</small>
+      </button>
+      <p class="best-line" id="bestLine">아직 도착 기록이 없어요</p>
+    </div>
+
+    <p class="title-foot">Play.hancum 샘플 · 대문에는 아직 올리지 않은 체험판 · v<span id="verNum">20261225a</span></p>
+  </section>
+
+  <!-- ===================== 게임 ===================== -->
+  <section class="screen game" id="screenGame" hidden>
+    <div class="scene" id="scene">
+      <div class="bg" id="bgLayer" aria-hidden="true"></div>
+
+      <div class="doorway" id="doorway">
+        <div class="fg-backlight" aria-hidden="true"></div>
+        <div class="figure" id="figure" aria-hidden="true">
+          <div class="fg-shadow" id="fgShadow"></div>
+          <div class="fg-art" id="figArt"></div>
+        </div>
+        <div class="door left" id="doorL">
+          <div class="d-row d-top"></div>
+          <div class="d-row d-mid"><i class="d-metal"></i><i class="d-sp"></i><span class="win"></span><i class="d-sp"></i></div>
+          <div class="d-row d-bot"><span class="plate">3호기</span></div>
+        </div>
+        <div class="door right" id="doorR">
+          <div class="d-row d-top"></div>
+          <div class="d-row d-mid"><i class="d-sp"></i><span class="win"></span><i class="d-sp"></i><i class="d-metal"></i></div>
+          <div class="d-row d-bot"></div>
+        </div>
+      </div>
+
+      <div class="frame" aria-hidden="true">
+        <div class="frame-top"><span class="frame-brand">한 밤 아 파 트 · 3 호 기</span></div>
+        <div class="frame-side left"></div>
+        <div class="frame-side right"></div>
+        <div class="frame-bottom"></div>
+      </div>
+
+      <div class="cue-red" id="cueRed" aria-hidden="true"></div>
+      <div class="vignette" aria-hidden="true"></div>
+
+      <div class="hud-top">
+        <a class="portal-exit is-compact" data-tone="amber" href="../../" aria-label="Play.hancum 전체 게임으로" title="전체 게임으로">
+          <svg class="pe-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
+          <span class="pe-full">전체 게임</span><span class="pe-short">전체</span>
+        </a>
+        <div class="mental" id="mental" aria-label="정신력 3칸"></div>
+        <button class="mute-btn" id="btnMute" type="button" aria-label="소리 켜기/끄기" title="소리">🔊</button>
+      </div>
+
+      <div class="route" id="route">30F → 1F</div>
+      <div class="floor-display" id="floorDisplay" aria-live="polite">
+        <span class="fd-label">FLOOR</span>
+        <span class="fd-num" id="floorNum">30</span>
+      </div>
+
+      <div class="feedback" id="feedback" aria-live="assertive"></div>
+    </div>
+
+    <div class="panel" id="panel">
+      <div class="panel-plate" aria-hidden="true"><span>승강기 조작반</span><span id="plateFloor">30F</span></div>
+      <div class="timer-row" id="timerRow">
+        <div class="timer-track"><i class="timer-fill" id="timerFill"></i></div>
+        <span class="timer-num" id="timerNum">3.0</span>
+      </div>
+      <p class="panel-hint" id="panelHint">승강기가 내려가요…</p>
+      <div class="btns">
+        <button class="act close" id="btnClose" type="button" disabled aria-label="문 닫힘">
+          <span class="act-main">◀ 닫힘 ▶</span>
+          <span class="act-sub" id="closeSub">문 닫기</span>
+        </button>
+        <button class="act open" id="btnOpen" type="button" disabled aria-label="문 열림 탑승">
+          <span class="act-main">▶ 열림 ◀</span>
+          <span class="act-sub" id="openSub">문 열고 탑승</span>
+        </button>
+      </div>
+      <p class="panel-foot" aria-hidden="true">비상 인터폰 · 경비실</p>
+    </div>
+  </section>
+
+  <!-- ===================== 점프스케어 ===================== -->
+  <div class="jumpscare" id="jumpscare" hidden aria-hidden="true">
+    <div class="js-flash"></div>
+    <div class="js-figure" id="jsFigure"></div>
+    <div class="js-glitch" id="jsGlitch">도망쳐</div>
+    <div class="js-scan"></div>
+  </div>
+
+  <!-- ===================== 게임 오버 ===================== -->
+  <div class="overlay" id="overGame" hidden>
+    <div class="card over-card" role="dialog" aria-modal="true" aria-labelledby="overTitle">
+      <span class="card-kicker">GAME OVER</span>
+      <div class="over-face" id="overFace" aria-hidden="true">😱</div>
+      <h2 id="overTitle">승강기가 멈췄다</h2>
+      <p class="card-sub" id="overSub"></p>
+      <div class="stat-grid" id="overStats"></div>
+      <div class="card-actions">
+        <button class="btn-primary" id="btnRestartOver" type="button">다시 타기</button>
+        <button class="btn-ghost" id="btnTitleOver" type="button">처음 화면</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== 생존 엔딩 ===================== -->
+  <div class="overlay" id="overEnd" hidden>
+    <div class="card end-card" role="dialog" aria-modal="true" aria-labelledby="endTitle">
+      <span class="card-kicker">1F 도착 · 무사 귀가</span>
+      <h2 id="endTitle">1층에 도착했다</h2>
+      <p class="card-sub" id="endSub">무거운 철문이 열리고, 아침 공기가 밀려온다.</p>
+      <div class="end-stars" id="endStars" aria-hidden="true"></div>
+      <div class="stat-grid" id="endStats"></div>
+      <p class="end-rank" id="endRank"></p>
+      <div class="card-actions">
+        <button class="btn-primary" id="btnShare" type="button">📤 기록 공유하기</button>
+        <button class="btn-ghost" id="btnRestartEnd" type="button">한 번 더 타기</button>
+        <button class="btn-ghost" id="btnTitleEnd" type="button">처음 화면</button>
+      </div>
+      <p class="end-best" id="endBest"></p>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" hidden></div>
+</div>
+
+<script src="js/data.js?v=20261225a"></script>
+<script src="js/art.js?v=20261225a"></script>
+<script src="js/audio.js?v=20261225a"></script>
+<script src="js/game.js?v=20261225a"></script>
+<script src="https://api.hancum.com/static/hancum-track.js" defer></script>
+</body>
+</html>
