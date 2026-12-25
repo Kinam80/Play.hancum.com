@@ -27,7 +27,7 @@ ENV = {"LD_LIBRARY_PATH": "/workspace/.libs/root/usr/lib/x86_64-linux-gnu"}
 LIVE = len(sys.argv) > 1 and sys.argv[1] == "live"
 OUT = sys.argv[2] if len(sys.argv) > 2 else os.environ.get("ELEV_SHOTS", "/workspace/work/elevator_sample_shots")
 os.makedirs(OUT, exist_ok=True)
-URL = ("https://play.hancum.com/games/elevator/?notrack=1&v=" + str(int(time.time()))) if LIVE \
+URL = ("https://play.hancum.com/games/elevator/?notrack=1&seed=1019&v=" + str(int(time.time()))) if LIVE \
       else f"http://127.0.0.1:{PORT}/games/elevator/?qa=1&seed=1019"
 
 if not LIVE:
