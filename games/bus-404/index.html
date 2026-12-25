@@ -6,11 +6,26 @@
 <meta name="theme-color" content="#05080c">
 <meta name="color-scheme" content="light only">
 <meta name="supported-color-schemes" content="light">
-<meta name="robots" content="noindex, nofollow">
-<title>404번 막차: 안개 낀 국도 심야버스 (심야 노선 체험판)</title>
-<meta name="description" content="새벽 1시 40분, 안개 낀 국도 404호선. 사이드미러에 다가오는 승객이 비친다. 정상 승객은 태우고, 이상한 것은 문을 닫아 차단하는 한국형 심야버스 판별 게임.">
+<meta name="robots" content="index, follow">
+<title>404번 막차 — 안개 낀 국도 심야버스 판별 게임 | Play.hancum</title>
+<meta name="description" content="새벽 1시 40분, 안개 낀 국도 404호선. 정류장에 서면 문이 저절로 열리고, 사이드미러·룸미러·단말기로 걸어오는 손님을 살펴 정상 승객은 태우고 이상한 것은 문을 닫아 차단하는 한국형 심야버스 판별 게임. 12개 정류장을 무사히 종점까지 운행하세요. 로그인 없이 바로 플레이!">
+<link rel="canonical" href="https://play.hancum.com/games/bus-404/">
+<meta property="og:title" content="404번 막차 — 안개 낀 국도 심야버스 판별 게임">
+<meta property="og:description" content="새벽 1시 40분, 안개 낀 국도 404호선. 정상 승객은 태우고 이상한 것은 문을 닫아 차단하는 한국형 심야버스 판별 게임. 12개 정류장을 무사히 종점까지!">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://play.hancum.com/games/bus-404/">
+<meta property="og:site_name" content="Play.hancum">
+<meta property="og:locale" content="ko_KR">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="404번 막차 — 안개 낀 국도 심야버스 판별 게임">
+<meta name="twitter:description" content="새벽 1시 40분, 안개 낀 국도 404호선. 정상 승객은 태우고 이상한 것은 문을 닫아 차단하는 한국형 심야버스 판별 게임.">
+<meta name="twitter:url" content="https://play.hancum.com/games/bus-404/">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230a0f14'/%3E%3Crect x='22' y='30' width='56' height='40' rx='8' fill='%23243038'/%3E%3Crect x='28' y='36' width='44' height='16' rx='3' fill='%23141d24'/%3E%3Ccircle cx='33' cy='72' r='7' fill='%23091015'/%3E%3Ccircle cx='67' cy='72' r='7' fill='%23091015'/%3E%3Crect x='42' y='24' width='16' height='7' rx='2' fill='%23ffb04a'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="styles.css?v=20261225c">
+<link rel="stylesheet" href="../../invite.css?v=20261225d">
 <link rel="stylesheet" href="../../exit.css?v=20261225c">
 </head>
 <body>
@@ -27,11 +42,17 @@
         <svg class="pe-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
         <span class="pe-full">전체 게임</span><span class="pe-short">전체</span>
       </a>
-      <button class="mute-btn" id="btnMuteTitle" type="button" aria-label="소리 켜기/끄기" title="소리">🔊</button>
+      <div class="invite-head">
+        <button class="mute-btn" id="btnMuteTitle" type="button" aria-label="소리 켜기/끄기" title="소리">🔊</button>
+        <button type="button" class="invite-btn is-icon is-mini is-round" data-invite="bus-404" data-tone="amber" aria-label="친구에게 초대하기" title="친구에게 초대하기">
+          <span class="invite-ico" aria-hidden="true">💌</span>
+          <span class="invite-label">친구에게 초대하기</span>
+        </button>
+      </div>
     </div>
 
     <div class="title-main">
-      <span class="sample-badge">심야 노선 체험판 · v3 공포 사운드</span>
+      <span class="sample-badge">심야 국도 판별 게임 · v3 공포 사운드</span>
       <h1>404번<br><b>막차</b></h1>
       <p class="title-sub">안개 낀 국도 심야버스 · 기사석 1인칭</p>
       <p class="title-lead">새벽 1시 40분, 안개가 국도를 삼킨다.<br>정류장에 서면 <b>문이 저절로 열린다</b>.<br><b class="g">정상 승객</b>은 그대로 태우고, <b class="r">이상한 것</b>은 즉시 문을 닫아 차단하라.</p>
@@ -50,7 +71,7 @@
       <p class="best-line" id="bestLine">아직 도착 기록이 없어요</p>
     </div>
 
-    <p class="title-foot">Play.hancum 체험판 · 대문에는 아직 올리지 않은 심야 노선 · v<span id="verNum">20261225c</span></p>
+    <p class="title-foot">Play.hancum · 안개 낀 국도 심야버스 · v<span id="verNum">20261225c</span></p>
   </section>
 
   <!-- ===================== 게임 ===================== -->
@@ -143,6 +164,8 @@
 <script src="js/art.js?v=20261225c"></script>
 <script src="js/audio.js?v=20261225c"></script>
 <script src="js/game.js?v=20261225c"></script>
+<script src="../../invite.js?v=20261225d" defer></script>
+<script src="../../visits.js?v=20261225d" data-game="bus-404" defer></script>
 <script src="https://api.hancum.com/static/hancum-track.js" defer></script>
 </body>
 </html>

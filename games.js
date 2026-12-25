@@ -187,5 +187,19 @@ const GAMES = [
     href: './matgo/',
     cta: '바로 플레이',
     preview: { kind: 'matgo' }
+  },
+
+  {
+    id: 'bus-404',
+    status: 'live',
+    emoji: '🚌',
+    title: '404번 막차',
+    subtitle: 'NIGHT BUS 404',
+    desc: '새벽 1시 40분, 안개 낀 국도 404호선. 정류장에 서면 문이 저절로 열리고, 사이드미러·룸미러·단말기로 걸어오는 손님을 살펴 정상 승객은 태우고 이상한 것은 문을 닫아 차단하는 한국형 심야버스 판별 게임. 12개 정류장을 무사히 종점까지 운행하세요.',
+    categories: ['공포'],
+    meta: ['12 정류장', '심야 판별', '최고 기록'],
+    href: './games/bus-404/',
+    cta: '바로 플레이',
+    preview: { kind: 'bus-404' }
   }
 ];

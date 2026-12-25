@@ -1,10 +1,10 @@
-# 🚌 404번 막차: 안개 낀 국도 심야버스 (심야 노선 체험판 · v3 공포 사운드·문 닫힘 스릴 개편)
+# 🚌 404번 막차: 안개 낀 국도 심야버스 (v3 공포 사운드·문 닫힘 스릴 개편 · 2026-12-25 대문 정식 등록 12번째 게임)
 
 새벽 1시 40분, 안개가 삼킨 국도 404호선. **버스 기사석 1인칭 시점**에서
 **정류장에 도착하면 문이 저절로 열리고**(치익—), 걸어오는 손님을 **사이드미러·앞유리·단말기**로 보고,
 **정상 승객은 그대로 태우고** — 이상한 것은 **문을 닫아(치이익—→쾅!!)** 차단하는 한국형 심야버스 판별 게임입니다.
 
-- 주소: `https://play.hancum.com/games/bus-404/` (대문 목록에는 아직 올리지 않은 **샘플**, `noindex, nofollow`)
+- 주소: `https://play.hancum.com/games/bus-404/` (2026-12-25 **대문 정식 등록** — Play.hancum 12번째 게임, `index, follow` 검색 허용, `sitemap.xml` 등록, 대문 카테고리 `공포`)
 - 이전 `/games/elevator/` 는 이 게임으로 리다이렉트됩니다.
 - 순수 HTML/CSS/JS + **Canvas 코드 아트** + **Web Audio API 합성 효과음** + **생성 음원 5개**(BGM 1 · 귀신 목소리 4). 이미지·영상 생성 도구 0건.
 - 모든 캐릭터·문구·정류장·연출은 **한국 심야 국도 버스 괴담을 소재로 한 100% 창작 오리지널**입니다.
@@ -121,6 +121,6 @@ python3 games/bus-404/tools/qa_local.py live outdir      # 스크린샷 저장 �
 
 ## 메모
 
-- 대문(`index.html`·`games.js`·`portal.js`·`sitemap.xml`)과 다른 게임 11종은 건드리지 않았습니다(사용자 "샘플 보고 결정" 원칙).
+- 대문(`index.html`·`games.js`·`portal.js`·`sitemap.xml`)과 다른 게임 11종은 2026-12-25 대문 정식 등록 때까지 건드리지 않았습니다(사용자 "샘플 보고 결정" 원칙). 같은 날 대문 `games.js`(12번째 타일 `404번 막차`·`공포` 필터)·`portal.js`(타일 캔버스 `paintBus404Thumb`·`bus404Badge`)·`index.html`(12종 문구)·`sitemap.xml`·`invite.js`에 정식 등록했습니다.
 - `window.__B404.state()` 로 상태(`doorClosing`, `glassSlam`, `fx`, `bonus`, `lastFb` 포함)를, `__B404.audio()` 로 오디오 로드/재생 상태를, `__B404.freeze(true/false)` 로 QA 중 화면을 잠깐 멈출 수 있습니다.
 - `?notrack=1` 은 방문 기록 스크립트를 건너뜁니다.

@@ -2604,6 +2604,321 @@
     window.requestAnimationFrame(tick);
   }
 
+  /* ------------------------------------------------------------ 404번 막차 썸네일 */
+  function bus404Badge() {
+    try {
+      var b = JSON.parse(localStorage.getItem('bus404.best.v1') || 'null');
+      if (b && b.grade) return '🚌 ' + b.grade + '등급';
+    } catch (e) { return ''; }
+    return '';
+  }
+
+  /* 카드 썸네일 — 안개 낀 국도 404호선, 노란 헤드라이트를 켠 심야버스.
+     앞유리 위 404 행선판, 창 안쪽 붉은 두 눈, 흐르는 안개와 빗줄기,
+     이따금 번개가 국도를 스친다. */
+  function paintBus404Thumb(canvas, animate) {
+    if (!canvas) return;
+    var rect = canvas.getBoundingClientRect();
+    var W = Math.max(2, Math.round(rect.width));
+    var H = Math.max(2, Math.round(rect.height));
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    var ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var TAU = Math.PI * 2;
+    var box = Math.min(W, H);
+
+    function rnd(n) { var s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); }
+    function fog(cx, cy, rx, ry, a) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(rx, ry);
+      var fg = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+      fg.addColorStop(0, 'rgba(176,208,212,' + a + ')');
+      fg.addColorStop(1, 'rgba(176,208,212,0)');
+      ctx.fillStyle = fg;
+      ctx.beginPath();
+      ctx.arc(0, 0, 1, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function draw(t) {
+      t = t || 0;
+      var i, x, y, a;
+      var hor = H * 0.60;
+
+      /* 밤하늘 */
+      var sky = ctx.createLinearGradient(0, 0, 0, H);
+      sky.addColorStop(0, '#050a10');
+      sky.addColorStop(0.52, '#0a1720');
+      sky.addColorStop(0.74, '#11262b');
+      sky.addColorStop(1, '#0a1318');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, W, H);
+
+      /* 먼 산등성이 */
+      ctx.fillStyle = '#071016';
+      ctx.beginPath();
+      ctx.moveTo(0, hor + H * 0.04);
+      for (i = 0; i <= 12; i++) {
+        x = W * i / 12;
+        y = hor - box * (0.03 + 0.075 * rnd(i + 3));
+        ctx.lineTo(x, y);
+      }
+      ctx.lineTo(W, hor + H * 0.04);
+      ctx.closePath();
+      ctx.fill();
+
+      /* 국도 가로등 두 개 */
+      [[0.10, 1], [0.90, 0.72]].forEach(function (L, idx) {
+        var lx = W * L[0];
+        var top = H * 0.25;
+        var armX = lx + W * (L[0] < 0.5 ? 0.055 : -0.055);
+        ctx.strokeStyle = '#0a1419';
+        ctx.lineWidth = Math.max(1.2, box * 0.014);
+        ctx.beginPath();
+        ctx.moveTo(lx, hor + H * 0.05);
+        ctx.lineTo(lx, top);
+        ctx.lineTo(armX, top);
+        ctx.stroke();
+        var flick = 0.82 + 0.18 * Math.sin(t / 420 + idx * 2.4);
+        var lg = ctx.createRadialGradient(armX, top + H * 0.015, 0, armX, top + H * 0.015, box * 0.20);
+        lg.addColorStop(0, 'rgba(255,206,120,' + (0.52 * L[1] * flick).toFixed(3) + ')');
+        lg.addColorStop(1, 'rgba(255,206,120,0)');
+        ctx.fillStyle = lg;
+        ctx.beginPath(); ctx.arc(armX, top + H * 0.015, box * 0.20, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#ffe0a0';
+        ctx.beginPath(); ctx.arc(armX, top + H * 0.015, box * 0.022, 0, TAU); ctx.fill();
+      });
+
+      /* 안개 낀 국도 */
+      ctx.beginPath();
+      ctx.moveTo(W * 0.44, hor);
+      ctx.lineTo(W * 0.56, hor);
+      ctx.lineTo(W * 1.10, H);
+      ctx.lineTo(-W * 0.10, H);
+      ctx.closePath();
+      var rd = ctx.createLinearGradient(0, hor, 0, H);
+      rd.addColorStop(0, '#1a2c33');
+      rd.addColorStop(0.5, '#101c22');
+      rd.addColorStop(1, '#080d11');
+      ctx.fillStyle = rd;
+      ctx.fill();
+      ctx.fillStyle = 'rgba(232,214,158,.34)';
+      for (i = 0; i < 4; i++) {
+        var p = 0.16 + i * 0.22;
+        var dw = W * 0.012 + W * 0.055 * p;
+        ctx.fillRect(W / 2 - dw / 2, hor + (H - hor) * p, dw, H * 0.014 + H * 0.04 * p);
+      }
+
+      fog(W * 0.30, hor, W * 0.46, H * 0.09, 0.15);
+      fog(W * 0.78, hor + H * 0.03, W * 0.42, H * 0.075, 0.12);
+
+      /* 버스 그림자와 바퀴 */
+      var x0 = W * 0.21, x1 = W * 0.79, y0 = H * 0.30, y1 = H * 0.80;
+      var bw = x1 - x0, bh = y1 - y0;
+      ctx.fillStyle = 'rgba(0,0,0,.5)';
+      ctx.beginPath();
+      ctx.ellipse(W / 2, H * 0.855, W * 0.34, H * 0.04, 0, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = '#05090c';
+      roundRect(ctx, W * 0.255, H * 0.785, W * 0.12, box * 0.075, box * 0.028); ctx.fill();
+      roundRect(ctx, W * 0.625, H * 0.785, W * 0.12, box * 0.075, box * 0.028); ctx.fill();
+
+      /* 사이드미러 (귀) */
+      [-1, 1].forEach(function (s) {
+        var mw = box * 0.075, mh = box * 0.09;
+        var mx = s < 0 ? x0 - box * 0.055 : x1 - box * 0.02;
+        ctx.fillStyle = '#263a45';
+        roundRect(ctx, mx, H * 0.43, mw, mh, box * 0.022);
+        ctx.fill();
+        ctx.lineWidth = Math.max(1, box * 0.012);
+        ctx.strokeStyle = '#0a1218';
+        ctx.stroke();
+      });
+
+      /* 차체 */
+      roundRect(ctx, x0, y0, bw, bh, box * 0.085);
+      var bg = ctx.createLinearGradient(0, y0, 0, y1);
+      bg.addColorStop(0, '#3b4f5a');
+      bg.addColorStop(0.45, '#22333e');
+      bg.addColorStop(1, '#15222b');
+      ctx.fillStyle = bg;
+      ctx.fill();
+      ctx.lineWidth = Math.max(1.2, box * 0.018);
+      ctx.strokeStyle = '#0b141a';
+      ctx.stroke();
+
+      /* 404 행선판 */
+      var sw = W * 0.34, sh = H * 0.072;
+      roundRect(ctx, W / 2 - sw / 2, H * 0.327, sw, sh, box * 0.025);
+      ctx.fillStyle = '#081015';
+      ctx.fill();
+      ctx.lineWidth = Math.max(1, box * 0.008);
+      ctx.strokeStyle = '#21323c';
+      ctx.stroke();
+      ctx.save();
+      ctx.font = '900 ' + Math.round(box * 0.082) + 'px ' + FONT;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.shadowColor = 'rgba(255,150,50,.85)';
+      ctx.shadowBlur = box * 0.07;
+      ctx.fillStyle = '#ffc063';
+      ctx.fillText('404', W / 2, H * 0.327 + sh * 0.54);
+      ctx.restore();
+
+      /* 앞유리 */
+      var wx = W * 0.25, wy = H * 0.43, ww = W * 0.50, wh = H * 0.118;
+      roundRect(ctx, wx, wy, ww, wh, box * 0.035);
+      var wg = ctx.createLinearGradient(0, wy, 0, wy + wh);
+      wg.addColorStop(0, '#0f2a33');
+      wg.addColorStop(1, '#1c474b');
+      ctx.fillStyle = wg;
+      ctx.fill();
+      ctx.save();
+      ctx.clip();
+      ctx.fillStyle = 'rgba(255,255,255,.06)';
+      ctx.beginPath();
+      ctx.moveTo(wx + ww * 0.16, wy);
+      ctx.lineTo(wx + ww * 0.34, wy);
+      ctx.lineTo(wx + ww * 0.06, wy + wh);
+      ctx.lineTo(wx - ww * 0.12, wy + wh);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      roundRect(ctx, wx, wy, ww, wh, box * 0.035);
+      ctx.lineWidth = Math.max(1, box * 0.013);
+      ctx.strokeStyle = '#0a1319';
+      ctx.stroke();
+
+      /* 창 안쪽 붉은 두 눈 */
+      var eyeA = 0.72 + 0.28 * Math.sin(t / 260);
+      ctx.save();
+      ctx.shadowColor = 'rgba(255,60,40,.9)';
+      ctx.shadowBlur = box * 0.05;
+      ctx.fillStyle = 'rgba(255,74,60,' + (0.65 + 0.35 * eyeA).toFixed(3) + ')';
+      ctx.beginPath(); ctx.arc(W * 0.615, H * 0.492, box * 0.012, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(W * 0.653, H * 0.492, box * 0.012, 0, TAU); ctx.fill();
+      ctx.restore();
+
+      /* 룸미러 */
+      var mw2 = box * 0.10, mh2 = box * 0.032;
+      roundRect(ctx, W / 2 - mw2 / 2, wy + box * 0.012, mw2, mh2, mh2 * 0.4);
+      ctx.fillStyle = '#0b141a';
+      ctx.fill();
+      ctx.lineWidth = Math.max(1, box * 0.006);
+      ctx.strokeStyle = '#2a3a44';
+      ctx.stroke();
+
+      /* 노란 띠 */
+      ctx.fillStyle = 'rgba(255,185,84,.85)';
+      ctx.fillRect(x0 + W * 0.032, H * 0.567, bw - W * 0.064, box * 0.014);
+
+      /* 그릴 */
+      var gw = W * 0.26, gh = box * 0.036;
+      roundRect(ctx, W / 2 - gw / 2, H * 0.598, gw, gh, gh * 0.4);
+      ctx.fillStyle = '#0b141a';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.07)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(W / 2 - gw * 0.38, H * 0.598 + gh * 0.5);
+      ctx.lineTo(W / 2 + gw * 0.38, H * 0.598 + gh * 0.5);
+      ctx.stroke();
+
+      /* 헤드라이트 불빛과 빛줄기 */
+      [-1, 1].forEach(function (s, idx) {
+        var cx = W / 2 + s * W * 0.20;
+        var cy = H * 0.695;
+        var fl = 0.86 + 0.14 * Math.sin(t / 360 + idx * 1.7);
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(cx - s * box * 0.028, cy + box * 0.02);
+        ctx.lineTo(cx + s * W * 0.30, H);
+        ctx.lineTo(cx + s * W * 0.04, H);
+        ctx.closePath();
+        var bm = ctx.createLinearGradient(0, cy, 0, H);
+        bm.addColorStop(0, 'rgba(255,220,140,' + (0.24 * fl).toFixed(3) + ')');
+        bm.addColorStop(1, 'rgba(255,220,140,0)');
+        ctx.fillStyle = bm;
+        ctx.fill();
+        ctx.restore();
+        var hg = ctx.createRadialGradient(cx, cy, 0, cx, cy, box * 0.175);
+        hg.addColorStop(0, 'rgba(255,214,130,' + (0.55 * fl).toFixed(3) + ')');
+        hg.addColorStop(1, 'rgba(255,214,130,0)');
+        ctx.fillStyle = hg;
+        ctx.beginPath(); ctx.arc(cx, cy, box * 0.175, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#fff3cc';
+        ctx.beginPath(); ctx.arc(cx, cy, box * 0.036, 0, TAU); ctx.fill();
+        ctx.lineWidth = Math.max(1, box * 0.01);
+        ctx.strokeStyle = '#b9782a';
+        ctx.stroke();
+      });
+
+      /* 범퍼 */
+      roundRect(ctx, x0, H * 0.748, bw, box * 0.058, box * 0.03);
+      ctx.fillStyle = '#0c161d';
+      ctx.fill();
+      ctx.lineWidth = Math.max(1, box * 0.01);
+      ctx.strokeStyle = '#070d11';
+      ctx.stroke();
+      [-1, 1].forEach(function (s) {
+        var ix = s < 0 ? x0 + W * 0.028 : x1 - W * 0.028 - box * 0.06;
+        roundRect(ctx, ix, H * 0.768, box * 0.06, box * 0.022, box * 0.011);
+        ctx.fillStyle = '#ffb554';
+        ctx.fill();
+      });
+
+      /* 앞을 스치는 안개 */
+      var f1 = (t / 26000) % 1;
+      fog(W * (0.05 + 0.95 * f1), H * 0.61, W * 0.44, H * 0.085, 0.15);
+      var f2 = (t / 34000 + 0.5) % 1;
+      fog(W * (1.05 - 0.95 * f2), H * 0.72, W * 0.46, H * 0.08, 0.12);
+      var f3 = (t / 45000 + 0.25) % 1;
+      fog(W * (0.0 + 1.0 * f3), H * 0.82, W * 0.5, H * 0.07, 0.10);
+
+      /* 빗줄기 */
+      ctx.strokeStyle = 'rgba(186,214,224,.26)';
+      ctx.lineWidth = Math.max(1, box * 0.008);
+      ctx.lineCap = 'round';
+      for (i = 0; i < 28; i++) {
+        var sp = 0.55 + rnd(i + 11) * 0.7;
+        var rx = rnd(i + 5) * (W * 1.1) - W * 0.05;
+        var ry = ((t * 0.00042 * sp + rnd(i + 23)) % 1) * (H + box * 0.14) - box * 0.06;
+        var len = box * (0.07 + 0.05 * rnd(i + 31));
+        ctx.beginPath();
+        ctx.moveTo(rx, ry);
+        ctx.lineTo(rx - len * 0.28, ry + len);
+        ctx.stroke();
+      }
+
+      /* 이따금 번개 */
+      var lt = ((t / 1000) + 3.1) % 7.4;
+      if (lt < 0.16) {
+        a = lt < 0.05 ? 0.20 : lt < 0.09 ? 0.05 : lt < 0.12 ? 0.16 : 0.04;
+        ctx.fillStyle = 'rgba(190,220,240,' + a + ')';
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      /* 어두운 모서리 */
+      var vg = ctx.createRadialGradient(W / 2, H * 0.5, box * 0.28, W / 2, H * 0.5, box * 0.78);
+      vg.addColorStop(0, 'rgba(2,4,7,0)');
+      vg.addColorStop(1, 'rgba(2,4,7,.55)');
+      ctx.fillStyle = vg;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    if (!animate) { draw(0); return; }
+    function tick(ts) {
+      draw(ts);
+      window.requestAnimationFrame(tick);
+    }
+    window.requestAnimationFrame(tick);
+  }
+
   function tileBadge(game, p) {
     return (game.preview && game.preview.kind === 'runebreak') ? runeBadge()
       : (game.preview && game.preview.kind === 'merge-kingdom') ? mergeBadge()
@@ -2614,6 +2929,7 @@
       : (game.preview && game.preview.kind === 'car-out') ? carOutBadge()
       : (game.preview && game.preview.kind === 'screw-jam') ? screwJamBadge()
       : (game.preview && game.preview.kind === 'matgo') ? matgoBadge()
+      : (game.preview && game.preview.kind === 'bus-404') ? bus404Badge()
       : statusBadge(p);
   }
 
@@ -2838,6 +3154,7 @@
       else if (item.game.preview && item.game.preview.kind === 'car-out') paintCarOutThumb(item.canvas, animate);
       else if (item.game.preview && item.game.preview.kind === 'screw-jam') paintScrewJamThumb(item.canvas, animate);
       else if (item.game.preview && item.game.preview.kind === 'matgo') paintMatgoThumb(item.canvas, animate);
+      else if (item.game.preview && item.game.preview.kind === 'bus-404') paintBus404Thumb(item.canvas, animate);
       else paintStitchThumb(item.canvas, item.game.preview, animate);
     } else {
       paintSoonThumb(item.canvas);
