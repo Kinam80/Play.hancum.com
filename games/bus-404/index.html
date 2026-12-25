@@ -4,12 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#05080c">
+<meta name="color-scheme" content="light only">
+<meta name="supported-color-schemes" content="light">
 <meta name="robots" content="noindex, nofollow">
 <title>404번 막차: 안개 낀 국도 심야버스 (심야 노선 체험판)</title>
 <meta name="description" content="새벽 1시 40분, 안개 낀 국도 404호선. 사이드미러에 다가오는 승객이 비친다. 정상 승객은 태우고, 이상한 것은 문을 닫아 차단하는 한국형 심야버스 판별 게임.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230a0f14'/%3E%3Crect x='22' y='30' width='56' height='40' rx='8' fill='%23243038'/%3E%3Crect x='28' y='36' width='44' height='16' rx='3' fill='%23141d24'/%3E%3Ccircle cx='33' cy='72' r='7' fill='%23091015'/%3E%3Ccircle cx='67' cy='72' r='7' fill='%23091015'/%3E%3Crect x='42' y='24' width='16' height='7' rx='2' fill='%23ffb04a'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="styles.css?v=20261225b">
-<link rel="stylesheet" href="../../exit.css?v=20261225b">
+<link rel="stylesheet" href="styles.css?v=20261225c">
+<link rel="stylesheet" href="../../exit.css?v=20261225c">
 </head>
 <body>
 
@@ -29,14 +31,14 @@
     </div>
 
     <div class="title-main">
-      <span class="sample-badge">심야 노선 체험판 · 404호선</span>
+      <span class="sample-badge">심야 노선 체험판 · v3 공포 사운드</span>
       <h1>404번<br><b>막차</b></h1>
       <p class="title-sub">안개 낀 국도 심야버스 · 기사석 1인칭</p>
       <p class="title-lead">새벽 1시 40분, 안개가 국도를 삼킨다.<br>정류장에 서면 <b>문이 저절로 열린다</b>.<br><b class="g">정상 승객</b>은 그대로 태우고, <b class="r">이상한 것</b>은 즉시 문을 닫아 차단하라.</p>
 
       <div class="howto">
         <div class="how-row"><i>1</i><span>정류장에 도착하면 <b>문이 자동으로 열려요</b> — <b>사이드미러</b>로 걸어오는 손님을 먼저 봐요 (반사된 모습이 진짜!)</span></div>
-        <div class="how-row"><i>2</i><span>정상 승객은 그대로 두면 걸어와 <b class="g">삑! 승차입니다</b> · 수상하면 <b class="r">즉시 문 닫기</b> (잘못 닫았으면 <b>문 열기</b>)</span></div>
+        <div class="how-row"><i>2</i><span>정상 승객은 그대로 두면 걸어와 <b class="g">삑! 승차입니다</b> · 수상하면 <b class="r">문 닫기</b> — 문이 <b>무겁게 닫히는 1초</b> 사이 괴물이 유리창 코앞까지 달려옵니다! 아슬아슬하게 닫으면 <b class="g">보너스</b></span></div>
         <div class="how-row"><i>3</i><span>걸어오다 얼굴이 갈라지거나 목이 꺾이는 손님도! · 정상 승객을 두고 <b>그냥 출발</b>하면 민원 <b class="r">3건이면 배차 실패</b></span></div>
       </div>
 
@@ -48,12 +50,13 @@
       <p class="best-line" id="bestLine">아직 도착 기록이 없어요</p>
     </div>
 
-    <p class="title-foot">Play.hancum 체험판 · 대문에는 아직 올리지 않은 심야 노선 · v<span id="verNum">20261225b</span></p>
+    <p class="title-foot">Play.hancum 체험판 · 대문에는 아직 올리지 않은 심야 노선 · v<span id="verNum">20261225c</span></p>
   </section>
 
   <!-- ===================== 게임 ===================== -->
   <section class="screen game" id="screenGame" hidden>
     <canvas class="scene" id="scene" aria-label="안개 낀 국도 심야버스 기사석 시점"></canvas>
+    <div class="fx-layer" id="fxLayer" aria-hidden="true"></div>
 
     <div class="hud-top">
       <a class="portal-exit is-compact" data-tone="amber" href="../../" aria-label="Play.hancum 전체 게임으로" title="전체 게임으로">
@@ -84,7 +87,7 @@
           <b>문 열기</b><small>다시 열기</small>
         </button>
         <button class="ctl close" id="btnClose" type="button">
-          <b>문 닫기</b><small>수상하면 즉시</small>
+          <b>문 닫기</b><small>무겁게 닫힘 · 스릴</small>
         </button>
       </div>
       <div class="ctl-row">
@@ -136,10 +139,10 @@
   <div class="toast" id="toast" role="status" hidden></div>
 </div>
 
-<script src="js/data.js?v=20261225b"></script>
-<script src="js/art.js?v=20261225b"></script>
-<script src="js/audio.js?v=20261225b"></script>
-<script src="js/game.js?v=20261225b"></script>
+<script src="js/data.js?v=20261225c"></script>
+<script src="js/art.js?v=20261225c"></script>
+<script src="js/audio.js?v=20261225c"></script>
+<script src="js/game.js?v=20261225c"></script>
 <script src="https://api.hancum.com/static/hancum-track.js" defer></script>
 </body>
 </html>

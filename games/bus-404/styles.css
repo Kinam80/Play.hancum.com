@@ -1,8 +1,12 @@
+/* 다크 모드 · 삼성 인터넷 강제 다크 반전 방지 — 브라우저가 색을 임의로 뒤집지 않게 고정 (어두운 밤 분위기는 그대로) */
+:root, html, body { color-scheme: light only !important; -webkit-forced-color-adjust: none; forced-color-adjust: none; }
+
 /* =====================================================================
    404번 막차: 안개 낀 국도 심야버스 — 화면 스타일
    모바일 세로(390×844) 우선. 장면은 Canvas, HUD·조작 버튼은 HTML.
    ===================================================================== */
 :root {
+  color-scheme: light only;
   --ink: #e6e9e4;
   --amber: #ffb954;
   --red: #ff6a55;
@@ -211,6 +215,38 @@ svg { display: block; }
 .feedback.block { color: #ff8a7a; border-color: rgba(255, 110, 90, .55); text-shadow: 0 0 14px rgba(255, 90, 70, .55); }
 .feedback.stopname { color: #cfe6ee; font-size: 18px; border-color: rgba(130, 170, 185, .35); }
 
+/* ============================== v3 공포 FX 층 ============================== */
+.fx-layer {
+  position: absolute; inset: 0; z-index: 25; pointer-events: none;
+  opacity: 0; transition: opacity .18s ease;
+}
+.fx-layer.pulse {
+  opacity: 1;
+  box-shadow: inset 0 0 0 3px rgba(255, 50, 35, .55), inset 0 0 70px 14px rgba(150, 10, 8, .55);
+  animation: fxHeart .92s ease-in-out infinite;
+}
+@keyframes fxHeart {
+  0%, 100% { box-shadow: inset 0 0 0 2px rgba(255, 50, 35, .25), inset 0 0 40px 6px rgba(120, 8, 6, .32); }
+  12% { box-shadow: inset 0 0 0 5px rgba(255, 60, 40, .80), inset 0 0 110px 22px rgba(170, 12, 8, .70); }
+  26% { box-shadow: inset 0 0 0 3px rgba(255, 50, 35, .40), inset 0 0 60px 10px rgba(130, 8, 6, .42); }
+  38% { box-shadow: inset 0 0 0 5px rgba(255, 60, 40, .70), inset 0 0 100px 18px rgba(160, 12, 8, .62); }
+  52% { box-shadow: inset 0 0 0 2px rgba(255, 50, 35, .20); }
+}
+.fx-layer.glitch {
+  opacity: 1;
+  background: repeating-linear-gradient(0deg, rgba(255, 0, 40, .07) 0 1px, rgba(0, 190, 255, .06) 1px 2px, transparent 2px 4px);
+  animation: fxGlitch .1s steps(2) infinite;
+}
+@keyframes fxGlitch {
+  0% { transform: translate(0, 0); }
+  50% { transform: translate(-2px, 1px); }
+  100% { transform: translate(2px, -1px); }
+}
+.fx-layer.closing {
+  opacity: 1;
+  background: radial-gradient(120% 70% at 78% 48%, rgba(255, 60, 40, .16), rgba(0, 0, 0, 0) 60%);
+}
+
 /* ============================== 점프스케어 오버레이 ============================== */
 .jumpscare {
   position: absolute; inset: 0; z-index: 36; pointer-events: none; overflow: hidden;
@@ -259,6 +295,16 @@ svg { display: block; }
 .ctl.bell { color: #a9d6ef; border-color: rgba(130, 190, 225, .30); background: linear-gradient(180deg, #12222d 0%, #0c1820 55%, #070e13 100%); flex: 1 1 0; }
 .ctl.go { color: #ffe2ad; border-color: rgba(255, 170, 70, .5); background: linear-gradient(180deg, #4a2d0c 0%, #2d1b07 55%, #1a0f04 100%); flex: 1.55 1 0; }
 .ctl.open.ready { box-shadow: 0 3px 0 rgba(0, 0, 0, .55), 0 0 16px rgba(90, 230, 160, .28), inset 0 1px 0 rgba(255, 255, 255, .12); }
+.ctl.close.ready { box-shadow: 0 3px 0 rgba(0, 0, 0, .55), 0 0 16px rgba(255, 185, 84, .28), inset 0 1px 0 rgba(255, 255, 255, .12); }
+.ctl.close.closing {
+  opacity: 1; filter: none; color: #fff0d2;
+  border-color: rgba(255, 150, 70, .95);
+  animation: ctlClosing .22s infinite alternate;
+}
+@keyframes ctlClosing {
+  from { box-shadow: 0 2px 0 rgba(0, 0, 0, .55), inset 0 0 10px rgba(255, 160, 70, .35); }
+  to { box-shadow: 0 2px 0 rgba(0, 0, 0, .55), inset 0 0 26px rgba(255, 110, 60, .75), 0 0 18px rgba(255, 110, 60, .55); }
+}
 .ctl.go.ready { box-shadow: 0 3px 0 rgba(0, 0, 0, .55), 0 0 18px rgba(255, 170, 70, .26), inset 0 1px 0 rgba(255, 255, 255, .12); }
 .ctl.hot {
   animation: ctlHot .32s infinite alternate;

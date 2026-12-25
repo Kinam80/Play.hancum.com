@@ -1234,6 +1234,119 @@ window.BUS_ART = (function () {
     ctx.fillText('ROOM MIRROR · 실내', r.x + 4, r.y + r.h + 10);
     ctx.restore();
   }
+  /* =====================================================================
+     v3: 닫히는 문틈의 공포 — 창백한 손·얼굴 실루엣 / 붉은 눈 확대
+     (문 클립 안에 그려지므로 좁혀지는 문짝 사이 틈으로만 보인다)
+     ===================================================================== */
+  function drawGapHorror(ctx, ix, iy, iw, ih, k, art, t) {
+    var jit = Math.sin(t * 47) * 1.6 + Math.sin(t * 91) * 0.8;
+    var cx = ix + iw * (0.5 + 0.015 * Math.sin(t * 23));
+    var cy = iy + ih * (0.46 - 0.06 * k);
+    var zoom = 0.72 + 0.55 * Math.pow(k, 1.25);
+    var ghost = art === 'redEyes' || art === 'blackChaser' || art === 'longArms';
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(-0.04 + 0.05 * Math.sin(t * 13));
+    ctx.translate(jit, 0);
+    /* 뒤에서 새어 나오는 어둠 그림자 */
+    var sh = ctx.createRadialGradient(0, 0, 8, 0, 0, iw * 0.72 * zoom);
+    sh.addColorStop(0, ghost ? 'rgba(0,0,0,0.92)' : 'rgba(10,14,16,0.72)');
+    sh.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = sh;
+    ctx.beginPath(); ctx.ellipse(0, ih * 0.06, iw * 0.66 * zoom, ih * 0.6 * zoom, 0, 0, Math.PI * 2); ctx.fill();
+    /* 얼굴 */
+    var fr = iw * 0.24 * zoom, frh = ih * 0.27 * zoom;
+    var fg = ctx.createRadialGradient(-fr * 0.15, -frh * 0.12, fr * 0.12, 0, 0, fr * 2.0);
+    if (ghost) { fg.addColorStop(0, 'rgba(16,18,22,0.98)'); fg.addColorStop(0.65, 'rgba(6,8,11,0.96)'); fg.addColorStop(1, 'rgba(0,0,0,0)'); }
+    else { fg.addColorStop(0, 'rgba(226,222,206,0.96)'); fg.addColorStop(0.55, 'rgba(168,170,160,0.9)'); fg.addColorStop(0.9, 'rgba(52,60,62,0.75)'); fg.addColorStop(1, 'rgba(10,12,14,0)'); }
+    ctx.fillStyle = fg;
+    if (art === 'bentNeck') ctx.rotate(0.32);
+    ctx.beginPath(); ctx.ellipse(0, 0, fr, frh, 0.03, 0, Math.PI * 2); ctx.fill();
+    /* 머리카락 — 젖은 가닥 */
+    ctx.strokeStyle = ghost ? 'rgba(0,0,0,0.9)' : 'rgba(8,10,12,0.85)';
+    ctx.lineWidth = Math.max(2, fr * 0.09); ctx.lineCap = 'round';
+    for (var i = 0; i < 7; i++) {
+      var hx = -fr * 0.95 + i * fr * 0.32;
+      ctx.beginPath(); ctx.moveTo(hx, -frh * 1.15);
+      ctx.quadraticCurveTo(hx + (i % 2 ? fr * 0.28 : -fr * 0.28), -frh * 0.2, hx + (i % 2 ? -fr * 0.18 : fr * 0.2), frh * 0.95);
+      ctx.stroke();
+    }
+    /* 깊은 눈 구멍 */
+    var eyeY = -frh * 0.16;
+    ctx.fillStyle = 'rgba(1,2,4,0.96)';
+    ctx.beginPath(); ctx.ellipse(-fr * 0.42, eyeY, fr * 0.26, fr * 0.19, -0.2, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(fr * 0.42, eyeY - fr * 0.02, fr * 0.26, fr * 0.19, 0.2, 0, Math.PI * 2); ctx.fill();
+    /* 붉은 시선 — 점점 커지며 번쩍 */
+    var redGlow = 0.65 + 0.35 * Math.sin(t * 19);
+    ctx.save();
+    ctx.shadowColor = 'rgba(255,40,28,0.95)'; ctx.shadowBlur = 14 * zoom;
+    ctx.fillStyle = 'rgba(255,' + Math.round(50 + 40 * redGlow) + ',36,' + (0.85 + 0.15 * redGlow).toFixed(2) + ')';
+    var er = fr * (0.085 + 0.05 * k);
+    ctx.beginPath(); ctx.arc(-fr * 0.40, eyeY, er, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(fr * 0.40, eyeY - fr * 0.02, er, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    /* 입 — 벌어지는 어둠 (이빨 없음) */
+    ctx.fillStyle = 'rgba(2,3,5,0.92)';
+    ctx.beginPath(); ctx.ellipse(fr * 0.02, frh * 0.46, fr * (0.12 + 0.10 * k), frh * (0.10 + 0.16 * k), 0.03, 0, Math.PI * 2); ctx.fill();
+    /* 창백한 손 — 문틈 양쪽에서 안으로 뻗어 나온다 */
+    var reach = 0.3 + 0.7 * Math.pow(k, 1.1);
+    [-1, 1].forEach(function (s) {
+      var hx2 = s * iw * (0.42 - 0.16 * reach) * (0.75 + 0.25 * zoom);
+      var hy2 = ih * (0.52 + 0.05 * s);
+      ctx.save();
+      ctx.translate(hx2, hy2);
+      ctx.rotate(s * (0.55 - 0.35 * reach));
+      ctx.fillStyle = ghost ? 'rgba(12,14,18,0.95)' : 'rgba(206,198,182,0.92)';
+      ctx.shadowColor = 'rgba(0,0,0,0.7)'; ctx.shadowBlur = 6;
+      ctx.beginPath(); ctx.ellipse(0, 0, fr * 0.42, fr * 0.52, 0, 0, Math.PI * 2); ctx.fill();
+      for (var f = 0; f < 4; f++) {
+        var fa = (f - 1.5) * 0.28;
+        ctx.save(); ctx.rotate(fa); ctx.translate(0, -fr * 0.42);
+        ctx.beginPath(); ctx.ellipse(0, -fr * 0.55, fr * 0.085, fr * 0.62, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(20,16,18,0.85)';
+        ctx.beginPath(); ctx.ellipse(0, -fr * 1.12, fr * 0.05, fr * 0.12, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = ghost ? 'rgba(12,14,18,0.95)' : 'rgba(206,198,182,0.92)';
+        ctx.restore();
+      }
+      ctx.restore();
+    });
+    /* 김 서린 입김 */
+    var br = ctx.createRadialGradient(0, frh * 0.5, 2, 0, frh * 0.5, fr * 0.9);
+    br.addColorStop(0, 'rgba(200,220,222,' + (0.10 + 0.10 * Math.sin(t * 7)).toFixed(3) + ')'); br.addColorStop(1, 'rgba(200,220,222,0)');
+    ctx.fillStyle = br; ctx.beginPath(); ctx.ellipse(0, frh * 0.5, fr * 0.9, fr * 0.7, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  /* v3: 괴물이 유리창에 '쾅!!' — 충격 섬광 + 금 간 유리 */
+  function drawGlassCrack(ctx, ix, iy, iw, ih, amount, t) {
+    if (amount <= 0.01) return;
+    var cx = ix + iw * 0.5, cy = iy + ih * 0.42;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, amount * 1.25);
+    var fl = ctx.createRadialGradient(cx, cy, 2, cx, cy, iw * 0.78);
+    fl.addColorStop(0, 'rgba(255,250,240,' + (0.85 * amount).toFixed(2) + ')');
+    fl.addColorStop(0.3, 'rgba(255,190,170,' + (0.35 * amount).toFixed(2) + ')');
+    fl.addColorStop(1, 'rgba(255,120,100,0)');
+    ctx.fillStyle = fl; ctx.fillRect(ix, iy, iw, ih);
+    ctx.strokeStyle = 'rgba(235,245,250,' + (0.88 * Math.min(1, amount * 1.4)).toFixed(2) + ')';
+    ctx.lineWidth = 1.2;
+    for (var i = 0; i < 11; i++) {
+      var a = (i / 11) * Math.PI * 2 + hash(i + 3) * 0.4;
+      var len = iw * (0.32 + hash(i * 2.7) * 0.5) * (0.5 + 0.5 * amount);
+      ctx.beginPath(); ctx.moveTo(cx, cy);
+      for (var s = 1; s <= 3; s++) {
+        var rr2 = len * s / 3;
+        ctx.lineTo(cx + Math.sin(a) * rr2 + (hash(i * 5 + s) - 0.5) * 14, cy + Math.cos(a) * rr2 + (hash(i * 7 + s) - 0.5) * 14);
+      }
+      ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(235,245,250,' + (0.55 * amount).toFixed(2) + ')';
+    for (var r = 1; r <= 2; r++) {
+      ctx.beginPath(); ctx.ellipse(cx, cy, iw * 0.18 * r, ih * 0.14 * r, 0.2, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   function drawDoor(ctx, Wd, Hd, L, v, t) {
     var d = L.door;
     var open = Math.max(0, Math.min(1, v.doorAmt || 0));
@@ -1310,6 +1423,10 @@ window.BUS_ART = (function () {
     if (v.hollow && v.hollow.faceAlpha > 0.01) {
       drawWindowFace(ctx, ix + iw * 0.5, iy + ih * 0.36, iw * 0.82, ih * 0.56, v.hollow.faceAlpha, t);
     }
+    /* v3: 닫히는 문틈의 괴물 — 문짝이 좁혀지는 틈으로 얼굴·손·붉은 눈이 보인다 */
+    if (v.doorClosing && v.doorClosing.active && v.doorClosing.art) {
+      drawGapHorror(ctx, ix, iy, iw, ih, v.doorClosing.k, v.doorClosing.art, t);
+    }
 
     /* 접이식 문짝 2짝 — 닫히면 화면을 덮고, 열리면 양옆으로 접힌다 */
     var leafW = iw / 2;
@@ -1318,6 +1435,18 @@ window.BUS_ART = (function () {
     drawLeaf(ctx, ix - fold, iy, leafW, ih, 'L', open, v);
     /* 오른쪽 문짝 */
     drawLeaf(ctx, ix + iw - leafW + fold, iy, leafW, ih, 'R', open, v);
+
+    /* v3: 괴물이 유리창에 '쾅!!' 부딪힌 순간 — 유리 금·충격 섬광과 눌린 괴물 얼굴 */
+    if (v.glassSlam) {
+      var gs = v.glassSlam;
+      var gAmt = Math.max(0, 1 - gs.t / gs.dur);
+      if (gs.bonus) {
+        ctx.save(); ctx.globalAlpha = Math.min(1, gAmt * 1.7);
+        drawGapHorror(ctx, ix, iy, iw, ih, 0.84, gs.art || 'redEyes', t);
+        ctx.restore();
+      }
+      drawGlassCrack(ctx, ix, iy, iw, ih, gAmt, t);
+    }
 
     /* 문 상단 경광등 */
     var stCol = threat ? 'rgba(255,60,44,' + (0.65 + 0.35 * Math.sin(t * 20)).toFixed(3) + ')' : (open > 0.5 ? 'rgba(110,230,160,0.6)' : 'rgba(255,170,80,0.35)');
@@ -1495,7 +1624,13 @@ window.BUS_ART = (function () {
     }
     ctx.filter = 'none';
     /* 플래시·노이즈·스캔라인 */
-    if (fl > 0.02) { ctx.fillStyle = 'rgba(235,240,235,' + (0.5 * fl).toFixed(3) + ')'; ctx.fillRect(0, 0, Wd, Hd); }
+    if (fl > 0.02) { ctx.fillStyle = 'rgba(255,236,226,' + (0.68 * fl).toFixed(3) + ')'; ctx.fillRect(0, 0, Wd, Hd); }
+    /* v3: RGB 글리치 가로 띠 */
+    for (var rb = 0; rb < 4; rb++) {
+      var ry = (0.15 + 0.2 * rb + 0.03 * Math.sin(t * 37 + rb)) * Hd;
+      ctx.fillStyle = 'rgba(255,40,30,' + (0.20 + 0.18 * Math.sin(t * 61 + rb)).toFixed(3) + ')';
+      ctx.fillRect(0, ry, Wd, 2 + hash(rb + Math.floor(t * 30)) * 5);
+    }
     for (var n = 0; n < 14; n++) {
       var ny = hash(n + Math.floor(t * 50)) * Hd;
       var nh = 2 + hash(n * 3.1 + Math.floor(t * 40)) * 22;
@@ -1510,7 +1645,7 @@ window.BUS_ART = (function () {
     ctx.fillStyle = gp; ctx.scale(3, 3); ctx.fillRect(-20, -20, Wd, Hd); ctx.restore();
     /* 붉은 비네트 */
     var vg = ctx.createRadialGradient(Wd / 2, Hd / 2, Wd * 0.2, Wd / 2, Hd / 2, Hd * 0.62);
-    vg.addColorStop(0, 'rgba(120,10,8,0)'); vg.addColorStop(1, 'rgba(120,10,8,0.55)');
+    vg.addColorStop(0, 'rgba(120,10,8,0)'); vg.addColorStop(1, 'rgba(150,10,8,0.72)');
     ctx.fillStyle = vg; ctx.fillRect(0, 0, Wd, Hd);
     ctx.restore();
   }
@@ -1629,6 +1764,25 @@ window.BUS_ART = (function () {
     /* 9. 점프스케어 */
     if (v.jumpscare) drawJumpscare(ctx, Wd, Hd, v.jumpscare.kind, v.jumpscare.p, t);
 
+    /* 9b. v3 공포 연출 — 심장 박동 테두리 펄스 · 강한 붉은 비네팅 */
+    var fx = v.fx || {};
+    if (!v.jumpscare && ((fx.heart || 0) > 0.01 || (fx.red || 0) > 0.01)) {
+      var pl = Math.min(1, Math.max(0, fx.heart || 0));
+      var red = Math.min(1, fx.red || 0);
+      var hv = ctx.createRadialGradient(Wd / 2, Hd * 0.48, Math.min(Wd, Hd) * 0.22, Wd / 2, Hd * 0.5, Hd * 0.72);
+      hv.addColorStop(0, 'rgba(120,0,0,0)');
+      hv.addColorStop(0.68, 'rgba(150,10,8,' + (red * 0.16 + pl * 0.12).toFixed(3) + ')');
+      hv.addColorStop(1, 'rgba(190,12,8,' + Math.min(0.85, red * 0.55 + pl * 0.45).toFixed(3) + ')');
+      ctx.fillStyle = hv; ctx.fillRect(0, 0, Wd, Hd);
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, red * 0.45 + pl * 0.62);
+      ctx.strokeStyle = 'rgba(255,46,32,0.92)';
+      ctx.lineWidth = 6 + pl * 16;
+      ctx.shadowColor = 'rgba(255,40,28,0.9)'; ctx.shadowBlur = 22 + pl * 30;
+      ctx.strokeRect(3, 3, Wd - 6, Hd - 6);
+      ctx.restore();
+    }
+
     /* 10. 비네트 · 필름 그레인 */
     if (!v.jumpscare) {
       var vg = ctx.createRadialGradient(Wd / 2, Hd * 0.48, Wd * 0.30, Wd / 2, Hd * 0.5, Hd * 0.72);
@@ -1643,6 +1797,37 @@ window.BUS_ART = (function () {
       ctx.fillRect(0, 0, Wd + 96, Hd + 96);
       ctx.restore();
     }
+
+    /* 11. v3 글리치 주사선·RGB 분리 (돌변·위협 순간) */
+    if (!v.jumpscare && (fx.glitch || 0) > 0.08) {
+      var gl = Math.min(1, fx.glitch);
+      for (var s = 0; s < 6; s++) {
+        var sy = (hash(s + Math.floor(t * 37)) * 0.8 + 0.1) * Hd;
+        var sh2 = 2 + hash(s * 3.3 + Math.floor(t * 29)) * 12;
+        var dx = (hash(s * 7.1 + Math.floor(t * 41)) - 0.5) * 30 * gl;
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+        ctx.fillStyle = 'rgba(255,30,30,' + (0.18 * gl).toFixed(3) + ')'; ctx.fillRect(dx, sy, Wd, sh2);
+        ctx.fillStyle = 'rgba(40,200,255,' + (0.15 * gl).toFixed(3) + ')'; ctx.fillRect(-dx, sy + sh2 * 0.6, Wd, sh2 * 0.7);
+        ctx.restore();
+      }
+      ctx.fillStyle = 'rgba(0,0,0,' + (0.24 * gl).toFixed(3) + ')';
+      for (var ly = 0; ly < Hd; ly += 4) ctx.fillRect(0, ly, Wd, 1);
+    }
+
+    /* 12. v3 암전 깜빡임 → 번개/섬광 플래시 (가장 위) */
+    if (!v.jumpscare) {
+      if ((fx.dark || 0) > 0.01) {
+        var dk = Math.min(1, fx.dark);
+        var flick = (Math.floor(t * 46) % 2 === 0) ? 1 : 0.68;
+        ctx.fillStyle = 'rgba(0,0,0,' + Math.min(0.96, dk * 1.05 * flick).toFixed(3) + ')';
+        ctx.fillRect(0, 0, Wd, Hd);
+      }
+      if ((fx.flash || 0) > 0.01) {
+        ctx.fillStyle = 'rgba(' + (fx.flashCol || '235,240,255') + ',' + Math.min(0.9, fx.flash * 0.85).toFixed(3) + ')';
+        ctx.fillRect(0, 0, Wd, Hd);
+      }
+    }
     ctx.restore();
   }
 
@@ -1654,6 +1839,13 @@ window.BUS_ART = (function () {
     drawRain(ctx, Wd, Hd, t, 1);
     /* 멀리 가로등 아래 서 있는 형체 하나 (아주 작게) */
     drawFigure(ctx, 'redEyes', 140, 486, 46, { rim: 'red', alpha: 0.55, rimAlpha: 0.6 });
+    /* v3: 이따금 번개가 국도를 비춘다 */
+    var lt = t % 6.7;
+    if (lt < 0.16) {
+      var la = lt < 0.05 ? 0.55 : lt < 0.1 ? 0.12 : 0.4;
+      ctx.fillStyle = 'rgba(190,215,235,' + (la * (1 - lt / 0.16)).toFixed(3) + ')';
+      ctx.fillRect(0, 0, Wd, Hd);
+    }
     var vg = ctx.createRadialGradient(Wd / 2, Hd * 0.42, Wd * 0.2, Wd / 2, Hd * 0.5, Hd * 0.78);
     vg.addColorStop(0, 'rgba(2,4,6,0.10)'); vg.addColorStop(0.6, 'rgba(2,4,6,0.52)'); vg.addColorStop(1, 'rgba(2,4,6,0.86)');
     ctx.fillStyle = vg; ctx.fillRect(0, 0, Wd, Hd);

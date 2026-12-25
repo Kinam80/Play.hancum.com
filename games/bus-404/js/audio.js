@@ -1,16 +1,120 @@
 /* =====================================================================
-   404번 막차 — 효과음 (Web Audio API 합성 전용 · 외부 음원 0건)
-   - 저음 디젤 엔진 공회전, 빗소리, 에어 브레이크 '치익—', 발소리(거리감),
-     교통카드 '삑!', 단말기 에러 '삐—이—', 하차벨, 심장박동, 점프스케어.
-   - 음소거 토글은 localStorage 'bus404.mute.v1' 에 기억.
+   404번 막차 — 사운드 (v3 진짜 공포 사운드 개편)
+   - 배경음악: assets/audio/bgm_horror.mp3 (music 생성 · 어두운 공포 앰비언트, 75초 루프)
+   - 귀신 목소리: assets/audio/ghost_{laugh,please,why_close,not_human}.mp3
+       (speech 생성 + ffmpeg 저음 피치·이중 에코·리버브·밴드패스 변조 → HTMLAudio 재생)
+   - 효과음: Web Audio API 합성 — 에어 브레이크 '치익—', 묵직한 문 닫힘 '치이익—'(doorClosing),
+       유리창 충돌 '쾅!!'(glassSlam), 발소리, 교통카드 '삑!', 단말기 '삐—이—',
+       변이음, 하차벨, 심장박동, 점프스케어, 불협화음 스팅(sting).
+   - 기존 전자음 배경 드론(삥삥 41Hz 오실레이터)은 완전히 끄고 빗소리만 보조로 남김.
+   - 음소거 토글은 localStorage 'bus404.mute.v1' 에 기억. 첫 터치(운행 시작)에서 오디오 언락.
    ===================================================================== */
 window.BUS_SFX = (function () {
   var ctx = null, master = null, noiseBuf = null;
-  var engineGain = null, engineFilter = null, engineStarted = false;
   var rainGain = null, ambientOn = false;
   var muted = false;
   try { muted = localStorage.getItem('bus404.mute.v1') === '1'; } catch (e) {}
 
+  /* ------------------------- 생성 음원 파일 (HTMLAudio) ------------------------- */
+  var AUDIO_BASE = 'assets/audio/';
+  var BGM_SRC = AUDIO_BASE + 'bgm_horror.mp3';
+  var GHOSTS = {
+    laugh:    { file: AUDIO_BASE + 'ghost_laugh.mp3',     vol: 0.92, label: '어허허허… 문 열어줘…' },
+    please:   { file: AUDIO_BASE + 'ghost_please.mp3',    vol: 0.82, label: '기사님… 저기요… 태워주세요…' },
+    whyClose: { file: AUDIO_BASE + 'ghost_why_close.mp3', vol: 0.88, label: '왜 닫아… 이미 탔는데…' },
+    notHuman: { file: AUDIO_BASE + 'ghost_not_human.mp3', vol: 0.94, label: '사람이… 아닙니다.' }
+  };
+  var bgm = null, bgmWanted = false, bgmUnlocked = false, bgmLevel = 0.62, bgmFadeTimer = null;
+  var ghostEls = {}, ghostPlayed = {}, ghostLog = [], ghostTimers = {};
+
+  function initAudioFiles() {
+    try {
+      if (typeof Audio === 'undefined') return;
+      if (!bgm) {
+        bgm = new Audio(BGM_SRC);
+        bgm.loop = true; bgm.preload = 'auto'; bgm.volume = 0.0001; bgm.muted = muted;
+        bgm.setAttribute('playsinline', '');
+        try { bgm.load(); } catch (e) {}
+      }
+      Object.keys(GHOSTS).forEach(function (k) {
+        if (ghostEls[k]) return;
+        var a = new Audio(GHOSTS[k].file);
+        a.preload = 'auto'; a.volume = GHOSTS[k].vol; a.muted = muted;
+        a.setAttribute('playsinline', '');
+        try { a.load(); } catch (e) {}
+        ghostEls[k] = a; ghostPlayed[k] = 0;
+      });
+    } catch (e) {}
+  }
+  initAudioFiles();
+
+  function bgmFadeTo(to, sec) {
+    if (!bgm) return;
+    try { clearInterval(bgmFadeTimer); } catch (e) {}
+    var from = bgm.volume, t0 = Date.now(), dur = Math.max(60, (sec || 1) * 1000);
+    bgmFadeTimer = setInterval(function () {
+      if (!bgm) return;
+      var k = Math.min(1, (Date.now() - t0) / dur);
+      try { bgm.volume = Math.max(0, Math.min(1, from + (to - from) * k)); } catch (e) {}
+      if (k >= 1) clearInterval(bgmFadeTimer);
+    }, 60);
+  }
+
+  function playBgm() {
+    initAudioFiles();
+    if (!bgm) return;
+    bgmWanted = true; bgmUnlocked = true;
+    try { bgm.muted = muted; } catch (e) {}
+    try {
+      var p = bgm.play();
+      if (p && p.catch) p.catch(function () {});
+    } catch (e) {}
+    bgmFadeTo(muted ? 0 : bgmLevel, 1.4);
+  }
+  function stopBgm() {
+    bgmWanted = false;
+    if (!bgm) return;
+    bgmFadeTo(0, 0.5);
+    setTimeout(function () { if (!bgmWanted && bgm) { try { bgm.pause(); } catch (e) {} } }, 600);
+  }
+  function duckBgm(level) {
+    if (!bgm) return;
+    var to = muted ? 0 : (level == null ? 0.3 : level);
+    bgmFadeTo(to, 0.8);
+  }
+
+  /* 귀신 목소리 재생 — name: laugh | please | whyClose | notHuman, delay(ms) 선택 */
+  function ghost(name, delay) {
+    if (muted) return false;
+    initAudioFiles();
+    var a = ghostEls[name]; if (!a) return false;
+    if (delay) {
+      try { clearTimeout(ghostTimers[name]); } catch (e) {}
+      ghostTimers[name] = setTimeout(function () { ghost(name); }, delay);
+      return true;
+    }
+    Object.keys(ghostEls).forEach(function (k) {
+      if (k !== name) { try { ghostEls[k].pause(); } catch (e) {} }
+    });
+    try {
+      a.muted = false;
+      try { a.currentTime = 0; } catch (e) {}
+      var p = a.play();
+      if (p && p.catch) p.catch(function () {});
+      ghostPlayed[name] = (ghostPlayed[name] || 0) + 1;
+      ghostLog.push({ name: name, at: Math.round((window.performance && performance.now) ? performance.now() : Date.now()) });
+      if (ghostLog.length > 60) ghostLog.shift();
+      return true;
+    } catch (e) { return false; }
+  }
+  function stopGhosts() {
+    Object.keys(ghostEls).forEach(function (k) {
+      try { clearTimeout(ghostTimers[k]); } catch (e) {}
+      try { ghostEls[k].pause(); } catch (e) {}
+    });
+  }
+
+  /* ------------------------- Web Audio 합성 효과음 ------------------------- */
   function ensure() {
     if (ctx) {
       if (ctx.state === 'suspended') { try { ctx.resume(); } catch (e) {} }
@@ -69,54 +173,35 @@ window.BUS_SFX = (function () {
     } catch (e) {}
   }
 
+  /* v3: 전자음 배경 드론 제거 — 빗소리만 보조로 남긴다. BGM은 HTMLAudio가 담당 */
   function startAmbient() {
     if (!ensure()) return;
     ambientOn = true;
-    if (!engineStarted) {
-      engineStarted = true;
+    if (!rainGain) {
       try {
         var t = t0();
-        engineFilter = ctx.createBiquadFilter();
-        engineFilter.type = 'lowpass'; engineFilter.frequency.value = 150; engineFilter.Q.value = 0.7;
-        engineGain = ctx.createGain(); engineGain.gain.value = 0.0001;
-        var o1 = ctx.createOscillator(); o1.type = 'sawtooth'; o1.frequency.value = 41;
-        var o2 = ctx.createOscillator(); o2.type = 'triangle'; o2.frequency.value = 82;
-        var g2 = ctx.createGain(); g2.gain.value = 0.45;
-        var o3 = ctx.createOscillator(); o3.type = 'sine'; o3.frequency.value = 23;
-        var g3 = ctx.createGain(); g3.gain.value = 0.9;
-        o1.connect(engineFilter); o2.connect(g2); g2.connect(engineFilter); o3.connect(g3); g3.connect(engineFilter);
-        engineFilter.connect(engineGain); engineGain.connect(master);
-        o1.start(t); o2.start(t); o3.start(t);
-        /* 엔진 떨림 LFO */
-        var lfo = ctx.createOscillator(); lfo.type = 'sine'; lfo.frequency.value = 5.2;
-        var lg = ctx.createGain(); lg.gain.value = 0.012;
-        lfo.connect(lg); lg.connect(engineGain.gain); lfo.start(t);
-        engineGain.gain.setTargetAtTime(0.05, t, 0.4);
-
-        /* 빗소리 */
         var rsrc = ctx.createBufferSource(); rsrc.buffer = noiseBuf; rsrc.loop = true;
-        var rf = ctx.createBiquadFilter(); rf.type = 'lowpass'; rf.frequency.value = 1400;
+        var rf = ctx.createBiquadFilter(); rf.type = 'lowpass'; rf.frequency.value = 1300;
         rainGain = ctx.createGain(); rainGain.gain.value = 0.0001;
         rsrc.connect(rf); rf.connect(rainGain); rainGain.connect(master);
         rsrc.start(t);
-        rainGain.gain.setTargetAtTime(0.035, t, 0.6);
+        rainGain.gain.setTargetAtTime(0.04, t, 0.6);
       } catch (e) {}
+    } else {
+      try { rainGain.gain.setTargetAtTime(0.04, t0(), 0.4); } catch (e) {}
     }
   }
   function stopAmbient() {
     ambientOn = false;
     if (!ctx) return;
-    try {
-      if (engineGain) engineGain.gain.setTargetAtTime(0.0001, t0(), 0.25);
-      if (rainGain) rainGain.gain.setTargetAtTime(0.0001, t0(), 0.25);
-    } catch (e) {}
+    try { if (rainGain) rainGain.gain.setTargetAtTime(0.0001, t0(), 0.25); } catch (e) {}
   }
   function setEngine(level, rev) {
-    if (!ctx || !engineGain) return;
+    /* v3: 전자음 엔진 드론 제거(비활성). BGM 볼륨은 duckBgm 이 조절 */
+    if (!ctx || !rainGain) return;
     try {
-      var t = t0();
-      engineGain.gain.setTargetAtTime(level, t, 0.3);
-      if (engineFilter) engineFilter.frequency.setTargetAtTime(150 + (rev || 0) * 260, t, 0.25);
+      var lvl = (level == null ? 0.04 : Math.max(0.02, Math.min(0.12, 0.02 + (level || 0) * 0.5)));
+      rainGain.gain.setTargetAtTime(lvl, t0(), 0.4);
     } catch (e) {}
   }
 
@@ -127,11 +212,26 @@ window.BUS_SFX = (function () {
       muted = !muted;
       try { localStorage.setItem('bus404.mute.v1', muted ? '1' : '0'); } catch (e) {}
       if (master) { try { master.gain.value = muted ? 0 : 0.55; } catch (e) {} }
+      if (bgm) {
+        try {
+          bgm.muted = muted;
+          if (!muted && bgmWanted && bgm.paused) {
+            var p = bgm.play(); if (p && p.catch) p.catch(function () {});
+            bgmFadeTo(bgmLevel, 0.4);
+          }
+        } catch (e) {}
+      }
+      if (muted) stopGhosts();
       return muted;
     },
     startAmbient: startAmbient,
     stopAmbient: stopAmbient,
     setEngine: setEngine,
+    playBgm: playBgm,
+    stopBgm: stopBgm,
+    duckBgm: duckBgm,
+    ghost: ghost,
+    stopGhosts: stopGhosts,
 
     click: function () { if (!ensure()) return; beep('square', 620, 480, t0(), 0.045, 0.06); },
 
@@ -156,7 +256,35 @@ window.BUS_SFX = (function () {
       noise(t + 0.18, 0.10, 0.14, 'lowpass', 420, 160, 0.8);
     },
 
-    /* 문 닫기 '쾅!' — 괴물 앞에서 문을 닫아 막았을 때의 묵직한 타격감 */
+    /* v3: 묵직한 문 닫힘 '치이익—' — dur(0.95~1.15초) 동안 에어 실린더가 길게 빠지고 문이 무겁게 좁혀진다 */
+    doorClosing: function (dur) {
+      if (!ensure()) return; var t = t0();
+      dur = Math.max(0.8, dur || 1.05);
+      /* 에어 실린더 압력 '치이익—' */
+      noise(t, dur * 0.98, 0.27, 'bandpass', 3400, 480, 1.3, 0.18);
+      noise(t, dur * 0.5, 0.10, 'highpass', 5200, 1800, 0.9, 0.12);
+      /* 무거운 도어 모터 웅— */
+      if (!muted) {
+        try {
+          var o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter();
+          o.type = 'sawtooth';
+          o.frequency.setValueAtTime(86, t); o.frequency.linearRampToValueAtTime(50, t + dur);
+          f.type = 'lowpass'; f.frequency.value = 240; f.Q.value = 1.2;
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.exponentialRampToValueAtTime(0.14, t + 0.06);
+          g.gain.setValueAtTime(0.14, t + dur * 0.78);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.05);
+          o.connect(f); f.connect(g); g.connect(master);
+          o.start(t); o.stop(t + dur + 0.1);
+        } catch (e) {}
+      }
+      /* 금속 레일 삐걱 */
+      noise(t + dur * 0.16, dur * 0.52, 0.07, 'bandpass', 1350, 760, 4.0, 0.2);
+      /* 닫히는 끝 — 공기 압축 */
+      noise(t + dur * 0.86, 0.12, 0.17, 'lowpass', 700, 240, 1.0, 0.1);
+    },
+
+    /* 문 닫기 '쾅!' — 묵직한 타격감 */
     doorSlam: function () {
       if (!ensure()) return; var t = t0();
       noise(t, 0.30, 0.44, 'lowpass', 460, 90, 0.7);
@@ -164,6 +292,29 @@ window.BUS_SFX = (function () {
       noise(t, 0.09, 0.24, 'bandpass', 2500, 900, 1.4);
       noise(t + 0.05, 0.20, 0.20, 'bandpass', 900, 280, 1.0);
       beep('square', 160, 60, t + 0.01, 0.08, 0.10);
+    },
+
+    /* v3: 괴물이 유리창에 '쾅!!' 부딪히는 충격 — 저역 쿵 + 유리 금 가는 소리 + 차체 흔들림 */
+    glassSlam: function () {
+      if (!ensure()) return; var t = t0();
+      noise(t, 0.42, 0.55, 'lowpass', 520, 70, 0.7);
+      beep('sine', 72, 26, t, 0.50, 0.52);
+      beep('sine', 128, 42, t, 0.22, 0.30);
+      noise(t, 0.12, 0.42, 'highpass', 3600, 1400, 1.0);
+      noise(t + 0.015, 0.34, 0.24, 'bandpass', 2800, 4600, 2.2);
+      noise(t + 0.05, 0.30, 0.16, 'bandpass', 5200, 2400, 3.0);
+      beep('square', 210, 60, t + 0.02, 0.09, 0.13);
+      noise(t + 0.09, 0.50, 0.18, 'lowpass', 180, 70, 0.8);
+    },
+
+    /* v3: 불협화음 현악 스팅 — 돌변·위협 순간 등골 오싹 */
+    sting: function () {
+      if (!ensure()) return; var t = t0();
+      beep('sawtooth', 880, 934, t, 0.62, 0.10);
+      beep('sawtooth', 934, 986, t + 0.012, 0.62, 0.09);
+      beep('sawtooth', 1245, 1320, t + 0.02, 0.56, 0.07);
+      beep('sawtooth', 110, 72, t, 0.92, 0.22);
+      noise(t, 0.5, 0.22, 'highpass', 1200, 5200, 0.8);
     },
 
     /* 도중 돌변 1 — 얼굴이 착— 갈라짐 */
@@ -266,10 +417,13 @@ window.BUS_SFX = (function () {
       beep('square', 880, 880, t, 0.05, 0.09);
     },
 
+    /* 심장 박동 — v3: 더 깊고 묵직하게 (두근… 두근…) */
     heart: function () {
       if (!ensure() || muted) return; var t = t0();
-      beep('sine', 60, 44, t, 0.13, 0.22);
-      beep('sine', 54, 40, t + 0.17, 0.16, 0.16);
+      beep('sine', 64, 40, t, 0.14, 0.30);
+      beep('sine', 48, 30, t + 0.02, 0.16, 0.20);
+      beep('sine', 58, 38, t + 0.18, 0.17, 0.22);
+      beep('sine', 44, 28, t + 0.20, 0.18, 0.15);
     },
 
     depart: function () {
@@ -313,6 +467,33 @@ window.BUS_SFX = (function () {
       beep('triangle', 392, 392, t, 0.2, 0.1);
       beep('triangle', 523, 523, t + 0.16, 0.2, 0.1);
       beep('triangle', 659, 659, t + 0.32, 0.34, 0.12);
+    },
+
+    /* QA·검증용 상태 — 생성 음원 로드/재생 여부 */
+    status: function () {
+      var gs = {};
+      Object.keys(GHOSTS).forEach(function (k) {
+        var a = ghostEls[k];
+        gs[k] = a ? {
+          src: GHOSTS[k].file, readyState: a.readyState, networkState: a.networkState,
+          duration: isFinite(a.duration) ? +a.duration.toFixed(2) : 0,
+          played: ghostPlayed[k] || 0, error: a.error ? a.error.code : 0,
+          currentTime: +a.currentTime.toFixed(2), paused: a.paused
+        } : null;
+      });
+      return {
+        muted: muted,
+        bgm: bgm ? {
+          src: BGM_SRC, readyState: bgm.readyState, networkState: bgm.networkState,
+          duration: isFinite(bgm.duration) ? +bgm.duration.toFixed(2) : 0,
+          currentTime: +bgm.currentTime.toFixed(2), paused: bgm.paused,
+          volume: +bgm.volume.toFixed(2), loop: bgm.loop, muted: bgm.muted,
+          error: bgm.error ? bgm.error.code : 0, wanted: bgmWanted, unlocked: bgmUnlocked
+        } : null,
+        ghosts: gs,
+        ghostLog: ghostLog.slice(-16),
+        ctxState: ctx ? ctx.state : 'none'
+      };
     }
   };
   return api;
