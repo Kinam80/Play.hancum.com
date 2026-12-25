@@ -156,6 +156,52 @@ window.BUS_SFX = (function () {
       noise(t + 0.18, 0.10, 0.14, 'lowpass', 420, 160, 0.8);
     },
 
+    /* 문 닫기 '쾅!' — 괴물 앞에서 문을 닫아 막았을 때의 묵직한 타격감 */
+    doorSlam: function () {
+      if (!ensure()) return; var t = t0();
+      noise(t, 0.30, 0.44, 'lowpass', 460, 90, 0.7);
+      beep('sine', 78, 34, t, 0.34, 0.42);
+      noise(t, 0.09, 0.24, 'bandpass', 2500, 900, 1.4);
+      noise(t + 0.05, 0.20, 0.20, 'bandpass', 900, 280, 1.0);
+      beep('square', 160, 60, t + 0.01, 0.08, 0.10);
+    },
+
+    /* 도중 돌변 1 — 얼굴이 착— 갈라짐 */
+    crack: function () {
+      if (!ensure()) return; var t = t0();
+      noise(t, 0.05, 0.30, 'highpass', 4200, 1800, 2.0);
+      noise(t + 0.05, 0.24, 0.17, 'bandpass', 2600, 700, 2.8);
+      beep('sawtooth', 1900, 190, t + 0.03, 0.30, 0.10);
+      beep('sine', 58, 40, t, 0.42, 0.28);
+    },
+
+    /* 도중 돌변 2 — 목이 뚝— 꺾임 */
+    snap: function () {
+      if (!ensure()) return; var t = t0();
+      noise(t, 0.045, 0.32, 'bandpass', 1500, 500, 2.4);
+      beep('square', 250, 70, t, 0.07, 0.13);
+      noise(t + 0.06, 0.17, 0.14, 'bandpass', 700, 260, 1.6);
+      beep('sine', 70, 42, t + 0.05, 0.30, 0.24);
+    },
+
+    /* 도중 돌변 3 — 팔이 늘어나며 급접근 */
+    rush: function () {
+      if (!ensure()) return; var t = t0();
+      noise(t, 0.5, 0.22, 'bandpass', 600, 2600, 1.2);
+      beep('sawtooth', 90, 260, t, 0.5, 0.11);
+      beep('sawtooth', 260, 80, t + 0.5, 0.35, 0.10);
+      noise(t + 0.1, 0.32, 0.11, 'lowpass', 380, 140, 0.8);
+    },
+
+    /* 도중 돌변 4 — 몸이 거꾸로 뒤집힘 */
+    creak: function () {
+      if (!ensure()) return; var t = t0();
+      beep('sawtooth', 110, 62, t, 0.46, 0.11);
+      beep('triangle', 330, 180, t + 0.06, 0.42, 0.07);
+      noise(t, 0.36, 0.10, 'bandpass', 520, 200, 3.2);
+      noise(t + 0.3, 0.12, 0.12, 'highpass', 1800, 900, 1.2);
+    },
+
     /* 정상 승객 교통카드 '삑!' */
     beepOk: function () {
       if (!ensure()) return; var t = t0();

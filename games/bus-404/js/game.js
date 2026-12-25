@@ -1,13 +1,16 @@
 /* =====================================================================
-   404번 막차: 안개 낀 국도 심야버스 — 게임 상태 기계
+   404번 막차: 안개 낀 국도 심야버스 — 게임 상태 기계 (v2 자동문·시인성 개편)
    phase: title → transit → stop → transit → … → ending / gameover
-   - 정상 승객: 문 열기 → 걸어와 '삑! 승차입니다' → 구출
-   - 단말기 이상형: 카드 대는 순간 빨간불 '삐—이—' → 1.5초 안에 문 닫기
-   - 거울 반전형(사이드미러): 문 앞 모습은 평범, 사이드미러 반사가 괴물
-       → 문 닫으면 차단, 열어 두면 문 앞에서 실패(정신력 -1)
-   - 추격자: 정상 승객 탑승 직후 사이드미러에 따라붙음 → 1.4초 안에 문 닫기
-   - 빈 정류장 페이크: 가로등이 꺼졌다 켜지면 유리창 코앞에 얼굴
-   - 차내 변장 반전(이동 중): 룸미러 속 기존 승객이 바뀜 → 하차벨
+   - 정류장에 도착하면 문이 자동으로 열린다(치익—). 걸어오는 손님을 보고 판단:
+       정상 승객 → 그대로 두면 걸어와 '삑! 승차입니다' → 구출 → 액셀 출발
+       수상하면 즉시 '문 닫기' → 쾅! 차단 (잘못 닫았으면 '문 열기'로 다시 연다)
+   - 거울 반전형(사이드미러): 앞모습은 평범, 사이드미러 반사가 괴물 → 문 닫으면 차단, 열어 두면 실패(정신력 -1)
+   - 도중 돌변형: 평범하게 걸어오다 중경에서 얼굴 갈라짐·목 꺾임·팔 늘어남·거꾸로로 변함
+       → 2.0초 안에 문 닫기 (팔 늘어남은 그대로 달려온다)
+   - 단말기 이상형: 카드 대는 순간 빨간불 '삐—이—' → 2.0초 안에 문 닫기
+   - 추격자: 정상 승객 탑승 직후 사이드미러에 따라붙음 → 문 닫고 출발
+   - 빈 정류장 페이크: 가로등이 꺼졌다 켜지면 유리창 코앞에 얼굴 → 2.2초 안에 문 닫기
+   - 차내 변장 반전(이동 중): 룸미러 속 기존 승객이 바뀜 → 4.0초 안에 하차벨
    - 무작정 '출발'만 누르면 놓친 승객 민원 3건 → 배차 실패(게임오버)
    검증 훅: window.__B404
    ===================================================================== */
@@ -36,6 +39,7 @@
     doorAmt: 0,
     mental: 3, rescued: 0, blocked: 0, cabinSaved: 0, missed: 0, score: 0,
     threat: null,
+    stopHintSpawn: false,
     hollowState: null,
     hollowFace: 0,
     cabinEvent: null,
@@ -110,10 +114,14 @@
     el.btnClose.disabled = !(isStop && S.doorOpen && !S.jumpscare);
     el.btnGo.disabled = !(isStop && !S.jumpscare);
     el.btnBell.disabled = !(cabinActive && !S.jumpscare);
+    /* 문은 도착 즉시 자동으로 열린다 → 기본 활성은 '문 닫기'.
+       걸어오는 손님이 다 사라지면(탑승 완료·차단 완료) '액셀 출발'이 빛난다 */
+    var coming = (S.pending || []).some(function (p) { return p.kind !== 'chaser'; }) ||
+      (S.candidates || []).some(function (c) { return c.state === 'approach' || c.state === 'waiting' || c.state === 'boarding'; });
     el.btnOpen.classList.toggle('ready', !el.btnOpen.disabled);
-    el.btnClose.classList.toggle('ready', !el.btnClose.disabled);
+    el.btnClose.classList.toggle('ready', !el.btnClose.disabled && !hasThreat);
     el.btnClose.classList.toggle('hot', isStop && S.doorOpen && hasThreat);
-    el.btnGo.classList.toggle('ready', !el.btnGo.disabled);
+    el.btnGo.classList.toggle('ready', !el.btnGo.disabled && !coming && !hasThreat);
     el.btnGo.classList.toggle('hot', isStop && S.doorOpen && hasThreat);
     el.btnBell.classList.toggle('ringing', cabinActive);
     el.hint.classList.toggle('danger', hasThreat || (S.hollowState && S.hollowState.phase === 'threat') || cabinActive);
@@ -192,6 +200,8 @@
           mk = opts[S.seed % opts.length];
         }
         plan.push({ id: id, kind: 'mirror', disguise: p.disguise, mirrorKind: mk, delay: p.delay, dur: R.walkSec });
+      } else if (p.t === 'midwalk') {
+        plan.push({ id: id, kind: 'midwalk', sub: p.sub, disguise: p.disguise, delay: p.delay, dur: R.walkSec });
       } else if (p.t === 'chaser') {
         plan.push({ id: id, kind: 'chaser', art: p.art, label: p.label, after: lastNormalId, dur: R.walkSecChaser });
       }
@@ -202,22 +212,25 @@
   function arriveStop(idx) {
     var def = D.STOPS[idx];
     S.stopIdx = idx; S.stopName = def.name; S.stopSub = def.sub || '';
-    S.stopTime = 0; S.doorOpen = false; S.doorAmt = Math.min(S.doorAmt, 0.2);
+    S.stopTime = 0;
+    /* v2: 정류장에 도착하면 버스 문이 자동으로 열린다 (치익—) */
+    S.doorOpen = true; S.doorAmt = Math.max(S.doorAmt, 0.06);
     S.threat = null; S.hollowState = null; S.hollowFace = 0; S.cabinEvent = null;
     S.stopPlan = buildStopPlan(idx);
     S.candidates = []; S.pending = S.stopPlan.items.slice();
+    S.stopHintSpawn = false;
     S.terminal = { state: 'idle', line1: '카드를 대 주세요', line2: '', glitch: 0, flash: 0, holdUntil: 0 };
     S.phase = 'stop';
-    SFX.airBrake(); SFX.setEngine(0.05, 0.04);
-    if (S.stopPlan.hollow) { S.hollowState = { phase: 'idle', t: 0 }; setHint('안개 다리 — 인적이 없다. 그냥 출발해도 될까?'); }
-    else setHint('정차 — 사이드미러를 보고 다가오는 승객을 확인하라');
+    SFX.airBrake(); SFX.setEngine(0.05, 0.04); SFX.doorOpen();
+    if (S.stopPlan.hollow) { S.hollowState = { phase: 'idle', t: 0 }; setHint('안개 다리 — 인적이 없다. 문이 열렸다 — 수상하면 즉시 닫아라'); }
+    else setHint('정류장 도착 — 문 열림! 걸어오는 손님을 확인하세요');
     updateHUD(); updateButtons();
-    feedback(def.name, 'stopname', def.sub || '', 900);
+    feedback(def.name, 'stopname', (def.sub || '') + ' · 문 열림', 950);
   }
 
   function spawnCandidate(it) {
     var c = {
-      id: it.id, kind: it.kind,
+      id: it.id, kind: it.kind, sub: it.sub || null,
       art: it.art || it.disguise,
       frontArt: it.art || it.disguise,
       mirrorArt: null,
@@ -225,16 +238,22 @@
       mirrorKind: it.mirrorKind || null, msg: it.msg || '', label: it.label || '',
       dur: it.dur || R.walkSec,
       p: 0, state: 'approach', walk: 0, lane: 0, alpha: 1, fade: 0,
-      isMonster: false, boardT: 0, after: it.after || null, glitch: 0, _monsterMirror: false
+      isMonster: false, boardT: 0, after: it.after || null, glitch: 0, _monsterMirror: false,
+      transformed: false, mw: null, monsterArt: null, transformP: R.midTransformP, speedMul: 1, jolt: 0
     };
     if (c.kind === 'normal') { c.mirrorArt = c.art; }
     else if (c.kind === 'cardErr') { c.mirrorArt = null; /* 거울에 비치지 않는 흔적 */ c._monsterMirror = false; }
     else if (c.kind === 'mirror') { c.mirrorArt = c.mirrorKind; c.isMonster = true; c._monsterMirror = true; }
-    else if (c.kind === 'chaser') { c.mirrorArt = c.art; c.frontArt = c.art; c.isMonster = true; c._monsterMirror = true; c.p = R.chaserStartP; c.state = 'approach'; c.lane = 0.6; }
-    /* 같은 정류장에서 연달아 오는 승객은 사이드미러 안에서 서로 다른 차선으로 보이게 */
-    var lanePad = [0, -2.4, 2.6, -1.2];
-    var same = S.candidates.filter(function (x) { return x.state === 'approach' || x.state === 'atdoor' || x.state === 'waiting'; }).length;
-    if (c.lane == null || c.lane === 0) c.lane = lanePad[same % lanePad.length];
+    else if (c.kind === 'midwalk') {
+      var mw = D.MIDWALK[it.sub] || D.MIDWALK.splitFace;
+      c.mw = mw; c.monsterArt = mw.art;
+      c.mirrorArt = c.disguise; /* 변이 전까지는 거울에도 평범한 사람 */
+      c.transformP = R.midTransformP;
+    }
+    else if (c.kind === 'chaser') { c.mirrorArt = c.art; c.frontArt = c.art; c.isMonster = true; c._monsterMirror = true; c.p = R.chaserStartP; c.state = 'approach'; c.lane = 0; }
+    /* 같은 정류장에서 연달아 오는 승객은 사이드미러·앞유리에서 서로 다른 자리로 — 절대 겹치지 않게 */
+    var lanePad = [0, -1, -2, -1.5];
+    if (c.kind !== 'chaser') c.lane = lanePad[S.candidates.length % lanePad.length];
     S.candidates.push(c);
     return c;
   }
@@ -271,16 +290,28 @@
       if (it.kind === 'chaser') continue; /* 앞 승객 탑승 후 등장 */
       if (S.stopTime >= (it.delay || 0)) {
         S.pending.splice(i, 1);
-        spawnCandidate(it);
+        var nc = spawnCandidate(it);
+        if (!S.stopHintSpawn && !(S.stopPlan && S.stopPlan.hollow) && nc.kind !== 'midwalk') {
+          S.stopHintSpawn = true;
+          setHint('걸어오는 손님 — 수상하면 즉시 문 닫기!');
+        }
       }
     }
 
     /* 다가오는 승객 이동 */
     for (var j = 0; j < S.candidates.length; j++) {
       var c = S.candidates[j];
+      if (c.jolt > 0) c.jolt = Math.max(0, c.jolt - dt);
       if (c.state === 'approach') {
-        c.p += dt / c.dur;
-        c.walk += dt * (c.kind === 'chaser' ? 11 : c.kind === 'cardErr' ? 6.2 : 6.6);
+        var mul = c.speedMul == null ? 1 : c.speedMul;
+        c.p += dt / c.dur * mul;
+        var ws = c.kind === 'chaser' ? 11 : (c.kind === 'midwalk' && c.transformed) ? (c.sub === 'longRush' ? 15 : 8.6) : c.kind === 'cardErr' ? 6.2 : 6.6;
+        c.walk += dt * ws * (mul <= 0 ? 0.25 : 1);
+        if (c.kind === 'midwalk' && !c.transformed && c.p >= c.transformP) {
+          c.p = c.transformP;
+          midTransform(c);
+          if (c.state !== 'approach') continue;
+        }
         if (c.p >= 1) { c.p = 1; arriveAtDoor(c); }
       } else if (c.state === 'boarding') {
         c.boardT -= dt;
@@ -318,8 +349,12 @@
       if (S.doorOpen) { c.state = 'threat'; startCardThreat(c); }
       else { c.state = 'waiting'; SFX.knock(); setHint('승객이 문 앞에서 기다린다 — 문 열기!'); }
     } else if (c.kind === 'mirror') {
-      if (!S.doorOpen) { blockCandidate(c, '거울 반사 차단', '사이드미러를 봤다 — 문을 열지 않았다', true); }
+      if (!S.doorOpen) { blockCandidate(c, '거울 반사 차단', '문을 닫아 괴물을 차 밖에 두었다', true); }
       else { c.state = 'threat'; failMirror(c); }
+    } else if (c.kind === 'midwalk') {
+      if (!S.doorOpen) { blockCandidate(c, '차단 성공!', '문이 닫혀 있어 못 들어온다', true); }
+      else if (c.transformed) { c.state = 'threat'; failMidwalk(c); }
+      else { c.state = 'approach'; c.p = Math.max(0, c.transformP - 0.02); }
     } else if (c.kind === 'chaser') {
       if (!S.doorOpen) { blockCandidate(c, '추격자 차단', '문을 닫아 검은 형체를 차 밖에 두었다', true); }
       else { c.state = 'threat'; failChaser(c); }
@@ -340,7 +375,7 @@
     setTerminal('ok', '삑! 승차입니다', '', 1.25);
     SFX.beepOk();
     feedback('삑! 승차입니다', 'ok', '구출 ' + S.rescued + '명', 900);
-    setHint('탑승 완료 — 다음 승객을 기다리거나, 출발하세요');
+    setHint('탑승 완료 — 다음 손님을 확인하거나, 출발하세요');
     /* 같은 정류장의 연결 추격자 등장 */
     for (var i = S.pending.length - 1; i >= 0; i--) {
       if (S.pending[i].kind === 'chaser' && S.pending[i].after === c.id) {
@@ -362,10 +397,10 @@
     c.state = 'threat';
     c.frontArt = c.reveal; c.isMonster = true; c.glitch = 1;
     S.threat = { active: true, type: 'card', cand: c, remain: R.cardThreatSec, max: R.cardThreatSec };
-    S.terminal = { state: 'err', line1: '삐—이—', line2: c.msg || '사람이 아닙니다', glitch: 1, flash: 1, holdUntil: S.clock + 1.6 };
+    S.terminal = { state: 'err', line1: '삐—이—', line2: c.msg || '사람이 아닙니다', glitch: 1, flash: 1, holdUntil: S.clock + 2.4 };
     SFX.beepErr(); SFX.glitch(); S.shake = 0.8;
-    feedback('삐—이—', 'block', c.msg || '사람이 아닙니다', 1050);
-    setHint('⚠ 단말기 빨간불! 문 닫고 출발!');
+    feedback('삐—이—', 'block', c.msg || '사람이 아닙니다', 1150);
+    setHint('⚠ 단말기 빨간불! 즉시 문 닫기!');
     updateButtons();
   }
 
@@ -373,12 +408,48 @@
   function failMirror(c) {
     setTerminal('err', '삐—이—', '거울을 봤어야 했다', 2.0);
     feedback('거울 속 모습이 진짜였다', 'block', '사이드미러를 확인하라', 1100);
+    c.state = 'done'; c.alpha = 0;
     hitMental('mirror', c.mirrorKind || 'bentNeck', '위장 승객이 문을 열고 들어왔다 — 정신력 -1');
   }
   function failChaser(c) {
     setTerminal('err', '삐—이—', '따라 들어왔다', 2.0);
     feedback('검은 형체가 문을 열고 들어왔다', 'block', '탑승 직후 바로 문 닫기!', 1100);
+    c.state = 'done'; c.alpha = 0;
     hitMental('chaser', c.art || 'blackChaser', '추격자를 놓쳤다 — 정신력 -1');
+  }
+
+  /* 도중 돌변 — 평범하게 걸어오던 승객이 중경에서 갑자기 변한다 */
+  var JS_OF_ART = { splitFace: 'redEyes', bentNeck: 'bentNeck', longArms: 'longArms', invert: 'noFace', noFace: 'noFace', longNeck: 'longNeck', redEyes: 'redEyes', blackChaser: 'blackChaser', wet: 'wet' };
+  function midTransform(c) {
+    var mw = c.mw || D.MIDWALK.splitFace;
+    c.transformed = true;
+    c.frontArt = mw.art; c.mirrorArt = mw.art; c.isMonster = true;
+    c.jolt = 0.45;
+    S.shake = Math.max(S.shake, 0.85);
+    if (mw.sound && SFX[mw.sound]) SFX[mw.sound](); else SFX.glitch();
+    SFX.heart();
+    feedback(mw.text, 'block', mw.sub, 1150);
+    if (S.doorOpen && !S.threat && !S.jumpscare) {
+      c.state = 'threat';
+      S.threat = { active: true, type: 'midwalk', cand: c, remain: R.midThreatSec, max: R.midThreatSec, mw: mw };
+      /* '팔 늘어남'은 그대로 달려오고, 나머지는 멈춰 서서 노려보다 문이 닫히면 막힌다 */
+      c.speedMul = mw.freeze ? 0 : (mw.speedMul || 1);
+      setHint('⚠ ' + mw.name + '! ' + (mw.freeze ? '즉시 문 닫기!' : '달려온다 — 문 닫아!'));
+    } else if (!S.doorOpen) {
+      c.speedMul = mw.speedMul || 1;
+      setHint('⚠ ' + mw.name + '! 문은 닫혀 있다 — 문 앞에서 막아선다');
+    } else {
+      c.speedMul = mw.speedMul || 1;
+      setHint('⚠ ' + mw.name + '! 문 닫고 출발!');
+    }
+    updateButtons();
+  }
+  function failMidwalk(c) {
+    if (S.threat && S.threat.type === 'midwalk' && S.threat.cand === c) S.threat = null;
+    c.state = 'done'; c.alpha = 0;
+    setTerminal('err', '삐—이—', '변이를 막지 못했다', 2.0);
+    feedback(c.mw ? c.mw.text : '변이 승객이 들어왔다', 'block', '변이를 보면 즉시 문 닫기!', 1100);
+    hitMental('midwalk', JS_OF_ART[c.monsterArt] || 'noFace', '변이 승객을 막지 못했다 — 정신력 -1');
   }
   function startHollowThreat() {
     var hs = S.hollowState; if (!hs) return;
@@ -425,9 +496,10 @@
     c.state = 'blocked'; c.fade = 0;
     if (credit) {
       S.blocked++; S.score += 120;
-      setTerminal('block', '차단 완료', '출발하세요', 1.7);
+      setTerminal('block', '차단 완료', '출발하세요', 1.9);
       SFX.success();
-      feedback(main, 'ok', sub, 1000);
+      feedback(main, 'ok', sub, 1050);
+      if (!S.threat) setHint('차단 완료 — 바로 출발하세요');
     }
     updateHUD(); updateButtons();
   }
@@ -437,7 +509,7 @@
     if (S.phase !== 'stop' || S.doorOpen || S.jumpscare) return;
     SFX.click(); SFX.doorOpen();
     S.doorOpen = true;
-    setHint('문이 열렸다 — 승객을 기다리는 중');
+    setHint('문이 다시 열렸다 — 승객을 맞이한다');
     /* 문 앞에서 기다리던 승객들 처리 */
     var waiting = S.candidates.filter(function (c) { return c.state === 'waiting'; }).sort(function (a, b) { return a.id < b.id ? -1 : 1; });
     for (var i = 0; i < waiting.length; i++) {
@@ -458,10 +530,22 @@
     if (S.phase !== 'stop' || !S.doorOpen || S.jumpscare) return;
     SFX.click(); SFX.doorClose();
     S.doorOpen = false;
-    /* 위협 차단 처리 */
-    if (S.threat && S.threat.active) resolveThreatBlock();
-    else setHint('문 닫힘 — 출발할 수 있다');
-    /* 아직 문 앞(approach)에 있는 거울 괴물·추격자는 다음 도착 때 차단된다 */
+    var got = false;
+    /* 위협 카운트다운 중이면 문 닫는 순간 차단 성공 */
+    if (S.threat && S.threat.active) { resolveThreatBlock(); got = true; }
+    /* 문이 닫히는 순간 문 밖에 있던 괴물·추격자·변이 승객은 차 밖에 막힌다 */
+    var outside = S.candidates.slice();
+    for (var i = 0; i < outside.length; i++) {
+      var c = outside[i];
+      if (c.state !== 'approach') continue;
+      if (c.kind === 'chaser') { blockCandidate(c, '추격자 차단!', '문을 닫아 검은 형체를 차 밖에 두었다', true); got = true; }
+      else if (c.kind === 'mirror') { blockCandidate(c, '거울 반사 차단!', '문을 닫아 괴물을 차 밖에 두었다', true); got = true; }
+      else if (c.kind === 'midwalk' && c.transformed) { blockCandidate(c, '쾅! 차단 성공!', '문을 닫아 변이 승객을 막았다', true); got = true; }
+    }
+    /* 탑승 중이던 정상 승객은 마무리 */
+    S.candidates.forEach(function (c) { if (c.state === 'boarding') finishBoard(c); });
+    if (got) { S.shake = Math.max(S.shake, 1); SFX.doorSlam(); }
+    else setHint('문 닫힘 — 승객을 살핀 뒤 출발할 수 있다');
     updateButtons();
   }
 
@@ -469,7 +553,9 @@
     var th = S.threat; if (!th) return;
     S.threat = null;
     if (th.type === 'card' && th.cand) {
-      blockCandidate(th.cand, '차단 성공!', '문을 닫아 승객을 막았다', true);
+      blockCandidate(th.cand, '쾅! 차단 성공', '문을 닫아 승객을 막았다 — 출발하세요', true);
+    } else if (th.type === 'midwalk' && th.cand) {
+      blockCandidate(th.cand, '쾅! 차단 성공', '문을 닫아 변이 승객을 막았다 — 출발하세요', true);
     } else if (th.type === 'hollow') {
       S.blocked++; S.score += 120;
       setTerminal('block', '차단 완료', '', 1.7);
@@ -492,6 +578,8 @@
       if (S.hollowState) S.hollowState.phase = 'fail';
       setTerminal('err', '유리창 얼굴', '', 1.8);
       hitMental('hollow', 'windowFace', '유리창 얼굴을 마주했다 — 정신력 -1');
+    } else if (th.type === 'midwalk' && th.cand) {
+      failMidwalk(th.cand);
     }
     updateButtons();
   }
@@ -503,15 +591,15 @@
     if (S.doorOpen) {
       SFX.doorClose();
       S.doorOpen = false;
-      if (S.threat && S.threat.active) resolveThreatBlock();
+      if (S.threat && S.threat.active) { resolveThreatBlock(); SFX.doorSlam(); S.shake = 1; }
     }
     /* 탑승 중인 정상 승객은 마무리 */
     S.candidates.forEach(function (c) { if (c.state === 'boarding') finishBoard(c); });
 
-    /* 문 밖에 남은 괴물·추격자는 차단 인정 (문을 닫고 떠났으므로) */
+    /* 문 밖에 남은 괴물·추격자·변이 승객은 차단 인정 (문을 닫고 떠났으므로) */
     var credited = false;
     S.candidates.forEach(function (c) {
-      if ((c.kind === 'chaser' || c.kind === 'mirror') && c.state === 'approach') {
+      if ((c.kind === 'chaser' || c.kind === 'mirror' || (c.kind === 'midwalk' && c.transformed)) && c.state === 'approach') {
         c.state = 'blocked'; c.fade = 0; c.isCredited = true; credited = true;
       }
     });
@@ -631,7 +719,7 @@
   function calcResult(success) {
     var grade = 'C', stars = 1;
     if (success) {
-      if (S.rescued >= 15 && S.blocked >= 7 && S.mental >= R.mentalMax && S.missed === 0) { grade = 'S'; stars = 3; }
+      if (S.rescued >= 15 && S.blocked >= 10 && S.mental >= R.mentalMax && S.missed === 0) { grade = 'S'; stars = 3; }
       else if (S.rescued >= 14 && S.missed === 0) { grade = 'A'; stars = 3; }
       else if (S.rescued >= 11) { grade = 'B'; stars = 2; }
       else { grade = 'C'; stars = 1; }
@@ -671,7 +759,7 @@
     el.endStars.innerHTML = st;
     el.endStats.innerHTML =
       stat('구출 승객', S.rescued + '명', '목표 ' + R.minRescued + '명') +
-      stat('차단', S.blocked + '건', '교통카드·거울·추격자·유리창') +
+      stat('차단', S.blocked + '건', '단말기·거울·추격자·변이·유리창') +
       stat('차내 하차', S.cabinSaved + '건', '룸미러 변장') +
       stat('놓친 승객', S.missed + '건', '민원 ' + S.missed + '/3') +
       stat('정신력', S.mental + ' / ' + R.mentalMax, '') +
@@ -748,7 +836,10 @@
       return {
         id: c.id, kind: c.kind, state: c.state, p: c.p, lane: c.lane || 0,
         frontArt: c.state === 'threat' && c.kind === 'cardErr' ? c.reveal : c.frontArt,
-        mirrorArt: c.mirrorArt, isMonster: c.isMonster, alpha: c.alpha, fade: c.fade, walk: c.walk
+        mirrorArt: c.mirrorArt, isMonster: c.isMonster, alpha: c.alpha, fade: c.fade, walk: c.walk,
+        sub: c.sub || null, transformed: !!c.transformed, jolt: c.jolt || 0,
+        base: (c.kind === 'cardErr' && c.state === 'threat') ? c.disguise : (c.kind === 'midwalk' && c.transformed ? c.disguise : null),
+        lean: (c.kind === 'midwalk' && c.transformed && c.sub === 'longRush') ? 0.16 : 0
       };
     });
     return {
@@ -837,10 +928,10 @@
         mental: S.mental, rescued: S.rescued, blocked: S.blocked, cabinSaved: S.cabinSaved, missed: S.missed, score: S.score,
         elapsed: +S.elapsed.toFixed(1),
         candidates: S.candidates.map(function (c) {
-          return { id: c.id, kind: c.kind, state: c.state, p: +c.p.toFixed(3), frontArt: c.frontArt, mirrorArt: c.mirrorArt, reveal: c.reveal, msg: c.msg, isMonster: c.isMonster, lane: c.lane };
+          return { id: c.id, kind: c.kind, sub: c.sub || null, state: c.state, p: +c.p.toFixed(3), frontArt: c.frontArt, mirrorArt: c.mirrorArt, reveal: c.reveal, msg: c.msg, isMonster: c.isMonster, lane: c.lane, transformed: !!c.transformed, speedMul: c.speedMul };
         }),
         pending: S.pending.map(function (p) { return { kind: p.kind, delay: p.delay || 0 }; }),
-        threat: S.threat ? { type: S.threat.type, remain: +S.threat.remain.toFixed(2), max: S.threat.max, msg: S.threat.cand ? S.threat.cand.msg : '' } : null,
+        threat: S.threat ? { type: S.threat.type, remain: +S.threat.remain.toFixed(2), max: S.threat.max, msg: S.threat.cand ? S.threat.cand.msg : '', sub: (S.threat.mw && S.threat.mw.id) || null } : null,
         terminal: { state: S.terminal.state, line1: S.terminal.line1, line2: S.terminal.line2, glitch: +S.terminal.glitch.toFixed(2) },
         cabin: S.cabinEvent ? { armed: S.cabinEvent.armed, active: S.cabinEvent.active, done: S.cabinEvent.done, remain: +S.cabinEvent.remain.toFixed(2), max: S.cabinEvent.max, targetId: S.cabinEvent.targetId, kind: S.cabinEvent.kind } : null,
         hollow: S.hollowState ? { phase: S.hollowState.phase, face: +S.hollowFace.toFixed(2) } : null,
