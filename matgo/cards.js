@@ -21,9 +21,10 @@
     1: '#eef6e6', 2: '#fdeff2', 3: '#fff0f5', 4: '#f3eefc', 5: '#eaf4fd', 6: '#fdeef4',
     7: '#fdece8', 8: '#eef2f8', 9: '#fffbe3', 10: '#fff1e4', 11: '#f4f0fb', 12: '#e8f5f0', 0: '#fff4d6'
   };
+  /* 월 숫자 배지 색 — 흰 바탕 위에서 또렷이 읽히도록 어둡고 진한 색만 씁니다 */
   var MONTH_ACCENT = {
-    1: '#2e7d32', 2: '#d81b60', 3: '#e91e63', 4: '#6a3fb5', 5: '#1e6fd9', 6: '#c2185b',
-    7: '#d84315', 8: '#37474f', 9: '#e6a100', 10: '#e65100', 11: '#5e35b1', 12: '#00796b', 0: '#b8860b'
+    1: '#1b6b3a', 2: '#b0124a', 3: '#c2185b', 4: '#5b3aa8', 5: '#1258c4', 6: '#b0124a',
+    7: '#b83a12', 8: '#263840', 9: '#8a5a00', 10: '#b8420f', 11: '#4a2fa0', 12: '#00695c', 0: '#8a5a00'
   };
 
   /* 카드 그림 파일 지도 — id → { file, month, source }
@@ -198,46 +199,73 @@
     if (c.kind === 'bonus') return '보너스';
     return '';
   }
+  /* 족보 칩 바탕 — 흰 글씨가 또렷이 보이도록 진한 색 + 흰 테두리 */
   function kindFill(c) {
-    if (c.kind === 'gwang' || c.kind === 'bonus') return '#b8860b';
-    if (c.kind === 'yeolkkeut' || c.kind === 'gujin') return '#1565c0';
-    if (c.kind === 'tti') return c.band === 'cheongdan' ? '#1565c0' : '#c62828';
-    if (c.kind === 'pi') return c.ssang ? '#c62828' : '#6d5a45';
-    return '#6d5a45';
+    if (c.kind === 'gwang' || c.kind === 'bonus') return '#8a5a00';
+    if (c.kind === 'yeolkkeut' || c.kind === 'gujin') return '#0d47a1';
+    if (c.kind === 'tti') return c.band === 'cheongdan' ? '#0d47a1' : '#b0122a';
+    if (c.kind === 'pi') return c.ssang ? '#b0122a' : '#4a3f2f';
+    return '#4a3f2f';
   }
   function chipWidth(label) {
     var w = 0;
-    for (var i = 0; i < label.length; i++) w += (label.charAt(i) === '·' ? 5.4 : 10.4);
-    return Math.min(78, Math.max(30, w + 10));
+    for (var i = 0; i < label.length; i++) w += (label.charAt(i) === '·' ? 7 : 14.2);
+    return Math.min(95, Math.max(46, w + 18));
+  }
+  var SVG_FONT = "'Pretendard','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif";
+  var VB_W = 103.2, VB_H = 168.2;
+
+  /* ------------------------------------------------------------ 보조 표시(월 배지 + 족보 칩) 마크업
+     · 어르신이 먼저 보는 숫자·등급 표시입니다: 큰 원 + 굵은 테두리 + 큰 글씨
+     · 이 표시는 아래에서 그림 한 장(데이터 URI 이미지)으로 묶어 <img>로 얹습니다 */
+  function badgeMarkup(c) {
+    var accent = MONTH_ACCENT[c.month] || '#8a5a00';
+    var out = '';
+    if (c.kind === 'bonus') {
+      out += '<circle class="m-badge m-star" cx="21" cy="21" r="16.5" fill="#f6b23c" stroke="#8a5a00" stroke-width="2.6"/>';
+      out += '<text class="m-star-t" x="21" y="28" text-anchor="middle" font-size="19" font-weight="900" fill="#ffffff">★</text>';
+    } else {
+      out += '<circle class="m-badge" cx="21" cy="21" r="17.5" fill="#ffffff" stroke="' + accent + '" stroke-width="3.4"/>';
+      out += '<text class="m-num" x="21" y="29.4" text-anchor="middle" font-size="25" font-weight="900" fill="' + accent + '" font-family="' + SVG_FONT + '">' + c.month + '</text>';
+    }
+    var label = kindLabel(c);
+    var cw = chipWidth(label);
+    var chipY = 132.5, chipH = 22;
+    out += '<rect class="kind-chip" x="' + (VB_W / 2 - cw / 2).toFixed(1) + '" y="' + chipY + '" width="' + cw.toFixed(1) + '" height="' + chipH + '" rx="' + (chipH / 2).toFixed(1) + '" fill="' + kindFill(c) + '" stroke="#ffffff" stroke-width="1.6"/>';
+    out += '<text class="kind-chip-t" x="' + (VB_W / 2).toFixed(1) + '" y="' + (chipY + 15.8).toFixed(1) + '" text-anchor="middle" font-size="13.2" font-weight="900" fill="#ffffff" font-family="' + SVG_FONT + '">' + label + '</text>';
+    return out;
+  }
+
+  /* 작은 SVG 문자열 → 데이터 URI (btoa는 한글을 못 담아 UTF-8로 먼저 바꿈) */
+  function svgDataUri(svg) {
+    try { return 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svg))); }
+    catch (e) { return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); }
   }
 
   /* ------------------------------------------------------------ 카드 SVG (그림 파일 + 보조 표시) */
-  var VB_W = 103.2, VB_H = 168.2;
   function cardSvg(id) {
     var c = CARD_MAP[id];
     if (!c) return '';
     var art = CARD_ART[id];
-    var accent = MONTH_ACCENT[c.month] || '#a1662f';
     var out = '<svg class="h-card-svg" viewBox="0 0 ' + VB_W + ' ' + VB_H + '" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" role="img" aria-label="' + c.name + '">';
     out += '<image class="h-art" href="' + art.file + '" xlink:href="' + art.file + '" x="0" y="0" width="' + VB_W + '" height="' + VB_H + '" preserveAspectRatio="none"/>';
-
-    // 위쪽 왼쪽 배지 — 월 숫자(보너스는 별)
-    if (c.kind === 'bonus') {
-      out += '<circle class="m-badge m-star" cx="17" cy="17" r="13.5" fill="#f6b23c" stroke="#b8860b" stroke-width="2"/>';
-      out += '<text class="m-star-t" x="17" y="22.4" text-anchor="middle" font-size="15" font-weight="900" fill="#fff">★</text>';
-    } else {
-      out += '<circle class="m-badge" cx="17" cy="17" r="15" fill="#ffffff" stroke="' + accent + '" stroke-width="2.2"/>';
-      out += '<text class="m-num" x="17" y="23.6" text-anchor="middle" font-size="19.5" font-weight="900" fill="' + accent + '" font-family="sans-serif">' + c.month + '</text>';
-    }
-
-    // 아래쪽 족보 힌트 칩
-    var label = kindLabel(c);
-    var cw = chipWidth(label);
-    out += '<rect class="kind-chip" x="' + (VB_W / 2 - cw / 2).toFixed(1) + '" y="139" width="' + cw.toFixed(1) + '" height="17" rx="8.5" fill="' + kindFill(c) + '" stroke="#fff" stroke-width="0.9" stroke-opacity=".75"/>';
-    out += '<text class="kind-chip-t" x="' + (VB_W / 2).toFixed(1) + '" y="151" text-anchor="middle" font-size="10.2" font-weight="900" fill="#fff" font-family="\'Pretendard\',\'Apple SD Gothic Neo\',\'Malgun Gothic\',\'Noto Sans KR\',sans-serif">' + label + '</text>';
-
+    out += badgeMarkup(c);
     out += '</svg>';
     return out;
+  }
+
+  /* 보조 표시만 따로 — 투명한 카드 크기 SVG 한 장으로 묶어 <img>로 얹습니다.
+     (삼성 인터넷 강제 다크 모드는 인라인 SVG를 글자처럼 뒤집지만, <img> 그림은 건드리지 않습니다) */
+  var overlayCache = {};
+  function cardOverlaySvg(id) {
+    var c = CARD_MAP[id];
+    if (!c) return '';
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="' + VB_W + '" height="' + VB_H + '" viewBox="0 0 ' + VB_W + ' ' + VB_H + '">' + badgeMarkup(c) + '</svg>';
+  }
+  function cardOverlayUri(id) {
+    if (!CARD_MAP[id]) return '';
+    if (!overlayCache[id]) overlayCache[id] = svgDataUri(cardOverlaySvg(id));
+    return overlayCache[id];
   }
 
   function cardBackSvg() {
@@ -249,6 +277,11 @@
       '<text x="51.6" y="91" text-anchor="middle" font-size="18" font-weight="900" fill="#fff0c9">花</text>' +
       '</svg>';
   }
+  var backUriCache = null;
+  function cardBackUri() {
+    if (!backUriCache) backUriCache = svgDataUri(cardBackSvg());
+    return backUriCache;
+  }
 
   return {
     MONTH_NAMES: MONTH_NAMES,
@@ -259,6 +292,9 @@
     CARD_MAP: CARD_MAP,
     DECK_IDS: DECK_IDS,
     cardSvg: cardSvg,
-    cardBackSvg: cardBackSvg
+    cardOverlaySvg: cardOverlaySvg,
+    cardOverlayUri: cardOverlayUri,
+    cardBackSvg: cardBackSvg,
+    cardBackUri: cardBackUri
   };
 });

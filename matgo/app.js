@@ -421,26 +421,35 @@
     syncBgm(0.25);
   }
 
-  /* ------------------------------------------------------------ 카드 HTML */
+  /* ------------------------------------------------------------ 카드 HTML
+     · 패 그림은 <img> 그림으로 그립니다(인라인 SVG 아님). 삼성 인터넷·크롬 강제 다크 모드는 인라인 SVG를
+       글자처럼 뒤집지만 <img> 그림은 그대로 두어, 어느 폰에서도 패가 새하얗고 선명하게 보입니다.
+     · 월 숫자·족보 칩 보조 표시도 작은 그림 한 장(데이터 URI)으로 얹습니다. */
+  function cardArtHtml(id) {
+    var art = Cards.CARD_ART[id];
+    if (!art) return '';
+    return '<img class="card-img" src="' + art.file + '" alt="" draggable="false">'
+      + '<img class="card-ov" src="' + Cards.cardOverlayUri(id) + '" alt="" draggable="false">';
+  }
   function cardHtml(id, extraClass, attrs) {
     var c = Cards.CARD_MAP[id];
     if (!c) return '';
-    return '<div class="card ' + (extraClass || '') + '" data-card="' + id + '" role="img" aria-label="' + c.name + '"' + (attrs || '') + '>' + Cards.cardSvg(id) + '</div>';
+    return '<div class="card ' + (extraClass || '') + '" data-card="' + id + '" role="img" aria-label="' + c.name + '"' + (attrs || '') + '>' + cardArtHtml(id) + '</div>';
   }
   function backHtml() {
-    return '<div class="card is-back" aria-hidden="true">' + Cards.cardBackSvg() + '</div>';
+    return '<div class="card is-back" aria-hidden="true"><img class="card-img" src="' + Cards.cardBackUri() + '" alt="" draggable="false"></div>';
   }
 
   // 50장 그림 미리 받아 두기 — 판이 열리자마자 카드가 빈칸 없이 바로 보이게
   var preloaded = {};
   function preloadCards() {
     if (typeof Image === 'undefined' || !Cards.CARD_ART) return;
+    if (!preloaded.__back) { var bk = new Image(); bk.src = Cards.cardBackUri(); preloaded.__back = bk; }
     Cards.CARDS.forEach(function (c) {
       var art = Cards.CARD_ART[c.id];
-      if (!art || preloaded[c.id]) return;
-      var im = new Image();
-      im.src = art.file;
-      preloaded[c.id] = im;
+      if (!art) return;
+      if (!preloaded[c.id]) { var im = new Image(); im.src = art.file; preloaded[c.id] = im; }
+      if (!preloaded['ov_' + c.id]) { var ov = new Image(); ov.src = Cards.cardOverlayUri(c.id); preloaded['ov_' + c.id] = ov; }
     });
   }
 
@@ -453,17 +462,17 @@
       var ids = (captured && captured[group]) || [];
       if (ids.length) groups.push([group, ids]);
     });
-    // 한 줄에 다 보이도록: 폰에서는 종류가 4가지면 미니 패를 줄여 보여 줍니다
+    // 한 줄에 다 보이도록: 폰에서 먹은 패는 종류마다 작은 그림 1~3장 + 남은 수(+n)로 보여 줍니다
     var vw = window.innerWidth || 390;
     var compact = !!opts.compact;
-    var maxShow = compact ? 0 : (vw >= 900 ? 6 : (groups.length >= 4 ? (vw >= 380 ? 2 : 1) : (vw >= 360 ? 3 : 2)));
+    var maxShow = compact ? 0 : (vw >= 900 ? 8 : (groups.length >= 4 ? (vw >= 380 ? 2 : 1) : (vw >= 360 ? 3 : 2)));
     groups.forEach(function (pair) {
       var group = pair[0], ids = pair[1];
       var shown = maxShow > 0 ? ids.slice(0, maxShow).map(function (id) { return cardHtml(id, 'mini'); }).join('') : '';
       var more = maxShow > 0 && ids.length > maxShow ? '<span class="pile-more">+' + (ids.length - maxShow) + '</span>' : '';
-      html += '<div class="pile"><span class="pile-k">' + PILE_LABELS[group] + ' ' + ids.length + '</span>' + (shown ? '<span class="pile-cards">' + shown + more + '</span>' : '') + '</div>';
+      html += '<div class="pile" data-group="' + group + '"><span class="pile-k">' + PILE_LABELS[group] + ' ' + ids.length + '</span>' + (shown ? '<span class="pile-cards">' + shown + more + '</span>' : '') + '</div>';
     });
-    if (!groups.length) html = '<span class="pile-empty">아직 먹은 패가 없어요</span>';
+    if (!groups.length) html = '<span class="pile-empty">' + (opts.emptyShort ? '아직 없어요' : '아직 먹은 패가 없어요') + '</span>';
     if (el._capSig !== html) { el._capSig = html; el.innerHTML = html; }
     el.classList.toggle('is-compact', compact);
   }
@@ -480,7 +489,7 @@
     for (var m = 1; m <= 12; m++) html += '<div class="slot" data-month="' + m + '" data-count="0"><span class="slot-ghost" aria-hidden="true">' + m + '</span></div>';
     html += '<div class="deck-pile" id="deckPile" aria-hidden="true">'
       + '<i class="deck-layer"></i><i class="deck-layer"></i><i class="deck-layer"></i><i class="deck-layer"></i>'
-      + '<div class="deck-top" id="deckTop">' + Cards.cardBackSvg() + '</div>'
+      + '<div class="deck-top" id="deckTop"><img class="card-img" src="' + Cards.cardBackUri() + '" alt="" draggable="false"></div>'
       + '<span class="deck-count" id="deckPileCount">0</span></div>';
     grid.innerHTML = html;
     app.slotEls = {};
@@ -498,7 +507,7 @@
     if (innerW < 40 || innerH < 40) return;
     var cg = vw >= 900 ? 8 : 4;
     var rg = vw >= 900 ? 8 : 4;
-    var maxFw = vw >= 900 ? 104 : (vw >= 600 ? 92 : 78);
+    var maxFw = vw >= 900 ? 132 : (vw >= 600 ? 96 : 78);
     var ratio = FLOOR_CARD_RATIO;
     var best = null;
     [{ cols: 6, rows: 2 }, { cols: 4, rows: 3 }].forEach(function (c) {
@@ -816,14 +825,24 @@
     renderFloor(floorIds);
     var playable = canPlayNow(view);
 
-    // 상대 손패(뒤집힌 패 수만큼)
+    // 상대 손패(뒤집힌 패 수만큼) — 부채처럼 살짝 겹쳐 놓고 “10장” 숫자를 크게 함께 보여 줍니다
     var backs = '';
     for (var i = 0; i < view.opponent_hand_count; i++) backs += backHtml();
+    var oppHandHtml = backs ? (backs + '<span class="opp-hand-n">' + view.opponent_hand_count + '장</span>') : '<span class="pile-empty">손에 패가 없어요</span>';
     var oppHandEl = $('oppHand');
-    if (oppHandEl._sig !== backs) { oppHandEl._sig = backs; oppHandEl.innerHTML = backs || '<span class="pile-empty">손에 패가 없어요</span>'; }
+    if (oppHandEl._sig !== oppHandHtml) { oppHandEl._sig = oppHandHtml; oppHandEl.innerHTML = oppHandHtml; }
 
-    // 먹은 패 (상대 것은 폰에서 글자 칩만 간단히 — 한 줄 고정)
-    renderCaptured($('oppCaptured'), captured[String(nm.other)], { compact: (window.innerWidth || 390) < 600 });
+    // 상대가 방금 낸 패 — 가장 마지막에 낸 패가 상대의 것이면 그 패를 상대 영역에 또렷이 보여 줍니다
+    var oppLastId = lastOppPlayedCard(view);
+    var oppLastEl = $('oppLast');
+    if (oppLastEl) {
+      var oppLastHtml = oppLastId ? ('<span class="opp-last-k">방금 낸 패</span>' + cardHtml(oppLastId, 'last-card')) : '';
+      if (oppLastEl._sig !== oppLastHtml) { oppLastEl._sig = oppLastHtml; oppLastEl.innerHTML = oppLastHtml; }
+      oppLastEl.classList.toggle('is-hidden', !oppLastId);
+    }
+
+    // 먹은 패 — 상대 것도 폰에서 종류별 작은 패 그림과 함께 보여 줍니다
+    renderCaptured($('oppCaptured'), captured[String(nm.other)], { emptyShort: true });
     renderCaptured($('myCaptured'), captured[String(nm.you)]);
 
     // 내 손패
@@ -906,6 +925,21 @@
 
   function escapeHtml(s) {
     return String(s).replace(/[&<>"']/g, function (ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]; });
+  }
+
+  /* 상대가 방금 낸 패 — 이벤트 기록의 마지막 '패 내기'가 상대 차례면 그 패. 내가 패를 내면 사라집니다 */
+  function lastOppPlayedCard(view) {
+    var evs = (view && view.events) || [];
+    for (var i = evs.length - 1; i >= 0; i--) {
+      var ev = evs[i];
+      if (!ev) continue;
+      if (ev.type === 'play') {
+        if (Number(ev.player) !== Number(view.you) && ev.card && Cards.CARD_MAP[ev.card]) return ev.card;
+        return null;
+      }
+      if (ev.type === 'bomb' || ev.type === 'go' || ev.type === 'stop') return null;
+    }
+    return null;
   }
 
   function scoreLinesHtml(score) {
@@ -1117,7 +1151,7 @@
     el.style.top = (from.top - oy) + 'px';
     el.style.width = from.width + 'px';
     el.style.height = from.height + 'px';
-    el.innerHTML = '<div class="fly-inner"><div class="fly-face fly-front">' + Cards.cardSvg(cardId) + '</div><div class="fly-face fly-back">' + Cards.cardBackSvg() + '</div></div>';
+    el.innerHTML = '<div class="fly-inner"><div class="fly-face fly-front">' + cardArtHtml(cardId) + '</div><div class="fly-face fly-back"><img class="card-img" src="' + Cards.cardBackUri() + '" alt="" draggable="false"></div></div>';
     var inner = el.querySelector('.fly-inner');
     if (opts && opts.flip) inner.style.transform = 'rotateY(180deg)';
     layer.appendChild(el);
@@ -1930,9 +1964,9 @@
     loadSounds();
 
     // 홈 히어로 카드 장식
-    $('heroCard1').innerHTML = Cards.cardSvg('hw01_gwang');
-    $('heroCard2').innerHTML = Cards.cardSvg('hw03_hongdan');
-    $('heroCard3').innerHTML = Cards.cardSvg('hw08_yeol');
+    $('heroCard1').innerHTML = cardArtHtml('hw01_gwang');
+    $('heroCard2').innerHTML = cardArtHtml('hw03_hongdan');
+    $('heroCard3').innerHTML = cardArtHtml('hw08_yeol');
 
     // AI 난이도
     function syncLevelUI() {
@@ -2152,7 +2186,7 @@
   else bindEvents();
 
   // 첫 화면이 뜨고 잠시 뒤 카드 그림 50장을 미리 받아 둡니다(다음 그림·먹은 패 미리보기까지 빈칸 없이).
-  function schedulePreload() { setTimeout(preloadCards, 300); }
+  function schedulePreload() { preloadCards(); }
   if (document.readyState === 'complete') schedulePreload();
   else window.addEventListener('load', schedulePreload);
 })();

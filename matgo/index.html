@@ -3,7 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#8a1f1f">
+<!-- 다크 모드 · 삼성 인터넷 자동/강제 다크 반전 방지: 이 게임은 밝은 라이트 화면만 씁니다 -->
+<meta name="color-scheme" content="light only">
+<meta name="supported-color-schemes" content="light">
+<meta name="theme-color" content="#0f362a">
 <title>치매예방 무료 한판 맞고 — AI·친구 1:1 화투 고스톱 | Play.hancum</title>
 <meta name="description" content="치매예방 두뇌 훈련 무료 화투 맞고 게임. 큰 글씨와 큰 패로 AI 초급·중급·고수와 한 판, 친구를 초대해 1:1 실시간 맞고 한 판을 즐기세요. 족보와 점수를 자동으로 계산하고 고·스톱·흔들기·폭탄까지. 가상 점수만 쓰는 무료 고스톱을 설치·로그인 없이 브라우저에서 바로 플레이합니다.">
 <link rel="canonical" href="https://play.hancum.com/matgo/">
@@ -19,10 +22,10 @@
 <meta name="twitter:url" content="https://play.hancum.com/matgo/">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%238a1f1f'/%3E%3Crect x='24' y='18' width='52' height='64' rx='8' fill='%23fff6e6' stroke='%23f0c36a' stroke-width='4'/%3E%3Ctext x='50' y='64' text-anchor='middle' font-size='40' font-weight='900' fill='%23c2453f'%3E1%3C/text%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230f4032'/%3E%3Crect x='24' y='18' width='52' height='64' rx='8' fill='%23fffdf6' stroke='%23f0c36a' stroke-width='4'/%3E%3Ctext x='50' y='64' text-anchor='middle' font-size='40' font-weight='900' fill='%231b6b52'%3E1%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="../exit.css?v=20261219d">
 <link rel="stylesheet" href="../invite.css?v=20261220a">
-<link rel="stylesheet" href="style.css?v=20261220a">
+<link rel="stylesheet" href="style.css?v=20261225a">
 </head>
 <body>
 <div id="app">
@@ -107,7 +110,7 @@
       </section>
 
       <p class="fair-note">🪙 가상 점수만 사용하는 <b>무료 놀이</b>입니다. 돈·결제·상품은 전혀 오가지 않아요.<br>점수가 0이 되면 언제든 무료로 다시 채울 수 있어요.</p>
-      <p class="credit-note">화투 패 그림: <a href="https://commons.wikimedia.org/wiki/Category:SVG_Hwatu" target="_blank" rel="noopener noreferrer">Wikimedia Commons 한국식 화투</a> (Spenĉjo · Louie Mantia, CC BY-SA 4.0) · <a href="cards/ATTRIBUTION.md" target="_blank" rel="noopener">출처</a><br>효과음·배경음악: <a href="https://kenney.nl/assets/casino-audio" target="_blank" rel="noopener noreferrer">Kenney</a> · <a href="https://opengameart.org/content/win-jingle" target="_blank" rel="noopener noreferrer">Fupi Win Jingle</a> · <a href="https://freepd.cn/music/track/ukulele-song" target="_blank" rel="noopener noreferrer">Rafael Krux ‘Ukulele Song’ (FreePD)</a> (CC0) · <a href="sounds/ATTRIBUTION.md" target="_blank" rel="noopener">출처</a><br><span class="ver-chip" id="matgoVer">v2026.12.20-02</span></p>
+      <p class="credit-note">화투 패 그림: <a href="https://commons.wikimedia.org/wiki/Category:SVG_Hwatu" target="_blank" rel="noopener noreferrer">Wikimedia Commons 한국식 화투</a> (Spenĉjo · Louie Mantia, CC BY-SA 4.0) · <a href="cards/ATTRIBUTION.md" target="_blank" rel="noopener">출처</a><br>효과음·배경음악: <a href="https://kenney.nl/assets/casino-audio" target="_blank" rel="noopener noreferrer">Kenney</a> · <a href="https://opengameart.org/content/win-jingle" target="_blank" rel="noopener noreferrer">Fupi Win Jingle</a> · <a href="https://freepd.cn/music/track/ukulele-song" target="_blank" rel="noopener noreferrer">Rafael Krux ‘Ukulele Song’ (FreePD)</a> (CC0) · <a href="sounds/ATTRIBUTION.md" target="_blank" rel="noopener">출처</a><br><span class="ver-chip" id="matgoVer">v2026.12.25-01</span></p>
 
       <section class="ph-seo-guide" aria-label="한판 맞고 — 조작법과 규칙">
     <h2>한판 맞고 — 조작법과 규칙</h2>
@@ -147,6 +150,10 @@
           </div>
           <div class="opp-detail">
             <div class="opp-hand" id="oppHand" aria-label="상대 손패 수"></div>
+            <div class="opp-last is-hidden" id="oppLast" aria-label="상대가 방금 낸 패"></div>
+          </div>
+          <div class="opp-cap-row">
+            <span class="cap-label" aria-hidden="true">먹은 패</span>
             <div class="mini-piles" id="oppCaptured" aria-label="상대가 먹은 패"></div>
           </div>
         </section>
@@ -348,11 +355,11 @@
   <div class="toast is-hidden" id="toast" role="status" aria-live="polite"></div>
 </div>
 
-<script src="cards.js?v=20261220a" defer></script>
+<script src="cards.js?v=20261225a" defer></script>
 <script src="engine.js?v=20261220a" defer></script>
 <script src="ai.js?v=20261220a" defer></script>
 <script src="plan.js?v=20261220a" defer></script>
-<script src="app.js?v=20261220b" defer></script>
+<script src="app.js?v=20261225a" defer></script>
 <script src="../invite.js?v=20261220a" defer></script>
 <script src="https://api.hancum.com/static/hancum-track.js" defer></script>
 </body>
