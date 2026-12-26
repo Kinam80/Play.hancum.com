@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""404번 막차: 안개 낀 국도 심야버스 — v4(비·와이퍼·문 열린 출발 차단·원거리 공포·변신 충격음) 390×844 모바일 Playwright QA
+"""404번 막차: 안개 낀 국도 심야버스 — v5(실제 버스 문 에어음·도로 보행 동선) + v4 390×844 모바일 Playwright QA
 사용:
   python3 games/bus-404/tools/qa_local.py                 # 로컬 서버(http://127.0.0.1:8961)
   python3 games/bus-404/tools/qa_local.py live            # https://play.hancum.com/games/bus-404/
   python3 games/bus-404/tools/qa_local.py live outdir
 검사(v4):
-  - 타이틀(가로 넘침 없음·세로 스크롤 없음·3줄 조작 가이드 박스·시작 버튼·v4 배지·v20261225e) — 강제 다크(color_scheme=dark) 컨텍스트
+  - 타이틀(가로 넘침 없음·세로 스크롤 없음·3줄 조작 가이드 박스·시작 버튼·v5 배지·v20261226a) — 강제 다크(color_scheme=dark) 컨텍스트
   - 오디오 파일 7종(bgm_horror + ghost_* 4 + sfx_rain + sfx_morph_sting) HTTP 200/206 · 실제 로드(readyState·duration)
     · 빗소리 루프(sfx_rain 디코드·재생 레벨) · 엔진 저음 · 와이퍼 스윕 싱크(소리 횟수 == 스윕 시작) · 발소리 거리 비례
   - 정류장 0: 문 열린 채 '출발' → 출발 차단 + 버튼 흔들림 + 에어브레이크 경고 + '문을 먼저 닫으세요!' (v4_door_open_block.png)
@@ -55,7 +55,7 @@ shots = []
 report = {}
 audio_resp = {}
 AUDIO_FILES = ["bgm_horror.mp3", "ghost_laugh.mp3", "ghost_please.mp3", "ghost_why_close.mp3", "ghost_not_human.mp3",
-               "sfx_rain.mp3", "sfx_morph_sting.mp3"]
+               "sfx_rain.mp3", "sfx_morph_sting.mp3", "sfx_door_open.mp3", "sfx_door_close.mp3"]
 
 def check(cond, label, detail=""):
     tag = "PASS" if cond else "FAIL"
@@ -471,8 +471,8 @@ def main():
         print("== 1. 타이틀 화면 (390×844 · 강제 다크) + 3줄 조작 가이드 + 오디오 파일 로드")
         s = st(pg)
         check(s["phase"] == "title", "타이틀 상태", s["phase"])
-        check(pg.evaluate("() => __B404.version") == "20261225e", "버전 v20261225e", pg.evaluate("() => __B404.version"))
-        check(pg.inner_text("#verNum") == "20261225e", "타이틀 하단 버전 표시 v20261225e", pg.inner_text("#verNum"))
+        check(pg.evaluate("() => __B404.version") == "20261226a", "버전 v20261226a", pg.evaluate("() => __B404.version"))
+        check(pg.inner_text("#verNum") == "20261226a", "타이틀 하단 버전 표시 v20261226a", pg.inner_text("#verNum"))
         check(s["scrollW"] == s["innerW"] == 390, "가로 넘침 없음", "%s vs %s" % (s["scrollW"], s["innerW"]))
         tl = pg.evaluate("""() => {
           const r = q => { const e = document.querySelector(q); if (!e) return null; const b = e.getBoundingClientRect(); return {top: Math.round(b.top), bottom: Math.round(b.bottom), left: Math.round(b.left), right: Math.round(b.right)}; };
@@ -514,8 +514,8 @@ def main():
             check(g is not None and g["readyState"] >= 2 and g["duration"] > 1.0 and g["error"] == 0, "귀신 목소리 %s 로드" % k, g)
         mp3s = [u for u in audio_resp if u.endswith(".mp3")]
         missing_audio = [f for f in AUDIO_FILES if f not in audio_resp]
-        check(len(missing_audio) == 0, "오디오 파일 7종 모두 요청됨(빗소리·변신 충격음 포함)", missing_audio)
-        check(len(mp3s) >= 7 and all(audio_resp[u]["status"] in (200, 206) for u in mp3s), "오디오 파일 7종 HTTP 200/206(정상 응답)", audio_resp)
+        check(len(missing_audio) == 0, "오디오 파일 9종 모두 요청됨(빗소리·변신 충격음·문 열림/닫힘 에어음 포함)", missing_audio)
+        check(len(mp3s) >= 9 and all(audio_resp[u]["status"] in (200, 206) for u in mp3s), "오디오 파일 9종 HTTP 200/206(정상 응답)", audio_resp)
         total_kb = sum(audio_resp[u].get("len", 0) for u in mp3s) / 1024.0
         check(0 < total_kb < 3000, "오디오 총 용량 합리적(<3MB)", "%.0f KB" % total_kb)
         report["audio_files"] = {"files": audio_resp, "total_kb": round(total_kb, 1)}
@@ -528,6 +528,8 @@ def main():
         check(a1 and a1["bgm"] and a1["bgm"]["paused"] is False and a1["bgm"]["currentTime"] > 0.05, "운행 시작 → BGM 실제 재생 시작", a1 and a1["bgm"])
         pg.wait_for_timeout(900)
         a2 = aud(pg)
+        d5 = (a2 or {}).get("door") or {}
+        check(d5.get("openLoaded") is True and d5.get("closeLoaded") is True, "v5 문 에어음 2종 디코드 로드(sfx_door_open/close.mp3)", d5)
         check(a2 and a2["bgm"] and a2["bgm"]["currentTime"] > a1["bgm"]["currentTime"] + 0.5, "BGM 재생 진행(currentTime 증가)", (a1["bgm"]["currentTime"], a2 and a2["bgm"]["currentTime"]))
         check(a2 and a2["bgm"] and a2["bgm"]["volume"] > 0.2, "BGM 볼륨 페이드인", a2 and a2["bgm"]["volume"])
         # v4: 빗소리 루프 · 엔진 저음
@@ -542,6 +544,10 @@ def main():
 
         wait_js(pg, "s.phase === 'stop'", 8000)
         check(st(pg)["stopIdx"] == 0 and st(pg)["stopName"] == "구봉교", "첫 정류장 구봉교 정차", st(pg)["stopName"])
+        pg.wait_for_timeout(250)
+        d5b = (aud(pg) or {}).get("door") or {}
+        check(d5b.get("openLoaded") is True and d5b.get("closeLoaded") is True, "v5 문 에어음 2종 디코드 로드(sfx_door_open/close.mp3)", d5b)
+        check(d5b.get("openFilePlayed", 0) >= 1, "v5 정류장 도착 자동 문 열림 → sfx_door_open.mp3 실제 재생", d5b.get("openFilePlayed"))
 
         # ---- v4. 와이퍼 애니메이션 + '찍찍' 사운드 1:1 싱크 ----
         print("== 2a. 앞유리 와이퍼 스윕 ↔ '스윽— 찍찍' 사운드 싱크")

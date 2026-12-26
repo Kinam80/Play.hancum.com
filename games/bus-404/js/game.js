@@ -307,7 +307,7 @@
     else if (c.kind === 'chaser') { c.mirrorArt = c.art; c.frontArt = c.art; c.isMonster = true; c._monsterMirror = true; c.p = R.chaserStartP; c.state = 'approach'; c.lane = 0; c.stepGap = 0.34; }
     if (c.mirrorKind) { c.frontArt = c.disguise; }
     /* 같은 정류장에서 연달아 오는 승객은 사이드미러·앞유리에서 서로 다른 자리로 — 절대 겹치지 않게 */
-    var lanePad = [0, -1, -2, -1.5];
+    var lanePad = [0, 1.5, -1.6, -0.8];   /* v5: 앞유리·미러 도로 안에서 좌우로 흩어져 겹치지 않게 */
     if (c.kind !== 'chaser') c.lane = lanePad[S.candidates.length % lanePad.length];
     S.candidates.push(c);
     return c;
@@ -649,6 +649,7 @@
     if (S.phase !== 'stop' || S.jumpscare) return;
     var closingNow = !!(S.doorClosing && !S.doorClosing.done);
     if (!closingNow && S.doorOpen) return;
+    if (closingNow && SFX.cancelDoorClose) SFX.cancelDoorClose();
     SFX.click(); SFX.doorOpen();
     if (closingNow) { S.doorClosing = null; S.doorState = 'open'; }
     S.doorOpen = true;
@@ -1342,6 +1343,15 @@
       var a = (cyc < w.outDur) ? easeW(cyc / w.outDur) : (cyc < w.backAt ? 1 : (cyc < w.backAt + w.backDur ? 1 - easeW((cyc - w.backAt) / w.backDur) : 0));
       S.wiper = { a: +a.toFixed(3), moving: cyc < w.outDur || (cyc >= w.backAt && cyc < w.backAt + w.backDur), dir: cyc < w.outDur ? 1 : (cyc >= w.backAt ? -1 : 0) };
       return S.wiper;
+    },
+    /* QA용: 후보의 진행도(p)·걸음 위상(walk)을 고정해 특정 순간 화면을 캡처한다 (게임 규칙에는 관여하지 않음) */
+    qaCand: function (idx, p, opts) {
+      var c = S.candidates[idx]; if (!c) return null;
+      opts = opts || {};
+      if (p != null) c.p = Math.max(0, Math.min(1, p));
+      if (opts.state) c.state = opts.state;
+      if (opts.walk != null) c.walk = opts.walk;
+      return { id: c.id, p: +c.p.toFixed(3), state: c.state, walk: +c.walk.toFixed(2) };
     },
     version: D.version
   };

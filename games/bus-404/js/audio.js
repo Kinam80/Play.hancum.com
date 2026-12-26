@@ -1,13 +1,19 @@
 /* =====================================================================
-   404번 막차 — 사운드 (v4: 빗소리 루프 · 와이퍼 찍찍 · 엔진 저음 · 변신 충격음)
+   404번 막차 — 사운드 (v5: 실제 버스 문 에어 바람소리 · v4 빗소리·와이퍼·엔진·변신 충격음)
    - 배경음악: assets/audio/bgm_horror.mp3 (music 생성 · 어두운 공포 앰비언트, 75초 루프)
    - 귀신 목소리: assets/audio/ghost_{laugh,please,why_close,not_human}.mp3
        (speech 생성 + ffmpeg 저음 피치·이중 에코·리버브·밴드패스 변조 → HTMLAudio 재생)
-   - v4 생성 음원 (ffmpeg 합성 · 유료 도구 0건):
+   - v4/v5 생성 음원 (ffmpeg 합성 · 유료 도구 0건):
        assets/audio/sfx_rain.mp3        — 16초 seamless 루프 빗소리 (핑크/브라운 노이즈 3레이어 → WebAudio 디코드 루프)
        assets/audio/sfx_morph_sting.mp3 — 변신 순간 전용 충격음 (서브 쿵 + 금속 스크리치 + 들숨 노이즈 + 글리치 크랙)
+       assets/audio/sfx_door_open.mp3   — v5 실제 시내버스 문 열림: 금속 래치 '찰칵!' + 압축공기 방출 '치이익—'(1.8~5.5kHz 스윕)
+                                          + 접이식 도어 레일 슬라이드 + 끝단 완충 '툭' (1.35초)
+       assets/audio/sfx_door_close.mp3  — v5 실제 시내버스 문 닫힘: 에어 실린더 가압 '치익—' + 도어 모터/레일
+                                          + 1.05초 지점에 무거운 고무패킹 '철컥/쿵!' 밀착 (1.55초)
+   - v5 문 닫힘 싱크: doorClosing(dur) 이 0.95~1.15초면, sfx_door_close.mp3 의 에어·레일 구간을
+       재생속도 base/dur 로 맞춰 정확히 dur 초에 끝내고, '철컥/쿵!' 구간은 t0+dur 에 정확히 1:1 로 예약한다.
    - v4 Web Audio 합성: 와이퍼 스윽+찍찍(wiper), 버스 엔진 저음(setEngine), 거리 비례 묵직한 발소리(step 'heavy'),
-       에어브레이크 '취익—'(airBrake), 문 닫힘 '치이익—'(doorClosing), 유리창 '쾅!!'(glassSlam) + 금속 긁힘,
+       에어브레이크 '취익—'(airBrake), 유리창 '쾅!!'(glassSlam) + 금속 긁힘,
        교통카드 '삑!', 단말기 '삐—이—', 변이음, 하차벨, 심장박동, 점프스케어, 스팅(sting).
    - 음소거 토글은 localStorage 'bus404.mute.v1' 에 기억. 첫 터치(운행 시작)에서 오디오 언락.
    ===================================================================== */
@@ -16,12 +22,18 @@ window.BUS_SFX = (function () {
   var rainGain = null, ambientOn = false;
   var RAIN_SRC = 'assets/audio/sfx_rain.mp3';
   var MORPH_SRC = 'assets/audio/sfx_morph_sting.mp3';
+  var DOOR_OPEN_SRC = 'assets/audio/sfx_door_open.mp3';
+  var DOOR_CLOSE_SRC = 'assets/audio/sfx_door_close.mp3';
+  var DOOR_CLOSE_THUMP_T = 1.05;   /* sfx_door_close.mp3 안에서 '철컥/쿵!' 밀착 타격이 시작되는 지점(초) */
   var RAIN_LEVEL = 0.22;
   var rainRaw = null, rainBuf = null, rainDecoding = false, rainBufGain = null, rainBufSrc = null;
   var morphRaw = null, morphBuf = null, morphDecoding = false;
+  var doorOpenRaw = null, doorCloseRaw = null, doorOpenBuf = null, doorCloseBuf = null;
+  var doorDecoding = { open: false, close: false };
+  var doorCloseNodes = [], closeFileActive = false;
   var engine = null;
-  var sfxCounts = { wiper: 0, wiperOut: 0, wiperBack: 0, morphSting: 0, morphFile: 0, step: 0, airBrake: 0, doorClose: 0, doorSlam: 0, jump: 0 };
-  var wiperLog = [], morphLog = [];
+  var sfxCounts = { wiper: 0, wiperOut: 0, wiperBack: 0, morphSting: 0, morphFile: 0, step: 0, airBrake: 0, doorOpen: 0, doorOpenFile: 0, doorClose: 0, doorCloseFile: 0, doorThump: 0, doorSlam: 0, jump: 0 };
+  var wiperLog = [], morphLog = [], doorLog = [];
   function nowMs() { return Math.round((window.performance && performance.now) ? performance.now() : Date.now()); }
   var muted = false;
   try { muted = localStorage.getItem('bus404.mute.v1') === '1'; } catch (e) {}
@@ -43,7 +55,10 @@ window.BUS_SFX = (function () {
       if (typeof fetch !== 'function') return;
       fetch(url).then(function (r) { return r.ok ? r.arrayBuffer() : null; }).then(function (ab) {
         if (!ab) return;
-        if (key === 'rain') rainRaw = ab; else morphRaw = ab;
+        if (key === 'rain') rainRaw = ab;
+        else if (key === 'morph') morphRaw = ab;
+        else if (key === 'doorOpen') doorOpenRaw = ab;
+        else if (key === 'doorClose') doorCloseRaw = ab;
         if (ctx) decodeKey(key);
       }).catch(function () {});
     } catch (e) {}
@@ -65,14 +80,30 @@ window.BUS_SFX = (function () {
         var pm = ctx.decodeAudioData(m0);
         if (pm && pm.then) pm.then(function (buf) { morphBuf = buf; morphDecoding = false; }, function () { morphDecoding = false; });
         else morphDecoding = false;
+      } else if (key === 'doorOpen') {
+        if (!doorOpenRaw || doorOpenBuf || doorDecoding.open) return;
+        doorDecoding.open = true;
+        var d0 = doorOpenRaw; doorOpenRaw = null;
+        var pd0 = ctx.decodeAudioData(d0);
+        if (pd0 && pd0.then) pd0.then(function (buf) { doorOpenBuf = buf; doorDecoding.open = false; }, function () { doorDecoding.open = false; });
+        else doorDecoding.open = false;
+      } else if (key === 'doorClose') {
+        if (!doorCloseRaw || doorCloseBuf || doorDecoding.close) return;
+        doorDecoding.close = true;
+        var d1 = doorCloseRaw; doorCloseRaw = null;
+        var pd1 = ctx.decodeAudioData(d1);
+        if (pd1 && pd1.then) pd1.then(function (buf) { doorCloseBuf = buf; doorDecoding.close = false; }, function () { doorDecoding.close = false; });
+        else doorDecoding.close = false;
       }
-    } catch (e) { rainDecoding = false; morphDecoding = false; }
+    } catch (e) { rainDecoding = false; morphDecoding = false; doorDecoding.open = false; doorDecoding.close = false; }
   }
 
   function initAudioFiles() {
     try {
       fetchBinary(RAIN_SRC, 'rain');
       fetchBinary(MORPH_SRC, 'morph');
+      fetchBinary(DOOR_OPEN_SRC, 'doorOpen');
+      fetchBinary(DOOR_CLOSE_SRC, 'doorClose');
       if (typeof Audio === 'undefined') return;
       if (!bgm) {
         bgm = new Audio(BGM_SRC);
@@ -208,11 +239,37 @@ window.BUS_SFX = (function () {
     var d = noiseBuf.getChannelData(0);
     for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     setupEngine();
-    decodeKey('rain'); decodeKey('morph');
+    decodeKey('rain'); decodeKey('morph'); decodeKey('doorOpen'); decodeKey('doorClose');
     if (ambientOn) { if (rainBuf) startRainBuffer(); }
     return ctx;
   }
   function t0() { return ctx ? ctx.currentTime : 0; }
+  function nowCtx() { return ctx ? +ctx.currentTime.toFixed(3) : 0; }
+  function logDoor(type, data) {
+    var rec = { type: type, at: nowMs(), t: nowCtx() };
+    if (data) Object.keys(data).forEach(function (k) { rec[k] = data[k]; });
+    doorLog.push(rec); if (doorLog.length > 40) doorLog.shift();
+  }
+  /* 생성 음원 버퍼 재생 (when/offset/dur 은 버퍼 시간 초). 성공 시 노드 반환 */
+  function playBuf(buf, when, offset, dur, gain, rate) {
+    if (!ctx || !buf) return null;
+    try {
+      var s = ctx.createBufferSource(); s.buffer = buf;
+      if (rate) { try { s.playbackRate.value = rate; } catch (e) {} }
+      var g = ctx.createGain(); g.gain.value = gain == null ? 1 : gain;
+      s.connect(g); g.connect(master);
+      var w = (when == null) ? t0() : Math.max(t0(), when);
+      var off = offset || 0;
+      if (dur != null) s.start(w, off, dur); else s.start(w, off);
+      return s;
+    } catch (e) { return null; }
+  }
+  function cancelDoorCloseAudio() {
+    if (!doorCloseNodes.length) return;
+    doorCloseNodes.forEach(function (n) { try { n.stop(0); } catch (e) {} try { n.disconnect(); } catch (e) {} });
+    logDoor('cancel', { n: doorCloseNodes.length });
+    doorCloseNodes = [];
+  }
 
   function beep(type, f0, f1, t, dur, gain, dest, pan) {
     if (!ctx || muted) return;
@@ -386,28 +443,56 @@ window.BUS_SFX = (function () {
       beep('sine', 1760, 1400, sq + 0.22, 0.05, 0.014, master, pan);
     },
 
+    /* v5: 실제 시내버스 문 열림 — 금속 래치 '찰칵!' + 압축공기 방출 '치이익—' + 레일 슬라이드 (sfx_door_open.mp3)
+       로드 전/실패 시에는 기존 Web Audio 합성으로 폴백 */
     doorOpen: function () {
       if (!ensure()) return; var t = t0();
+      sfxCounts.doorOpen++;
+      if (!muted && doorOpenBuf) {
+        var s = playBuf(doorOpenBuf, t, 0, null, 0.82, 1.0);
+        if (s) {
+          sfxCounts.doorOpenFile++;
+          logDoor('open', { file: 'sfx_door_open.mp3', dur: +doorOpenBuf.duration.toFixed(3) });
+          return;
+        }
+      }
       noise(t, 0.34, 0.13, 'highpass', 2200, 900, 0.8);
       beep('sine', 110, 62, t + 0.02, 0.16, 0.16);
       beep('square', 74, 60, t + 0.06, 0.09, 0.05);
     },
+    /* v5: 문 닫힘 마무리 — sfx_door_close.mp3 의 '철컥/쿵!' 이 t0+dur 에 이미 정확히 예약돼 있으면 중복 재생하지 않는다.
+       파일이 없을 때만 합성 마무리음으로 폴백 */
     doorClose: function () {
       if (!ensure()) return; var t = t0();
+      if (closeFileActive) { closeFileActive = false; logDoor('close-hit', { by: 'file-schedule' }); return; }
       noise(t, 0.26, 0.15, 'bandpass', 1600, 600, 1.1);
       beep('sine', 96, 46, t + 0.05, 0.20, 0.26);
       noise(t + 0.18, 0.10, 0.14, 'lowpass', 420, 160, 0.8);
     },
 
-    /* v3: 묵직한 문 닫힘 '치이익—' — dur(0.95~1.15초) 동안 에어 실린더가 길게 빠지고 문이 무겁게 좁혀진다 */
+    /* v5: 묵직한 문 닫힘 '치익— 철컥/쿵!' — dur(0.95~1.15초) 동안 에어 실린더 가압·도어 레일이 달리고,
+       문이 완전히 닫히는 정확히 t0+dur 에 고무패킹 '철컥/쿵!' 이 1:1 로 터진다 (sfx_door_close.mp3) */
     doorClosing: function (dur) {
       if (!ensure()) return; var t = t0();
       dur = Math.max(0.8, dur || 1.05);
+      cancelDoorCloseAudio();
+      closeFileActive = false;
       sfxCounts.doorClose++;
-      /* 에어 실린더 압력 '치이익—' */
+      if (!muted && doorCloseBuf && doorCloseBuf.duration > DOOR_CLOSE_THUMP_T + 0.05) {
+        var base = DOOR_CLOSE_THUMP_T;
+        var rate = base / dur;                 /* 에어·레일 구간(0~1.05초)을 정확히 dur 초에 끝내도록 재생속도 보정 */
+        var s1 = playBuf(doorCloseBuf, t, 0, base, 0.70, rate);
+        var s2 = playBuf(doorCloseBuf, t + dur, base, null, 0.95, 1.0);   /* '철컥/쿵!' — 문 닫힘 완료 순간 */
+        doorCloseNodes = [s1, s2].filter(function (n) { return !!n; });
+        closeFileActive = doorCloseNodes.length > 0;
+        sfxCounts.doorCloseFile++;
+        sfxCounts.doorThump++;
+        logDoor('close', { file: 'sfx_door_close.mp3', dur: +dur.toFixed(3), rate: +rate.toFixed(3), thumpAt: +(t + dur).toFixed(3), scheduled: doorCloseNodes.length });
+        if (closeFileActive) return;
+      }
+      /* 폴백: 기존 합성 (파일 로드 전/디코드 실패 시) */
       noise(t, dur * 0.98, 0.27, 'bandpass', 3400, 480, 1.3, 0.18);
       noise(t, dur * 0.5, 0.10, 'highpass', 5200, 1800, 0.9, 0.12);
-      /* 무거운 도어 모터 웅— */
       if (!muted) {
         try {
           var o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter();
@@ -422,12 +507,12 @@ window.BUS_SFX = (function () {
           o.start(t); o.stop(t + dur + 0.1);
         } catch (e) {}
       }
-      /* 금속 레일 삐걱 + 고무 씰 꺼익— */
       noise(t + dur * 0.16, dur * 0.52, 0.07, 'bandpass', 1350, 760, 4.0, 0.2);
       noise(t + dur * 0.30, dur * 0.36, 0.065, 'bandpass', 2200, 900, 6.0, 0.22);
-      /* 닫히는 끝 — 공기 압축 */
       noise(t + dur * 0.86, 0.12, 0.17, 'lowpass', 700, 240, 1.0, 0.1);
     },
+    /* v5: 닫히는 도중 문을 다시 열면 예약된 '철컥/쿵' 소리를 취소한다 */
+    cancelDoorClose: function () { cancelDoorCloseAudio(); closeFileActive = false; },
 
     /* 문 닫기 '쾅!' — 묵직한 타격감 */
     doorSlam: function () {
@@ -665,8 +750,17 @@ window.BUS_SFX = (function () {
           src: MORPH_SRC, loaded: !!morphBuf, duration: morphBuf ? +morphBuf.duration.toFixed(2) : 0,
           played: sfxCounts.morphSting, filePlayed: sfxCounts.morphFile, log: morphLog.slice(-8)
         },
+        door: {
+          openSrc: DOOR_OPEN_SRC, closeSrc: DOOR_CLOSE_SRC, thumpT: DOOR_CLOSE_THUMP_T,
+          openLoaded: !!doorOpenBuf, closeLoaded: !!doorCloseBuf,
+          openDuration: doorOpenBuf ? +doorOpenBuf.duration.toFixed(3) : 0,
+          closeDuration: doorCloseBuf ? +doorCloseBuf.duration.toFixed(3) : 0,
+          openPlayed: sfxCounts.doorOpen, openFilePlayed: sfxCounts.doorOpenFile,
+          closePlayed: sfxCounts.doorClose, closeFilePlayed: sfxCounts.doorCloseFile, thumpScheduled: sfxCounts.doorThump,
+          closeFileActive: closeFileActive, log: doorLog.slice(-16)
+        },
         engine: { on: !!engine, level: engine ? engine.level : 0, gain: engine ? +engine.gain.gain.value.toFixed(4) : 0 },
-        counts: { wiper: sfxCounts.wiper, morphSting: sfxCounts.morphSting, step: sfxCounts.step, airBrake: sfxCounts.airBrake, doorClose: sfxCounts.doorClose, doorSlam: sfxCounts.doorSlam, jump: sfxCounts.jump }
+        counts: { wiper: sfxCounts.wiper, morphSting: sfxCounts.morphSting, step: sfxCounts.step, airBrake: sfxCounts.airBrake, doorOpen: sfxCounts.doorOpen, doorOpenFile: sfxCounts.doorOpenFile, doorClose: sfxCounts.doorClose, doorCloseFile: sfxCounts.doorCloseFile, doorThump: sfxCounts.doorThump, doorSlam: sfxCounts.doorSlam, jump: sfxCounts.jump }
       };
     }
   };
