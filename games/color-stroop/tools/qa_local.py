@@ -871,6 +871,7 @@ with sync_playwright() as p:
                 pick = next(k for k in ("red", "blue", "green", "yellow") if k != s_now["answer"])
                 t0 = time.time()
                 tap_color(pg, pick)
+                t1 = time.time()   # 탭이 실제로 등록된 직후 (버튼이 섞이느라 Playwright가 기다린 시간 포함될 수 있음)
                 pg.wait_for_timeout(80)
                 pen_ui2 = pg.evaluate("""() => ({penHidden: document.getElementById('timePenalty').hidden, penText: document.getElementById('timePenalty').textContent,
                     card: document.getElementById('wordCard').className, fb: document.getElementById('feedback').textContent})""")
@@ -885,11 +886,14 @@ with sync_playwright() as p:
                     if s3["phase"] == "ask" and s3["qNo"] == qn + 1:
                         break
                     pg.wait_for_timeout(12)
-                dt_w = time.time() - t0
+                t2 = time.time()
                 drop_w = left0 - s3["timeLeft"]
-                wrong_pen = {"sec_with_shot": round(dt_w, 3), "drop": drop_w}
+                lat_ms = round((t1 - t0) * 1000)
+                next_ms = round((t2 - t1) * 1000)
+                wrong_pen = {"tap_latency_ms": lat_ms, "next_q_after_tap_ms": next_ms, "drop": drop_w}
                 report["hard_wrong_recovery"] = wrong_pen
-                check(2300 <= drop_w <= 3400, "두뇌 도전 오답: 0.75초 피드백 + 2초 벌점 = 남은 시간 약 2.75초 감소 (%dms)" % drop_w, drop_w)
+                check(600 <= next_ms <= 1150 and abs(drop_w - (lat_ms + 750 + 2000)) <= 350,
+                      "두뇌 도전 오답: 탭 등록 뒤 0.75초 만에 다음 문제 + 남은 시간 -2초 정확히 차감 (탭 후 %.2fs, 감소 %dms)" % (next_ms / 1000.0, drop_w), wrong_pen)
                 handled = qn
                 continue
 
