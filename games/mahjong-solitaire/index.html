@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!-- 다크 모드 · 삼성 인터넷 자동/강제 다크 반전 방지: 이 화면의 색을 브라우저가 임의로 뒤집지 않게 고정 -->
+<meta name="color-scheme" content="light only">
+<meta name="supported-color-schemes" content="light">
+<meta name="theme-color" content="#fff6e8">
+<meta name="robots" content="noindex, nofollow">
+<title>1인 마작 짝맞추기 — 혼자 즐기는 두뇌 마작 솔리테어 (샘플)</title>
+<meta name="description" content="같은 그림 마작패 두 개를 골라 모두 없애는 1인 마작 솔리테어. 쉬움 36패 2층부터 도전 96패 4층까지, 반드시 풀리는 배치로 준비한 세 가지 난이도. 되돌리기·힌트·섞기로 천천히 즐겨 보세요.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%231b6b59'/%3E%3Crect x='24' y='20' width='56' height='66' rx='10' fill='%23125849'/%3E%3Crect x='20' y='16' width='56' height='66' rx='10' fill='%23fffdf4' stroke='%23c9b88c' stroke-width='3'/%3E%3Ccircle cx='48' cy='49' r='15' fill='%23c62828'/%3E%3Ccircle cx='48' cy='49' r='9' fill='%23fffdf5'/%3E%3Ccircle cx='48' cy='49' r='4.5' fill='%23c62828'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css?v=20261227a">
+<link rel="stylesheet" href="../../exit.css?v=20261225c">
+</head>
+<body data-screen="home">
+
+<div class="app" id="app" data-screen="home">
+
+  <!-- ===================== 타이틀 (난이도 선택) ===================== -->
+  <section class="screen home" id="screenHome">
+    <div class="portal-bar">
+      <a class="portal-exit is-compact" data-tone="cream" href="../../" aria-label="Play.hancum 전체 게임으로" title="전체 게임으로">
+        <svg class="pe-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
+        <span class="pe-full">전체 게임</span><span class="pe-short">전체</span>
+      </a>
+      <div class="top-right">
+        <button class="mute-btn" id="btnMuteHome" type="button" aria-label="소리 켜기/끄기" aria-pressed="true" title="소리">🔊</button>
+        <span class="sample-pill">샘플 체험판</span>
+      </div>
+    </div>
+
+    <header class="home-head">
+      <div class="home-logo" aria-hidden="true">
+        <svg viewBox="0 0 96 96">
+          <rect x="38" y="30" width="48" height="58" rx="10" fill="#17604f"/>
+          <rect x="34" y="26" width="48" height="58" rx="10" fill="#fffdf4" stroke="#c9b88c" stroke-width="2.5"/>
+          <rect x="22" y="20" width="50" height="60" rx="10" fill="#1f7561"/>
+          <rect x="18" y="16" width="50" height="60" rx="10" fill="#fffdf6" stroke="#c9b88c" stroke-width="2.5"/>
+          <circle cx="43" cy="46" r="13" fill="#c62828"/>
+          <circle cx="43" cy="46" r="7.5" fill="#fffdf5"/>
+          <circle cx="43" cy="46" r="3.8" fill="#c62828"/>
+          <rect x="52" y="44" width="34" height="40" rx="7" fill="#1f7561"/>
+          <rect x="49" y="41" width="34" height="40" rx="7" fill="#fffdf6" stroke="#c9b88c" stroke-width="2.5"/>
+          <path d="M66 50 L66 72 M60 56 L60 68 M72 56 L72 68" stroke="#15803d" stroke-width="4" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <h1>1인 마작 <b>짝맞추기</b></h1>
+      <p>같은 그림 마작패 두 개를 찾아 <b>모두 없애면</b> 끝!<br>혼자 즐기는 두뇌 마작 솔리테어</p>
+    </header>
+
+    <div class="guide-card" aria-label="노는 방법">
+      <div class="gc-row"><span class="gc-n">1</span><span><b class="gc-chip">자유 패</b> 위가 뚫리고 양옆 중 한쪽이 빈 패만 고를 수 있어요</span></div>
+      <div class="gc-row"><span class="gc-n">2</span><span><b class="gc-chip">짝 맞추기</b> 같은 그림 패 두 개를 차례로 톡톡!</span></div>
+    </div>
+
+    <div class="mode-list" id="modeList"></div>
+
+    <div class="home-features" aria-label="편의 기능">
+      <div class="hf-item"><span class="hf-ico" aria-hidden="true">↩️</span><b>되돌리기</b><small>실수해도 한 수 OK</small></div>
+      <div class="hf-item"><span class="hf-ico" aria-hidden="true">💡</span><b>힌트</b><small>맞출 짝 반짝</small></div>
+      <div class="hf-item"><span class="hf-ico" aria-hidden="true">🔀</span><b>섞기</b><small>막히면 다시 섞어요</small></div>
+    </div>
+    <p class="home-guarantee">세 난이도 모두 <b>100% 풀리는 배치</b>만 만들어요 · 빠르게 연속 맞추면 <b>콤보 보너스</b>!</p>
+
+    <div class="home-foot">
+      <label class="hint-toggle" for="chkNames">
+        <input type="checkbox" id="chkNames" checked>
+        <span>패 이름 힌트 보기</span>
+      </label>
+      <span class="home-foot-note">기록은 이 기기에만 저장돼요</span>
+    </div>
+  </section>
+
+  <!-- ===================== 플레이 ===================== -->
+  <section class="screen play" id="screenPlay" hidden>
+    <header class="hud">
+      <a class="portal-exit is-compact" data-tone="cream" href="../../" aria-label="Play.hancum 전체 게임으로" title="전체 게임으로">
+        <svg class="pe-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
+        <span class="pe-full">전체 게임</span><span class="pe-short">전체</span>
+      </a>
+      <div class="hud-mid">
+        <div class="hud-mode" id="hudMode"><i></i><b id="hudModeName">쉬움</b><span class="hud-tag" id="hudModeTag">입문</span></div>
+        <div class="hud-sub" id="hudSub">36패 · 18쌍</div>
+      </div>
+      <div class="hud-right">
+        <div class="timer" id="hudTimer" aria-label="걸린 시간">00:00</div>
+        <button class="mute-btn" id="btnMutePlay" type="button" aria-label="소리 켜기/끄기" aria-pressed="true" title="소리">🔊</button>
+      </div>
+    </header>
+
+    <div class="status-bar" aria-live="polite">
+      <span class="chip chip-remain"><b id="statRemain">36</b>패 남음</span>
+      <span class="chip chip-pairs">맞출 짝 <b id="statPairs">0</b></span>
+      <span class="chip chip-score">점수 <b id="statScore">0</b></span>
+      <span class="chip chip-combo" id="chipCombo" hidden>🔥 <b id="statCombo">2</b>연속</span>
+    </div>
+
+    <main class="board-wrap" id="boardWrap">
+      <div class="board-table" id="boardTable">
+        <div class="board" id="board" aria-label="마작판"></div>
+      </div>
+      <div class="pop-layer" id="popLayer" aria-hidden="true"></div>
+      <div class="combo-pop" id="comboPop" hidden aria-live="polite"></div>
+    </main>
+
+    <div class="hint-strip" id="hintStrip" role="status" aria-live="polite" data-tone="info">자유 패 두 개를 같은 그림으로 맞춰 보세요</div>
+
+    <nav class="toolbar" aria-label="게임 도구">
+      <button class="tool" id="btnUndo" type="button" aria-label="한 수 되돌리기">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h9.5a6 6 0 0 1 0 12H10"/></svg>
+        <span>되돌리기</span>
+      </button>
+      <button class="tool" id="btnHint" type="button" aria-label="힌트 보기">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5.9 1.1 1 1.8l.1.8h4.8l.1-.8c.1-.7.4-1.3 1-1.8A6 6 0 0 0 12 3z"/></svg>
+        <span>힌트</span>
+      </button>
+      <button class="tool" id="btnShuffle" type="button" aria-label="남은 패 섞기">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3c4 0 5 10 9 10h6"/><path d="M18 4l3 3-3 3"/><path d="M3 17h3c1.2 0 2.2-.9 3-2.2"/><path d="M14 7.2C14.8 6.4 15.8 6 17 6h4"/><path d="M18 14l3 3-3 3"/></svg>
+        <span>섞기</span>
+      </button>
+      <button class="tool" id="btnHome" type="button" aria-label="타이틀로 나가기">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
+        <span>나가기</span>
+      </button>
+    </nav>
+  </section>
+
+  <!-- ===================== 클리어 축하 카드 ===================== -->
+  <div class="overlay" id="resultOverlay" hidden>
+    <div class="result-card" role="dialog" aria-modal="true" aria-labelledby="resTitle">
+      <div class="confetti-layer" id="confettiLayer" aria-hidden="true"></div>
+      <div class="res-badge" aria-hidden="true">🏆</div>
+      <h2 id="resTitle">축하해요!</h2>
+      <p class="res-sub" id="resSub">쉬움 · 36패 모두 맞췄어요</p>
+      <div class="res-new" id="resNew" hidden>🏆 새 최고 기록!</div>
+      <div class="res-stats" id="resStats"></div>
+      <div class="res-best" id="resBest"></div>
+      <div class="res-actions">
+        <button class="btn primary" id="btnAgain" type="button">다시 하기</button>
+        <button class="btn ghost" id="btnOther" type="button">다른 난이도</button>
+        <button class="btn text" id="btnHome2" type="button">홈으로</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+</div>
+
+<script src="js/tiles.js?v=20261227a"></script>
+<script src="js/game.js?v=20261227a"></script>
+<script src="https://api.hancum.com/static/hancum-track.js" defer></script>
+</body>
+</html>
