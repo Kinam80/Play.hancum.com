@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!-- 다크 모드 · 삼성 인터넷 자동/강제 다크 반전 방지: 이 화면의 색을 브라우저가 임의로 뒤집지 않게 고정 -->
+<meta name="color-scheme" content="light only">
+<meta name="supported-color-schemes" content="light">
+<meta name="theme-color" content="#f3e4c8">
+<meta name="robots" content="noindex, nofollow">
+<title>체스 — AI와 두는 원목 체스판 · 캐슬링·앙파상·승급 (샘플 체험판)</title>
+<meta name="description" content="따뜻한 원목 체스판 위에서 AI와 두는 체스. 쉬움·보통·어려움 세 단계와 한 폰으로 번갈아 두는 둘이 하기, 캐슬링·앙파상·승급·체크메이트까지 정식 규칙 그대로.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23f3e4c8'/%3E%3Cellipse cx='50' cy='80' rx='26' ry='8' fill='%23a9744a'/%3E%3Ccircle cx='50' cy='34' r='13' fill='%235b4632'/%3E%3Cpath d='M35 58 Q50 46 65 58 L69 74 H31 Z' fill='%235b4632'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css?v=20261227a">
+<link rel="stylesheet" href="../../exit.css?v=20261225c">
+</head>
+<body>
+
+<div class="app" id="app" data-screen="home">
+
+  <!-- ===================== 타이틀 (모드 선택) ===================== -->
+  <section class="screen home" id="screenHome">
+    <div class="portal-bar">
+      <a class="portal-exit is-compact" data-tone="cream" href="../../" aria-label="Play.hancum 전체 게임으로" title="전체 게임으로">
+        <svg class="pe-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
+        <span class="pe-full">전체 게임</span><span class="pe-short">전체</span>
+      </a>
+      <div class="top-right">
+        <button class="mute-btn" id="btnMuteHome" type="button" aria-label="소리 켜기/끄기" aria-pressed="true" title="소리">🔊</button>
+        <span class="sample-pill">샘플 체험판</span>
+      </div>
+    </div>
+
+    <header class="home-head">
+      <div class="home-emblem" aria-hidden="true">
+        <span class="he-sq he-light"></span><span class="he-sq he-dark"></span>
+        <span class="he-piece">♞</span>
+      </div>
+      <h1>체스</h1>
+      <p class="home-sub">원목 체스판 위에서 펼치는 <b>두뇌 전략</b></p>
+    </header>
+
+    <div class="rule-chips" aria-label="지원 규칙">
+      <span class="rchip">캐슬링</span><span class="rchip">앙파상</span><span class="rchip">승급</span><span class="rchip">체크메이트</span>
+    </div>
+
+    <div class="home-card ai-card">
+      <div class="card-head">
+        <span class="card-ico" aria-hidden="true">🤖</span>
+        <div>
+          <div class="card-title">AI 대전</div>
+          <div class="card-sub">난이도를 고르면 바로 시작돼요</div>
+        </div>
+      </div>
+      <div class="diff-row" role="group" aria-label="AI 난이도">
+        <button class="diff-btn" id="btnAiEasy" data-diff="easy" type="button"><b>쉬움</b><small>🌱 입문</small></button>
+        <button class="diff-btn" id="btnAiNormal" data-diff="normal" type="button"><b>보통</b><small>♟ 2수 읽기</small></button>
+        <button class="diff-btn" id="btnAiHard" data-diff="hard" type="button"><b>어려움</b><small>👑 3수 읽기</small></button>
+      </div>
+    </div>
+
+    <div class="home-card">
+      <button class="two-btn" id="btnTwoPlayer" type="button">
+        <span class="two-ico" aria-hidden="true">👥</span>
+        <span class="two-txt"><b>둘이 하기</b><small>한 폰으로 흰색 · 검은색 번갈아 두기</small></span>
+        <span class="two-arrow" aria-hidden="true">›</span>
+      </button>
+    </div>
+
+    <div class="home-card guide-card" aria-label="두는 법">
+      <div class="guide-row"><span class="g-n">1</span><span>말을 누르면 <b>갈 수 있는 칸</b>이 점(이동)·고리(잡기)로 보여요</span></div>
+      <div class="guide-row"><span class="g-n">2</span><span>캐슬링 · 앙파상 · 폰 승급(Q/R/B/N)까지 <b>정식 규칙 그대로</b></span></div>
+      <div class="guide-row"><span class="g-n">3</span><span>실수했을 땐 <b>무르기</b>로 되돌리고, 언제든 <b>새 판</b>으로 다시 시작</span></div>
+    </div>
+
+    <div class="home-deco" id="homeDeco" aria-hidden="true"></div>
+    <p class="home-foot">🤍 흰색이 먼저 둬요 · 소리 끄기 가능 · 기록은 이 기기에만 저장돼요</p>
+  </section>
+
+  <!-- ===================== 플레이 ===================== -->
+  <section class="screen play" id="screenPlay" hidden>
+    <div class="portal-bar play-bar">
+      <button class="portal-exit is-compact" id="btnHome" type="button" aria-label="모드 선택으로" title="모드 선택으로">
+        <svg class="pe-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+        <span class="pe-full">모드 선택</span><span class="pe-short">모드</span>
+      </button>
+      <div class="top-right">
+        <span class="mode-pill" id="modePill">AI · 보통</span>
+        <button class="mute-btn" id="btnMutePlay" type="button" aria-label="소리 켜기/끄기" aria-pressed="true" title="소리">🔊</button>
+      </div>
+    </div>
+
+    <div class="players">
+      <div class="pcard p-top" id="panelTop">
+        <span class="p-av" id="avTop" aria-hidden="true">🤖</span>
+        <span class="p-name" id="nameTop">AI · 보통</span>
+        <span class="p-cap" id="capTop" aria-label="잡힌 기물"></span>
+        <span class="p-adv" id="advTop"></span>
+      </div>
+      <div class="pcard p-bottom" id="panelBottom">
+        <span class="p-av" id="avBottom" aria-hidden="true">♙</span>
+        <span class="p-name" id="nameBottom">나 · 흰색</span>
+        <span class="p-cap" id="capBottom" aria-label="잡힌 기물"></span>
+        <span class="p-adv" id="advBottom"></span>
+      </div>
+    </div>
+
+    <div class="board-wrap" id="boardWrap">
+      <canvas id="board" aria-label="체스판"></canvas>
+    </div>
+
+    <div class="status-bar" id="statusBar" data-tone="turn" role="status" aria-live="polite">
+      <span class="status-dot" id="statusDot" aria-hidden="true"></span>
+      <span class="status-text" id="statusText">말을 고르세요</span>
+    </div>
+
+    <div class="controls">
+      <button class="ctl" id="btnUndo" type="button"><span aria-hidden="true">↩</span> 무르기</button>
+      <button class="ctl" id="btnNewGame" type="button"><span aria-hidden="true">🔄</span> 새 판</button>
+      <button class="ctl" id="btnHome2" type="button"><span aria-hidden="true">🏠</span> 모드</button>
+    </div>
+  </section>
+
+  <!-- ===================== 프로모션 선택 ===================== -->
+  <div class="overlay" id="promoOverlay" hidden>
+    <div class="overlay-card promo-card" role="dialog" aria-modal="true" aria-labelledby="promoTitle">
+      <h2 id="promoTitle">폰 승급</h2>
+      <p class="promo-sub">어떤 말로 바꿀까요?</p>
+      <div class="promo-row" id="promoRow">
+        <button class="promo-btn" type="button" data-promo="Q"><span class="promo-ico" data-piece="Q"></span><b>퀸</b></button>
+        <button class="promo-btn" type="button" data-promo="R"><span class="promo-ico" data-piece="R"></span><b>룩</b></button>
+        <button class="promo-btn" type="button" data-promo="B"><span class="promo-ico" data-piece="B"></span><b>비숍</b></button>
+        <button class="promo-btn" type="button" data-promo="N"><span class="promo-ico" data-piece="N"></span><b>나이트</b></button>
+      </div>
+      <button class="btn ghost" id="btnPromoCancel" type="button">취소</button>
+    </div>
+  </div>
+
+  <!-- ===================== 대국 결과 모달 ===================== -->
+  <div class="overlay" id="resultOverlay" hidden>
+    <div class="overlay-card result-card" role="dialog" aria-modal="true" aria-labelledby="resTitle">
+      <div class="res-emoji" id="resEmoji" aria-hidden="true">👑</div>
+      <h2 id="resTitle">승리!</h2>
+      <p class="res-sub" id="resSub">체크메이트 — 멋진 한 판이었어요</p>
+      <div class="res-detail" id="resDetail"></div>
+      <div class="res-actions">
+        <button class="btn primary" id="btnRematch" type="button">다시 하기</button>
+        <button class="btn ghost" id="btnResultHome" type="button">모드 선택</button>
+        <a class="btn link" id="resHomeLink" href="../../">전체 게임</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+</div>
+
+<script src="js/engine.js?v=20261227a"></script>
+<script src="js/game.js?v=20261227a"></script>
+<script src="https://api.hancum.com/static/hancum-track.js" defer></script>
+</body>
+</html>

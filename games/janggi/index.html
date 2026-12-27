@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!-- 다크 모드 · 삼성 인터넷 자동/강제 다크 반전 방지: 이 화면의 색을 브라우저가 임의로 뒤집지 않게 고정 -->
+<meta name="color-scheme" content="light only">
+<meta name="supported-color-schemes" content="light">
+<meta name="theme-color" content="#f5e6cc">
+<meta name="robots" content="noindex, nofollow">
+<title>장기 — AI와 두는 정통 한국 장기판 · 궁성 대각선·포 넘기·한수 쉼 (샘플 체험판)</title>
+<meta name="description" content="따뜻한 원목 9×10 장기판 위에서 AI와 두는 정통 한국 장기. 원앙마·양귀마·왼상·오른상 네 가지 차림, 궁성 대각선·포 넘기·마상 멱·장군·외통·점수승·한수 쉼까지 정확한 규칙 그대로.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23f5e6cc'/%3E%3Cpolygon points='30,8 70,8 92,30 92,70 70,92 30,92 8,70 8,30' fill='%23e7c188' stroke='%231d4f9c' stroke-width='6'/%3E%3Ctext x='50' y='68' font-size='52' font-weight='900' text-anchor='middle' fill='%231d4f9c'%3E%E6%A5%9A%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css?v=20261227a">
+<link rel="stylesheet" href="../../exit.css?v=20261225c">
+</head>
+<body>
+
+<div class="app" id="app" data-screen="home">
+
+  <!-- ===================== 타이틀 (모드 선택) ===================== -->
+  <section class="screen home" id="screenHome">
+    <div class="portal-bar">
+      <a class="portal-exit is-compact" data-tone="cream" href="../../" aria-label="Play.hancum 전체 게임으로" title="전체 게임으로">
+        <svg class="pe-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
+        <span class="pe-full">전체 게임</span><span class="pe-short">전체</span>
+      </a>
+      <div class="top-right">
+        <button class="mute-btn" id="btnMuteHome" type="button" aria-label="소리 켜기/끄기" aria-pressed="true" title="소리">🔊</button>
+        <span class="sample-pill">샘플 체험판</span>
+      </div>
+    </div>
+
+    <header class="home-head">
+      <div class="home-emblem" aria-hidden="true">
+        <span class="em-piece em-cho">楚</span>
+        <span class="em-piece em-han">漢</span>
+      </div>
+      <h1>장기</h1>
+      <p class="home-sub">정통 한국 장기 <b>9×10 판</b> · 궁성 대각선까지</p>
+    </header>
+
+    <div class="rule-chips" aria-label="지원 규칙">
+      <span class="rchip">궁성 대각선</span><span class="rchip">포 넘기</span><span class="rchip">한수 쉼</span><span class="rchip">외통 · 점수승</span>
+    </div>
+
+    <div class="home-card charim-card">
+      <div class="card-head">
+        <span class="card-ico" aria-hidden="true">🐎</span>
+        <div>
+          <div class="card-title">시작 차림</div>
+          <div class="card-sub">마와 상의 자리를 골라요 (초·한 같은 차림)</div>
+        </div>
+      </div>
+      <div class="charim-grid" id="charimGrid" role="group" aria-label="장기 차림">
+        <button class="charim-btn is-on" type="button" data-charim="an"><b>안상 · 원앙마</b><small>마 · 상 · 상 · 마</small></button>
+        <button class="charim-btn" type="button" data-charim="bakkat"><b>바깥상 · 양귀마</b><small>상 · 마 · 마 · 상</small></button>
+        <button class="charim-btn" type="button" data-charim="left"><b>왼상차림</b><small>상 · 마 · 상 · 마</small></button>
+        <button class="charim-btn" type="button" data-charim="right"><b>오른상차림</b><small>마 · 상 · 마 · 상</small></button>
+      </div>
+      <button class="toggle-row" id="optHangulHome" type="button" aria-pressed="true">
+        <span class="toggle-lbl">장기알 <b>한글 보조 표기</b> (차 · 포 · 마 …)</span>
+        <span class="switch" aria-hidden="true"><span class="knob"></span></span>
+      </button>
+    </div>
+
+    <div class="home-card ai-card">
+      <div class="card-head">
+        <span class="card-ico" aria-hidden="true">🤖</span>
+        <div>
+          <div class="card-title">AI 대전</div>
+          <div class="card-sub">초(파랑)를 잡고 먼저 둬요</div>
+        </div>
+      </div>
+      <div class="diff-row" role="group" aria-label="AI 난이도">
+        <button class="diff-btn" id="btnAiEasy" data-diff="easy" type="button"><b>쉬움</b><small>🌱 입문</small></button>
+        <button class="diff-btn" id="btnAiNormal" data-diff="normal" type="button"><b>보통</b><small>♟ 2수 읽기</small></button>
+        <button class="diff-btn" id="btnAiHard" data-diff="hard" type="button"><b>어려움</b><small>👑 3~4수 읽기</small></button>
+      </div>
+    </div>
+
+    <div class="home-card two-card">
+      <button class="two-btn" id="btnTwoPlayer" type="button">
+        <span class="two-ico" aria-hidden="true">👥</span>
+        <span class="two-txt"><b>둘이 하기</b><small>한 폰으로 초(楚) · 한(漢) 번갈아 두기</small></span>
+        <span class="two-arrow" aria-hidden="true">›</span>
+      </button>
+    </div>
+
+    <div class="home-card guide-card" aria-label="두는 법">
+      <div class="guide-row"><span class="g-n">1</span><span>말을 누르면 <b>갈 수 있는 점</b>이 점(이동)·고리(잡기)로 보여요</span></div>
+      <div class="guide-row"><span class="g-n">2</span><span>포는 <b>한 개를 넘어야</b> 움직이고, 궁성에서는 <b>대각선</b>도 탑니다</span></div>
+      <div class="guide-row"><span class="g-n">3</span><span>궁이 몰리면 <b>장군!</b> · 둘 다 쉬면 <b>점수 판정</b>(차13·포7·마5·상3·사3·졸2 + 한 덤1.5)</span></div>
+    </div>
+
+    <div class="home-deco" aria-hidden="true">
+      <span class="deco-piece d-cho">楚</span><span class="deco-piece d-cho">車</span><span class="deco-piece d-cho">包</span><span class="deco-piece d-cho">馬</span><span class="deco-piece d-cho">象</span><span class="deco-piece d-cho">士</span><span class="deco-piece d-cho">卒</span>
+      <span class="deco-piece d-han">漢</span><span class="deco-piece d-han">車</span><span class="deco-piece d-han">包</span>
+    </div>
+    <p class="home-foot">🔵 초(楚)가 먼저 둬요 · 소리 끄기 가능 · 기록은 이 기기에만 저장돼요</p>
+  </section>
+
+  <!-- ===================== 플레이 ===================== -->
+  <section class="screen play" id="screenPlay" hidden>
+    <div class="portal-bar play-bar">
+      <button class="portal-exit is-compact" id="btnHome" type="button" aria-label="모드 선택으로" title="모드 선택으로">
+        <svg class="pe-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+        <span class="pe-full">모드 선택</span><span class="pe-short">모드</span>
+      </button>
+      <div class="top-right">
+        <button class="pill-btn" id="btnHangul" type="button" aria-pressed="true" title="한글 보조 표기">한글 ON</button>
+        <span class="mode-pill" id="modePill">AI · 보통</span>
+        <button class="mute-btn" id="btnMutePlay" type="button" aria-label="소리 켜기/끄기" aria-pressed="true" title="소리">🔊</button>
+      </div>
+    </div>
+
+    <div class="players">
+      <div class="pcard p-top" id="panelTop">
+        <span class="p-av" id="avTop" aria-hidden="true">🤖</span>
+        <span class="p-name" id="nameTop">AI · 보통 · 한(漢)</span>
+        <span class="p-cap p-score" id="scoreTop">漢 73.5점</span>
+      </div>
+      <div class="pcard p-bottom" id="panelBottom">
+        <span class="p-av" id="avBottom" aria-hidden="true">🔵</span>
+        <span class="p-name" id="nameBottom">나 · 초(楚)</span>
+        <span class="p-cap p-score" id="scoreBottom">楚 72점</span>
+      </div>
+    </div>
+
+    <div class="board-wrap" id="boardWrap">
+      <canvas id="board" aria-label="장기판"></canvas>
+    </div>
+
+    <div class="status-bar" id="statusBar" data-tone="turn" role="status" aria-live="polite">
+      <span class="status-dot" id="statusDot" aria-hidden="true"></span>
+      <span class="status-text" id="statusText">말을 고르세요</span>
+    </div>
+
+    <div class="controls ctl-4">
+      <button class="ctl" id="btnUndo" type="button"><span aria-hidden="true">↩</span> 무르기</button>
+      <button class="ctl" id="btnPass" type="button"><span aria-hidden="true">⏭</span> 한수 쉼</button>
+      <button class="ctl" id="btnNewGame" type="button"><span aria-hidden="true">🔄</span> 새 판</button>
+      <button class="ctl" id="btnHome2" type="button"><span aria-hidden="true">🏠</span> 모드</button>
+    </div>
+  </section>
+
+  <!-- ===================== 대국 결과 모달 ===================== -->
+  <div class="overlay" id="resultOverlay" hidden>
+    <div class="overlay-card result-card" role="dialog" aria-modal="true" aria-labelledby="resTitle">
+      <div class="res-emoji" id="resEmoji" aria-hidden="true">👑</div>
+      <h2 id="resTitle">승리!</h2>
+      <p class="res-sub" id="resSub">외통 — 멋진 한 판이었어요</p>
+      <div class="res-detail" id="resDetail"></div>
+      <div class="res-actions">
+        <button class="btn primary" id="btnRematch" type="button">다시 하기</button>
+        <button class="btn ghost" id="btnResultHome" type="button">모드 선택</button>
+        <a class="btn link" id="resHomeLink" href="../../">전체 게임</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+</div>
+
+<script src="js/engine.js?v=20261227a"></script>
+<script src="js/game.js?v=20261227a"></script>
+<script src="https://api.hancum.com/static/hancum-track.js" defer></script>
+</body>
+</html>
