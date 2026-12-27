@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<!-- 다크 모드 · 삼성 인터넷 자동/강제 다크 반전 방지: 이 화면의 색을 브라우저가 임의로 뒤집지 않게 고정 -->
+<!-- 다크 모드 · 삼성 인터넷 자동/강제 다크 반전 방지 -->
 <meta name="color-scheme" content="light only">
 <meta name="supported-color-schemes" content="light">
 <meta name="theme-color" content="#fff3df">
 <meta name="robots" content="noindex, nofollow">
-<title>🍢 골목 분식집 타이쿤 — 한국형 탭 조립 서빙 게임 (샘플)</title>
-<meta name="description" content="떡볶이·어묵·김밥·모듬튀김을 병렬로 조리하고, 반짝이는 황금 타이밍에 서빙해 팁을 챙기며, 동전 더미를 수거하는 골목 분식집 타이쿤. 5일차 뒤에는 무한 경영 모드와 오늘의 이벤트가 기다려요.">
+<title>🍢 골목 분식 푸드트럭 — 한국형 카운터 타이쿤 v2 (샘플)</title>
+<meta name="description" content="푸드트럭 창문 앞 손님에게 재료를 톡 넣고, 톡 조리하고, 톡 담아서, 톡 서빙하는 골목 분식 푸드트럭 타이쿤. 떡볶이·어묵·김밥·튀김·음료 5종 조리기구 업그레이드와 자동화, 1~5일차 성장과 6일차~ 무한 경영.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23fff3dd'/%3E%3Cpath d='M18 48h64c0 20-13 30-32 30S18 68 18 48z' fill='%23fffaf2' stroke='%235a3220' stroke-width='5'/%3E%3Cellipse cx='50' cy='48' rx='31' ry='10' fill='%23e63946' stroke='%235a3220' stroke-width='4'/%3E%3Crect x='33' y='41' width='14' height='8' rx='4' fill='%23fffaf2' transform='rotate(-14 40 45)'/%3E%3Crect x='55' y='42' width='14' height='8' rx='4' fill='%23fffaf2' transform='rotate(12 62 46)'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="styles.css?v=20261227a">
+<link rel="stylesheet" href="styles.css?v=20261227v2">
 <link rel="stylesheet" href="../../exit.css?v=20261225c">
 </head>
 <body data-phase="home">
@@ -27,26 +27,29 @@
       </a>
       <div class="top-right">
         <button class="mute-btn" id="btnMuteHome" type="button" aria-label="소리 켜기/끄기" aria-pressed="true" title="소리">🔊</button>
-        <span class="sample-pill">샘플 체험판</span>
+        <span class="sample-pill">v2 푸드트럭</span>
       </div>
     </div>
 
     <div class="home-hero">
-      <div class="signboard" id="signboard" aria-hidden="true"></div>
-      <h1 class="home-title">골목 <b>분식집</b> <span class="tycoon-chip">타이쿤</span></h1>
-      <p class="home-sub">떡볶이 · 어묵탕 · 김밥 · 모듬튀김 — 손님을 웃기며 골목 맛집으로!</p>
+      <div class="hero-frame">
+        <img class="hero-img" src="assets/bg_truck.webp" alt="저녁 골목의 따뜻한 분식 푸드트럭 창문" draggable="false">
+        <div class="hero-awning" aria-hidden="true"></div>
+        <div class="hero-plate">🍢 골목 분식 <b>푸드트럭</b></div>
+        <div class="hero-foods" aria-hidden="true">
+          <img src="assets/food_tteok.webp" alt=""><img src="assets/food_eomuk.webp" alt=""><img src="assets/food_gimbap.webp" alt=""><img src="assets/food_fried.webp" alt=""><img src="assets/food_drink.webp" alt="">
+        </div>
+      </div>
+      <h1 class="home-title">골목 <b>분식</b> <span class="tycoon-chip">푸드트럭</span></h1>
+      <p class="home-sub">재료 <b>톡</b> → 조리 <b>톡</b> → 접시 <b>톡</b> → 서빙 <b>톡</b>! 손님은 기다리고 시간은 흘러요</p>
     </div>
 
     <div class="guide-card" id="guideCard">
-      <div class="gc-row"><span class="gc-n">1</span><span><b class="gc-chip gc-serve">👆 서빙</b> 완성된 음식을 <b>탭</b>하면 가장 급한 손님에게 쏙!</span></div>
-      <div class="gc-row"><span class="gc-n">2</span><span><b class="gc-chip gc-gold">✨ 황금!</b> 반짝이는 <b>3초</b> 안에 서빙하면 <b>팁 1.5배</b></span></div>
-      <div class="gc-row"><span class="gc-n">3</span><span><b class="gc-chip gc-coin">🪙 동전</b> 동전 더미를 <b>탭</b>해 수거하면 다음 손님이 와요</span></div>
-      <div class="gc-row"><span class="gc-n">4</span><span><b class="gc-chip gc-shop">🛠️ 상점</b> 영업이 끝나면 업그레이드! <b>6일차~ 무한 경영</b></span></div>
+      <div class="gc-row"><span class="gc-n">1</span><span><b class="gc-chip gc-ing">🥘 재료</b> 가운데 <b>재료함</b>을 톡 누르면 아래 <b>조리기구</b>가 조리를 시작해요</span></div>
+      <div class="gc-row"><span class="gc-n">2</span><span><b class="gc-chip gc-done">✨ 완성!</b> 반짝이는 <b>3초</b> 안에 조리기구를 톡 → <b>황금 접시</b>!</span></div>
+      <div class="gc-row"><span class="gc-n">3</span><span><b class="gc-chip gc-tray">🍽️ 트레이</b> 접시를 톡 누르면 기다리는 <b>손님</b>에게 쏙! <b>치즈·계란</b>은 접시에 톡 올리기</span></div>
+      <div class="gc-row"><span class="gc-n">4</span><span><b class="gc-chip gc-shop">🛠️ 업그레이드</b> 조리기구 <b>Lv.4 자동화</b> · 음료 <b>자동 채움</b> · 6일차~ 무한 경영</span></div>
     </div>
-
-    <div class="menu-strip" id="menuStrip" aria-label="분식 메뉴"></div>
-
-    <div class="cust-strip" id="custStrip" aria-label="골목 단골 손님들"></div>
 
     <div class="save-card" id="saveCard"></div>
 
@@ -54,7 +57,7 @@
       <button class="btn primary big" id="btnStart" type="button">▶ 1일차 장사 시작</button>
       <button class="btn ghost small" id="btnReset" type="button" hidden>기록 지우고 처음부터</button>
     </div>
-    <p class="home-foot">100% 손그림 SVG · 외부 이미지 0장 · 기록은 이 기기에만 저장돼요</p>
+    <p class="home-foot">무료 집 PC GPU 일러스트 · 합성 효과음 · 기록은 이 기기에만 저장돼요</p>
   </section>
 
   <!-- ===================== 영업 (플레이) ===================== -->
@@ -83,17 +86,36 @@
       <div class="hud-timebar"><div id="timeFill"></div></div>
     </header>
 
-    <main class="counter" id="counter">
-      <div class="counter-wall" aria-hidden="true"></div>
-      <div class="slots" id="slots"></div>
-    </main>
+    <!-- 상단: 푸드트럭 창문 (손님 + 주문 말풍선 + 인내심) -->
+    <section class="window-zone" id="windowZone" aria-label="푸드트럭 주문 창문">
+      <div class="win-bg" aria-hidden="true"></div>
+      <div class="win-awning" aria-hidden="true"></div>
+      <div class="win-sign" aria-hidden="true">🍢 골목 분식</div>
+      <div class="custs" id="custSlots"></div>
+      <div class="win-counter" aria-hidden="true"></div>
+    </section>
 
-    <section class="stations" id="stations" aria-label="조리대"></section>
+    <!-- 중단: 재료함 + 서빙 트레이 -->
+    <section class="mid-zone" id="midZone" aria-label="재료함과 서빙 트레이">
+      <div class="mid-panel ing-panel">
+        <div class="mid-label">🧺 재료함 <small>톡 → 조리 시작</small></div>
+        <div class="ing-chips" id="ingChips"></div>
+        <div class="top-chips" id="topChips" hidden></div>
+      </div>
+      <div class="mid-panel tray-panel">
+        <div class="mid-label">🍽️ 서빙 트레이 <small>톡 → 손님에게</small></div>
+        <div class="tray" id="traySlots"></div>
+      </div>
+    </section>
+
+    <!-- 하단: 뒤쪽 조리기구 카운터 -->
+    <section class="stations" id="stations" aria-label="뒤쪽 조리기구"></section>
+
     <div class="fx-layer" id="fxLayer" aria-hidden="true"></div>
     <div class="end-flash" id="endFlash" hidden><div class="ef-inner"><span id="endFlashIco">🔔</span><b id="endFlashTxt">영업 종료!</b></div></div>
   </section>
 
-  <!-- ===================== 영업 결과 · 상점 ===================== -->
+  <!-- ===================== 영업 결과 · 업그레이드 상점 ===================== -->
   <section class="screen shop" id="screenShop" hidden>
     <header class="shop-top">
       <a class="portal-exit is-compact" data-tone="cream" href="../../" aria-label="Play.hancum 전체 게임으로" title="전체 게임으로">
@@ -114,20 +136,18 @@
           <div class="res-title" id="resTitle">영업 성공!</div>
           <div class="res-rev"><small>오늘 매출</small> <b id="resRev">₩0</b></div>
         </div>
+        <div class="res-wallet"><small>보유</small> <b id="wallet">₩0</b></div>
       </div>
       <div class="res-targets" id="resTargets"></div>
       <div class="res-stats" id="resStats"></div>
     </div>
 
-    <section class="shop-sec">
-      <div class="shop-head">
-        <h2>🛠️ 업그레이드 상점</h2>
-        <span class="wallet">보유 <b id="wallet">₩0</b></span>
-      </div>
-      <div class="up-list" id="upList"></div>
-    </section>
+    <div class="shop-tabs" id="shopTabs" role="tablist">
+      <button class="shop-tab active" id="tabStations" data-tab="stations" type="button" role="tab">🍳 조리기구 업그레이드</button>
+      <button class="shop-tab" id="tabHouse" data-tab="house" type="button" role="tab">🏪 가게 업그레이드</button>
+    </div>
 
-    <p class="shop-note">💡 업그레이드는 다음 영업일부터 바로 체감돼요 · 5일차 ★1 달성 시 무한 경영 해금!</p>
+    <div class="up-list" id="upList"></div>
 
     <div class="shop-actions">
       <button class="btn primary big" id="btnNextDay" type="button">▶ 다음 날</button>
@@ -140,7 +160,7 @@
     <div class="intro-card" id="introCard" role="dialog" aria-modal="true" aria-labelledby="introDay">
       <div class="intro-dayline">
         <span class="intro-day" id="introDay">1일차</span>
-        <span class="intro-mode" id="introMode">골목 분식집 영업</span>
+        <span class="intro-mode" id="introMode">골목 분식 푸드트럭 영업</span>
       </div>
       <div class="intro-event" id="introEvent" data-event="normal">
         <div class="ie-icon" id="ieIcon" aria-hidden="true">🌤️</div>
@@ -151,7 +171,7 @@
         </div>
       </div>
       <div class="intro-goals" id="introGoals"></div>
-      <p class="intro-tip" id="introTip">✨ 완성된 음식이 반짝이는 3초 안에 탭하면 팁 1.5배!</p>
+      <p class="intro-tip" id="introTip">🥘 재료 톡 → ✨ 완성 톡 → 🍽️ 트레이 톡 → 😊 손님 톡!</p>
       <button class="btn primary big" id="btnIntroStart" type="button">영업 시작 ▶</button>
     </div>
   </div>
@@ -170,7 +190,7 @@
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </div>
 
-<script src="js/game.js?v=20261227a"></script>
+<script src="js/game.js?v=20261227v2"></script>
 <script src="https://api.hancum.com/static/hancum-track.js" defer></script>
 </body>
 </html>
