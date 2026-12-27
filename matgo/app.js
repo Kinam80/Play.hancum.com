@@ -560,13 +560,14 @@
     }
   }
 
-  function renderFloor(floorIds) {
+  function renderFloor(floorIds, pendingMonthOverride) {
     if (!app.slotEls) return;
     var disp = app.disp || {};
     var hidden = disp.hiddenFloor || null;
     var pairTop = disp.pairTop || null;
     var landed = disp.landed || null;
-    var pendingMonth = app.pendingCard ? Cards.CARD_MAP[app.pendingCard].month : 0;
+    var pendingMonth = pendingMonthOverride !== undefined ? Number(pendingMonthOverride || 0)
+      : (app.pendingCard ? Cards.CARD_MAP[app.pendingCard].month : 0);
     var byMonth = Plan.groupFloorByMonth(floorIds || []);
     for (var m = 1; m <= 12; m++) {
       var slot = app.slotEls[m];
@@ -745,6 +746,83 @@
     if (app._gsKey !== key) { app._gsKey = key; Sfx.prompt(); }
   }
 
+  /* ------------------------------------------------------------ 가져갈 패 고르기 (바닥에 같은 월 2장)
+     · 손패로 맞출 때(app.pendingCard)와 더미에서 뒤집은 패로 맞출 때(view.pending_choice) 모두
+       큰 선택 창에서 두 장을 나란히 보여 주고, 1장을 직접 눌러 고르게 합니다.
+     · 두 장이 같은 슬롯에 겹쳐 있어 뒤의 1장이 가려지던 문제를 없애기 위해, 선택 창에서는
+       두 장을 겹치지 않게 나란히 크게 보여 주고 무엇인지(광·열끗·띠·피) 글자로도 알려 줍니다. */
+  function cardKindTag(c) {
+    if (!c) return '';
+    if (c.kind === 'gwang') return c.rain ? '광 · 비광' : '광';
+    if (c.kind === 'yeolkkeut') return c.bird ? '열끗 · 고도리' : '열끗';
+    if (c.kind === 'gujin') return '국진 · 열끗/쌍피';
+    if (c.kind === 'tti') {
+      if (c.band === 'hongdan') return '띠 · 홍단';
+      if (c.band === 'cheongdan') return '띠 · 청단';
+      if (c.band === 'chodan') return '띠 · 초단';
+      return '띠 · 비띠';
+    }
+    if (c.kind === 'pi') return c.ssang ? '쌍피 (피 2장)' : '피 1장';
+    if (c.kind === 'bonus') return '보너스 · 피 ' + (c.pe_value || 0) + '장';
+    return '';
+  }
+
+  function pickerState(view) {
+    if (!view || app.anim.active || app.pendingView || app.actionBusy) return null;
+    if (view.phase === 'round_over' || view.phase === 'waiting') return null;
+    if (app.pendingCard) {
+      var m = Cards.CARD_MAP[app.pendingCard] ? Cards.CARD_MAP[app.pendingCard].month : 0;
+      var opts = (view.floor || []).filter(function (fid) { return Cards.CARD_MAP[fid] && Cards.CARD_MAP[fid].month === m; });
+      if (opts.length >= 2) return { options: opts.slice(), month: m, drawn: null, fromHand: app.pendingCard };
+      return null;
+    }
+    var pc = view.pending_choice;
+    if (view.phase === 'choose' && pc && Number(pc.player) === Number(view.you) && (pc.options || []).length >= 2) {
+      return { options: pc.options.slice(), month: Number(pc.month) || 0, drawn: pc.card || null, fromHand: null };
+    }
+    return null;
+  }
+
+  function renderPickOverlay(view) {
+    var ov = $('pickOverlay');
+    if (!ov) return;
+    var ctx = pickerState(view);
+    ov.classList.toggle('is-hidden', !ctx);
+    if (!ctx) {
+      ov.classList.remove('is-pending');
+      return;
+    }
+    ov.classList.add('is-pending');
+    $('pickSub').textContent = ctx.options.length + '장 중 1장을 누르세요';
+    var drawnEl = $('pickDrawn');
+    if (ctx.drawn) {
+      drawnEl.classList.remove('is-hidden');
+      var dc = Cards.CARD_MAP[ctx.drawn];
+      $('pickDrawnName').textContent = dc ? dc.name : '';
+      var dBox = $('pickDrawnCard');
+      if (dBox._sig !== ctx.drawn) { dBox._sig = ctx.drawn; dBox.innerHTML = cardHtml(ctx.drawn, 'pick-drawn-img'); }
+      $('pickNote').textContent = '뒤집은 패와 함께, 고른 패 1장만 가져와요.';
+    } else {
+      drawnEl.classList.add('is-hidden');
+      $('pickNote').textContent = '고른 패 1장만 내 패와 함께 가져와요. (취소: 내 패를 다시 누르기)';
+    }
+    var sig = ctx.options.join(',') + '|' + (ctx.drawn || '') + '|' + (ctx.fromHand || '');
+    var box = $('pickOptions');
+    if (box._sig === sig) return;
+    box._sig = sig;
+    box.innerHTML = ctx.options.map(function (id) {
+      var c = Cards.CARD_MAP[id];
+      return '<button type="button" class="pick-opt" data-pick="' + id + '" aria-label="' + escapeHtml(c.name + ' 가져가기') + '">'
+        + '<span class="pick-opt-card">' + cardHtml(id, 'pick-card') + '</span>'
+        + '<span class="pick-opt-name">' + escapeHtml(c.name) + '</span>'
+        + '<span class="pick-opt-tag">' + escapeHtml(cardKindTag(c)) + '</span>'
+        + '</button>';
+    }).join('');
+    box.querySelectorAll('.pick-opt').forEach(function (btn) {
+      btn.addEventListener('click', function () { onPickOption(btn.getAttribute('data-pick')); });
+    });
+  }
+
   function renderGame() {
     var view = app.view;
     if (!view) return;
@@ -809,6 +887,9 @@
     } else if (view.phase === 'go_stop') {
       if (isMyTurn) turnChip.textContent = '고 또는 스톱을 고르세요!';
       else { turnChip.textContent = '상대가 고/스톱 고르는 중…'; turnChip.classList.add('is-wait'); }
+    } else if (view.phase === 'choose') {
+      if (isMyTurn) turnChip.textContent = '가져갈 패를 고르세요!';
+      else { turnChip.textContent = '상대가 패를 고르는 중…'; turnChip.classList.add('is-wait'); }
     } else if (isMyTurn) {
       turnChip.textContent = '내 차례 — 패를 내세요';
     } else {
@@ -822,7 +903,10 @@
 
     // 바닥 — 고정 슬롯 12칸 + 오른쪽 고정 더미
     layoutFloor();
-    renderFloor(floorIds);
+    var pendingMonth = 0;
+    if (app.pendingCard) pendingMonth = Cards.CARD_MAP[app.pendingCard].month;
+    else if (view.phase === 'choose' && view.pending_choice) pendingMonth = Number(view.pending_choice.month) || 0;
+    renderFloor(floorIds, pendingMonth);
     var playable = canPlayNow(view);
 
     // 상대 손패(뒤집힌 패 수만큼) — 부채처럼 살짝 겹쳐 놓고 “10장” 숫자를 크게 함께 보여 줍니다
@@ -898,11 +982,15 @@
       && !app.anim.active && !app.pendingView && !app.actionBusy && !app.goStopPending;
     renderGoStopOverlay(view, showGS, myScore, oppScore, nm, legal);
 
+    // 어느 패를 가져갈지 고르는 큰 선택 창(바닥에 같은 월 2장이 있을 때 — 손패든 뒤집은 패든)
+    renderPickOverlay(view);
+
     // 힌트 문구
     var hint = $('handHint');
     if (view.phase === 'round_over') hint.textContent = '판이 끝났어요. 결과를 확인해 주세요.';
     else if (app.anim.active) hint.textContent = app.anim.label ? (app.anim.label + ' — 잠시만요…') : '패를 옮기는 중이에요…';
-    else if (app.pendingCard) hint.textContent = '바닥에서 맞출 패를 골라 주세요. (취소: 내 패를 다시 누르기)';
+    else if (app.pendingCard) hint.textContent = '선택창에서 가져갈 패 1장을 눌러 주세요. (취소: 내 패를 다시 누르기)';
+    else if (view.phase === 'choose') hint.textContent = isMyTurn ? '선택창에서 가져갈 패 1장을 눌러 주세요.' : '상대가 가져갈 패를 고르는 중이에요.';
     else if (view.phase === 'go_stop' && isMyTurn) hint.textContent = '7점을 넘었어요! 고 또는 스톱을 골라 주세요.';
     else if (playable) hint.textContent = '내 차례예요. 낼 패를 콕 눌러 주세요.';
     else if (isMyTurn && app.actionBusy) hint.textContent = '보내는 중…';
@@ -1080,7 +1168,7 @@
     }
     var gap = events[0].seq !== prevSeq + 1;
     var actions = 0;
-    events.forEach(function (ev) { if (ev.type === 'play' || ev.type === 'bomb') actions += 1; });
+    events.forEach(function (ev) { if (ev.type === 'play' || ev.type === 'bomb' || ev.type === 'choose') actions += 1; });
     if (gap || actions === 0 || actions > 2) {
       // 밀린 이벤트·카드 없는 이벤트(흔들기·고·스톱 등) 또는 따라잡기 — 연출 없이 바로 반영
       finishInstantView(view, prevSeq);
@@ -1340,6 +1428,7 @@
     app.disp.hiddenFloor = null;
     setStageDebug('sweep', stage.label || '쓰윽', stage.player);
     if (stage.message) applyStageMessage(stage);
+    if (stage.banner) showFxBanner(stage.banner, 'special', 820);
     renderGame();
     var destEl = stage.player === app.view.you ? $('myCaptured') : $('oppCaptured');
     var target = shrinkRect(rectOf(destEl) || rectOf($('floor')), 0.34);
@@ -1586,13 +1675,15 @@
     }
     var month = Cards.CARD_MAP[cardId].month;
     var matches = view.floor.filter(function (fid) { return Cards.CARD_MAP[fid].month === month; });
-    if (matches.length >= 2) {
+    if (matches.length === 2) {
+      // 바닥에 같은 월 2장 → 어느 것을 가져갈지 선택 창을 띄운다
       app.pendingCard = cardId;
-      app.tableMessage = '바닥에서 맞출 패를 골라 주세요!';
+      app.tableMessage = '어느 패를 가져갈까요? 2장 중 1장을 누르세요!';
       Sfx.tap();
       renderGame();
       return;
     }
+    // 0장·1장 → 바로 내기, 3장(뻑) → 고르지 않고 4장 모두 가져가므로 바로 내기
     app.pendingCard = null;
     doAction({ type: 'play', card: cardId, floor_choice: matches.length === 1 ? matches[0] : undefined });
   }
@@ -1603,6 +1694,18 @@
     var card = app.pendingCard;
     app.pendingCard = null;
     doAction({ type: 'play', card: card, floor_choice: floorId });
+  }
+  /* 선택 창(두 장 중 1장)에서 고른 패 — 손패로 맞출 때와 뒤집은 패로 맞출 때 모두 여기로 들어옵니다 */
+  function onPickOption(floorId) {
+    var view = app.view;
+    if (!view || app.anim.active) return;
+    if (app.pendingCard) { onFloorCardClick(floorId); return; }
+    if (view.phase === 'choose' && view.pending_choice) {
+      if (Number(view.pending_choice.player) !== Number(view.you)) return;
+      if ((view.pending_choice.options || []).indexOf(floorId) < 0) return;
+      Sfx.tap();
+      doAction({ type: 'choose', card: floorId });
+    }
   }
 
   function doAction(action) {
@@ -1660,7 +1763,7 @@
     if (app.mode !== 'ai' || !app.localState) return;
     if (app.anim.active || app.pendingView) return;
     var st = app.localState;
-    if (st.phase !== 'turn' && st.phase !== 'go_stop') return;
+    if (st.phase !== 'turn' && st.phase !== 'go_stop' && st.phase !== 'choose') return;
     if (Number(st.turn) !== 1) return;
     var gen = app.gen;
     var delay = app.aiLevel === 'easy' ? 900 : (app.aiLevel === 'medium' ? 780 : 680);
@@ -1669,7 +1772,7 @@
       if (gen !== app.gen || app.mode !== 'ai' || !app.localState) return;
       if (app.screen !== 'game') return;
       var state = app.localState;
-      if ((state.phase !== 'turn' && state.phase !== 'go_stop') || Number(state.turn) !== 1) return;
+      if ((state.phase !== 'turn' && state.phase !== 'go_stop' && state.phase !== 'choose') || Number(state.turn) !== 1) return;
       var rng = Math.random;
       var action = AI.chooseAction(state, 1, app.aiLevel, rng);
       if (!action) return;
@@ -1678,7 +1781,8 @@
       } catch (err) {
         // 혹시 모를 예외 — 합법적인 첫 수로 대체
         var legal = Engine.legalMoves(state, 1);
-        if (state.phase === 'go_stop') action = { type: 'stop' };
+        if (state.phase === 'choose') action = { type: 'choose', card: (state.pending_choice && state.pending_choice.options[0]) || '' };
+        else if (state.phase === 'go_stop') action = { type: 'stop' };
         else if (legal.bomb_months && legal.bomb_months.length) action = { type: 'bomb', month: legal.bomb_months[0] };
         else if (state.hands[1].length) action = { type: 'play', card: state.hands[1][0] };
         else return;
@@ -2147,6 +2251,13 @@
       goStopShown: function () { return $('goStopOverlay') && !$('goStopOverlay').classList.contains('is-hidden'); },
       bannerText: function () { return ($('fxBanner') && !$('fxBanner').classList.contains('is-hidden')) ? $('fxBannerText').textContent : ''; },
       state: function () { return app.view ? { phase: app.view.phase, turn: app.view.turn, you: app.view.you, round: app.view.round, seq: app.view.seq } : null; },
+      /* 검증용: 바닥·먹은 패·선택 대기 상태를 그대로 읽는다 */
+      floorIds: function () { return app.view ? (app.view.floor || []).slice() : []; },
+      captured: function () { return app.view ? JSON.parse(JSON.stringify(app.view.captured || {})) : null; },
+      pendingChoice: function () { return app.view && app.view.pending_choice ? JSON.parse(JSON.stringify(app.view.pending_choice)) : null; },
+      pendingCard: function () { return app.pendingCard || null; },
+      pickerShown: function () { return !!($('pickOverlay') && !$('pickOverlay').classList.contains('is-hidden')); },
+      pickerOptions: function () { return [...document.querySelectorAll('#pickOptions .pick-opt')].map(function (b) { return b.getAttribute('data-pick'); }); },
       scores: function () {
         if (!app.view) return null;
         var you = app.view.you;

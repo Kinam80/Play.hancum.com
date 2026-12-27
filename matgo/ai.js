@@ -147,6 +147,13 @@
   function chooseAction(state, player, difficulty, rng) {
     rng = rng || Math.random;
     if (Number(state.turn) !== player) return null;
+    if (state.phase === 'choose') {
+      // 바닥에 같은 월 2장 중 어느 것을 가져갈지 고르는 차례 — 점수 가치가 높은 패를 고릅니다
+      var pc = state.pending_choice;
+      if (!pc || !pc.options || !pc.options.length) return null;
+      var opts = pc.options.slice().sort(function (a, b) { return cardValue(b) - cardValue(a); });
+      return { type: 'choose', card: opts[0] };
+    }
     if (state.phase === 'go_stop') return chooseGoStop(state, player, difficulty, rng);
     if (state.phase === 'turn') {
       var act = choosePlay(state, player, difficulty, rng);

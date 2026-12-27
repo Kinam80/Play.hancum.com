@@ -96,7 +96,7 @@
     function snap() { return cloneState(cur); }
     function push(stage) { stage.state = snap(); stages.push(stage); }
 
-    function flushCapture(message, label) {
+    function flushCapture(message, label, banner) {
       if (!pending.length && !steals.length && !gives.length) return;
       var p = actor;
       var ps = String(p), os = String(1 - p);
@@ -121,6 +121,7 @@
         steal: steals.slice(), give: gives.slice(),
         startSfx: cards.length ? ['sweep'] : [], sfx: [],
         label: cards.length ? (label || '쓰윽!') : null,
+        banner: banner || null,
         wait: TIMING.SWEEP_HOLD, message: message || null, seq: null
       });
       pending = []; steals = []; gives = [];
@@ -200,6 +201,16 @@
           });
           return;
         }
+        if (r === 'choice') {
+          // 뒤집은 패가 바닥의 같은 월 2장과 맞았다 — 플레이어가 고를 때까지 바닥에 내려놓고 기다린다
+          push({
+            kind: 'place', player: actor, card: dcard, month: ddef.month,
+            from: 'deck', flip: true, result: 'choice',
+            startSfx: ['flip'], sfx: ['slap'], label: '착! → 고르기',
+            pairTop: null, wait: TIMING.DRAW_HOLD, message: ev.message || null, seq: ev.seq
+          });
+          return;
+        }
         // match · jjok · ddadak · bbuck_eat → 겹쳐 놓고 나중에 한꺼번에 쓸어 담는다
         (ev.captured || []).forEach(function (id) { pending.push(id); });
         (ev.pe_stolen || []).forEach(function (id) { steals.push(id); });
@@ -246,6 +257,23 @@
           startSfx: leftovers.length ? ['sweep'] : [], sfx: [], label: '쓰윽!',
           wait: TIMING.SWEEP_HOLD, message: ev.message || null, seq: ev.seq
         });
+        return;
+      }
+
+      if (t === 'choose') {
+        // 선택 대기(pending_choice)를 플레이어가 고른 1장으로 맞춘다 — 고른 패 + 뒤집은 패만 회수, 나머지 1장은 바닥에 남는다
+        actor = Number(ev.player);
+        (ev.captured || []).forEach(function (id) { pending.push(id); });
+        (ev.pe_stolen || []).forEach(function (id) { steals.push(id); });
+        flushCapture(ev.message || null, '쓰윽!');
+        return;
+      }
+
+      if (t === 'sweep') {
+        // 쓸(판쓸이) — 이번 차례에 먹은 패를 쓸어 담고 상대 피 1장을 함께 뺏는다
+        actor = Number(ev.player);
+        (ev.pe_stolen || []).forEach(function (id) { steals.push(id); });
+        flushCapture(ev.message || null, '쓸!', '쓸!');
         return;
       }
 

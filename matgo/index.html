@@ -25,7 +25,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230f4032'/%3E%3Crect x='24' y='18' width='52' height='64' rx='8' fill='%23fffdf6' stroke='%23f0c36a' stroke-width='4'/%3E%3Ctext x='50' y='64' text-anchor='middle' font-size='40' font-weight='900' fill='%231b6b52'%3E1%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="../exit.css?v=20261219d">
 <link rel="stylesheet" href="../invite.css?v=20261220a">
-<link rel="stylesheet" href="style.css?v=20261225a">
+<link rel="stylesheet" href="style.css?v=20261227a">
 </head>
 <body>
 <div id="app">
@@ -110,7 +110,7 @@
       </section>
 
       <p class="fair-note">🪙 가상 점수만 사용하는 <b>무료 놀이</b>입니다. 돈·결제·상품은 전혀 오가지 않아요.<br>점수가 0이 되면 언제든 무료로 다시 채울 수 있어요.</p>
-      <p class="credit-note">화투 패 그림: <a href="https://commons.wikimedia.org/wiki/Category:SVG_Hwatu" target="_blank" rel="noopener noreferrer">Wikimedia Commons 한국식 화투</a> (Spenĉjo · Louie Mantia, CC BY-SA 4.0) · <a href="cards/ATTRIBUTION.md" target="_blank" rel="noopener">출처</a><br>효과음·배경음악: <a href="https://kenney.nl/assets/casino-audio" target="_blank" rel="noopener noreferrer">Kenney</a> · <a href="https://opengameart.org/content/win-jingle" target="_blank" rel="noopener noreferrer">Fupi Win Jingle</a> · <a href="https://freepd.cn/music/track/ukulele-song" target="_blank" rel="noopener noreferrer">Rafael Krux ‘Ukulele Song’ (FreePD)</a> (CC0) · <a href="sounds/ATTRIBUTION.md" target="_blank" rel="noopener">출처</a><br><span class="ver-chip" id="matgoVer">v2026.12.25-01</span></p>
+      <p class="credit-note">화투 패 그림: <a href="https://commons.wikimedia.org/wiki/Category:SVG_Hwatu" target="_blank" rel="noopener noreferrer">Wikimedia Commons 한국식 화투</a> (Spenĉjo · Louie Mantia, CC BY-SA 4.0) · <a href="cards/ATTRIBUTION.md" target="_blank" rel="noopener">출처</a><br>효과음·배경음악: <a href="https://kenney.nl/assets/casino-audio" target="_blank" rel="noopener noreferrer">Kenney</a> · <a href="https://opengameart.org/content/win-jingle" target="_blank" rel="noopener noreferrer">Fupi Win Jingle</a> · <a href="https://freepd.cn/music/track/ukulele-song" target="_blank" rel="noopener noreferrer">Rafael Krux ‘Ukulele Song’ (FreePD)</a> (CC0) · <a href="sounds/ATTRIBUTION.md" target="_blank" rel="noopener">출처</a><br><span class="ver-chip" id="matgoVer">v2026.12.27-01</span></p>
 
       <section class="ph-seo-guide" aria-label="한판 맞고 — 조작법과 규칙">
     <h2>한판 맞고 — 조작법과 규칙</h2>
@@ -188,6 +188,24 @@
                 <button type="button" class="btn gs-btn stop" id="btnStopBig">✋ 스톱! (승리)</button>
               </div>
               <p class="gs-note" id="gsNote">고를 외치면 상대에게 차례가 넘어가요.</p>
+            </div>
+          </div>
+
+          <!-- 어느 패를 가져갈지 고르는 큰 선택 창 — 바닥에 같은 월 2장이 있을 때 (손패·뒤집은 패 모두) -->
+          <div class="pick-overlay is-hidden" id="pickOverlay" role="dialog" aria-modal="false" aria-labelledby="pickTitle">
+            <div class="pick-card">
+              <div class="pick-head">
+                <span class="pick-emoji" aria-hidden="true">👇</span>
+                <h2 class="pick-title" id="pickTitle">어느 패를 가져갈까요?</h2>
+              </div>
+              <p class="pick-sub" id="pickSub">2장 중 1장을 누르세요</p>
+              <div class="pick-drawn is-hidden" id="pickDrawn">
+                <span class="pick-drawn-k">뒤집은 패</span>
+                <span class="pick-drawn-card" id="pickDrawnCard"></span>
+                <span class="pick-drawn-n" id="pickDrawnName"></span>
+              </div>
+              <div class="pick-options" id="pickOptions"></div>
+              <p class="pick-note" id="pickNote"></p>
             </div>
           </div>
 
@@ -326,11 +344,12 @@
           <h3>🎯 맞고 하는 법 (2인)</h3>
           <ul class="rule-list">
             <li>손패 10장씩, 바닥 8장, 나머지는 더미. 같은 월 3장을 든 사람이 <b>선</b>(먼저 칠 차례), 없으면 방을 만든 사람.</li>
-            <li>내 차례에 <b>패 1장을 내고</b> → 바닥의 같은 월 패와 맞으면 가져와요. 바닥에 같은 월이 2장이면 <b>하나를 골라</b> 맞춰요.</li>
+            <li>내 차례에 <b>패 1장을 내고</b> → 바닥의 같은 월 패와 맞으면 가져와요. 바닥에 같은 월이 2장이면 <b>선택 창에서 하나를 골라</b> 맞춰요(낸 패로 맞출 때도, 뒤집은 패로 맞출 때도).</li>
             <li>이어서 <b>더미에서 1장 뒤집어</b> 같은 방식으로 맞춰요. 보너스 패가 나오면 가져가고 한 번 더 뒤집어요.</li>
             <li><b>쪽</b> — 낸 패가 바닥에 놓였는데 뒤집은 패가 같은 월 → 두 장 먹고 상대 피 1장 뺏기.</li>
             <li><b>따닥</b> — 바닥에 같은 월 2장, 낸 패로 하나 맞추고 뒤집은 패로 남은 하나 맞추기 → 4장 먹고 피 1장 뺏기.</li>
-            <li><b>뻑(설사·자뻑)</b> — 바닥 1장과 맞춘 패와 같은 월이 뒤집혀 나오면 그 3장을 바닥에 깔고 상대에게 피 1장. 나중에 그 달 4번째 패로 바닥 3장을 먹으면 <b>뻑 먹기</b>(피 1장 뺏기).</li>
+            <li><b>뻑(설사)</b> — 바닥 1장과 맞춘 패와 같은 월이 뒤집혀 나오면 그 3장을 바닥에 깔고 상대에게 피 1장. 바닥에 같은 월 3장이 깔려 있을 때(뻑) 그 달 네 번째 패로 4장을 모두 먹으면 <b>뻑 먹기</b>(상대 피 1장 뺏기), 내가 깐 뻑을 내가 먹으면 <b>자뻑</b>(상대 피 2장 뺏기).</li>
+            <li><b>쓸(판쓸이)</b> — 내 차례에 바닥의 마지막 패까지 모두 가져가 바닥이 완전히 비면 상대 피 1장 뺏기 (판의 마지막 턴은 제외).</li>
             <li><b>흔들기</b> — 같은 월 3장이 있으면 자기 차례에 선언(이기면 ×2). 그 달 4번째 패가 바닥에 있으면 <b>폭탄</b>으로 3장을 한꺼번에 내고 4장을 먹은 뒤 두 번 더 뒤집어요.</li>
             <li>7점 이상이 되면 <b>고</b>(계속) 또는 <b>스톱</b>(승리). 고를 외치면 상대에게 차례가 넘어가고, 다음에는 이전보다 1점 이상 더 모아야 다시 고/스톱할 수 있어요.</li>
             <li>더미가 다 떨어져 남은 바닥 패는 마지막으로 먹은 사람이 가져와요. 아무도 7점을 못 넘으면 나가리(무효).</li>
@@ -355,11 +374,11 @@
   <div class="toast is-hidden" id="toast" role="status" aria-live="polite"></div>
 </div>
 
-<script src="cards.js?v=20261225a" defer></script>
-<script src="engine.js?v=20261220a" defer></script>
-<script src="ai.js?v=20261220a" defer></script>
-<script src="plan.js?v=20261220a" defer></script>
-<script src="app.js?v=20261225a" defer></script>
+<script src="cards.js?v=20261227a" defer></script>
+<script src="engine.js?v=20261227a" defer></script>
+<script src="ai.js?v=20261227a" defer></script>
+<script src="plan.js?v=20261227a" defer></script>
+<script src="app.js?v=20261227a" defer></script>
 <script src="../invite.js?v=20261220a" defer></script>
 <script src="https://api.hancum.com/static/hancum-track.js" defer></script>
 </body>

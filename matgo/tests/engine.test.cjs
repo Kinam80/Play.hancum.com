@@ -205,6 +205,22 @@ test('고·스톱 흐름과 고 보너스', () => {
   assert.deepStrictEqual(r.multipliers.map((m) => m.name), ['광박']);
   assert.strictEqual(r.final_points, 24);
 });
+test('고를 외칠 때 상대가 손패를 다 썼으면(폭탄 등) 건너뛰고 내가 이어서 친다', () => {
+  const st = stateWith(['hw05_pi_a'], [], ['hw02_pi_a', 'hw03_pi_a'], ['hw04_pi_a', 'hw06_pi_a'], {
+    phase: 'go_stop',
+    cap0: { gwang: ['hw01_gwang', 'hw03_gwang', 'hw08_gwang'], yeolkkeut: ['hw02_yeol', 'hw04_yeol', 'hw08_yeol'] }
+  });
+  assert(E.legalMoves(st, 0).can_go);
+  E.applyGo(st, 0);
+  assert.strictEqual(st.phase, 'turn');
+  assert.strictEqual(st.turn, 0, '상대(1) 손이 비었으니 내가 이어서');
+  const g = st.events[st.events.length - 1];
+  assert.strictEqual(g.type, 'go');
+  assert.strictEqual(g.skip, 1);
+  E.applyPlay(st, 0, 'hw05_pi_a');
+  assert.strictEqual(st.phase, 'round_over');
+});
+
 test('나가리', () => {
   const st = stateWith(['hw05_pi_a'], ['hw06_pi_b'], ['hw02_pi_a', 'hw03_pi_a'], ['hw07_pi_a', 'hw08_pi_a']);
   E.applyPlay(st, 0, 'hw05_pi_a');
@@ -252,6 +268,119 @@ test('쓰리뻑 즉시 승리', () => {
   assert.strictEqual(st.result.reason, 'three_bbuck');
   assert.strictEqual(st.result.final_points, 7);
 });
+
+console.log('▶ 규칙 보강 — 뻑 4장 먹기·자뻑·쓸·뒤집은 패 2장 선택');
+test('바닥에 같은 월 3장(처음부터 깔린 뻑) + 손패 4번째 패 → 고르지 않고 4장 모두 + 상대 피 1장', () => {
+  const st = stateWith(['hw01_gwang', 'hw05_pi_a'], ['hw01_pi_b', 'hw06_pi_a'], ['hw01_hongdan', 'hw01_pi_a', 'hw01_pi_b', 'hw02_pi_a'], ['hw04_pi_a', 'hw07_pi_a'], { cap1: { pi: ['hw09_pi_a'] } });
+  assert.strictEqual(st.bbuck_floor['1'], undefined);
+  E.applyPlay(st, 0, 'hw01_gwang');
+  assert(st.captured[0].gwang.includes('hw01_gwang'));
+  assert(st.captured[0].tti.includes('hw01_hongdan'));
+  assert(st.captured[0].pi.includes('hw01_pi_a') && st.captured[0].pi.includes('hw01_pi_b'));
+  assert(st.captured[0].pi.includes('hw09_pi_a'), '상대 피 1장 뺏기');
+  assert(!st.captured[1].pi.includes('hw09_pi_a'));
+  assert.strictEqual(st.floor.filter((c) => C.CARD_MAP[c].month === 1).length, 0, '1월 3장 모두 바닥에서 사라짐');
+  assert(st.events.some((e) => e.type === 'play' && e.result === 'bbuck_eat'), '뻑 먹기 이벤트');
+});
+test('바닥 3장 뻑 + 4번째 패에 floor_choice를 함께 보내도 4장 모두 획득(옛 클라이언트 호환)', () => {
+  const st = stateWith(['hw01_gwang', 'hw05_pi_a'], ['hw01_pi_b', 'hw06_pi_a'], ['hw01_hongdan', 'hw01_pi_a', 'hw01_pi_b', 'hw02_pi_a'], ['hw04_pi_a', 'hw07_pi_a'], { cap1: { pi: ['hw09_pi_a'] } });
+  E.applyPlay(st, 0, 'hw01_gwang', 'hw01_pi_a');
+  assert(st.captured[0].gwang.includes('hw01_gwang'));
+  assert(st.captured[0].tti.includes('hw01_hongdan'));
+  assert(st.captured[0].pi.includes('hw01_pi_a') && st.captured[0].pi.includes('hw01_pi_b'));
+  assert(st.captured[0].pi.includes('hw09_pi_a'));
+  assert.strictEqual(st.floor.filter((c) => C.CARD_MAP[c].month === 1).length, 0);
+});
+test('덱에서 뒤집은 패가 바닥 3장(뻑)과 맞아도 4장 모두 + 상대 피 1장', () => {
+  const st = stateWith(['hw05_pi_a', 'hw06_pi_b'], ['hw07_pi_a', 'hw08_pi_a'], ['hw01_hongdan', 'hw01_pi_a', 'hw01_pi_b', 'hw02_pi_a'], ['hw03_pi_a', 'hw01_gwang'], { cap1: { pi: ['hw09_pi_a'] } });
+  E.applyPlay(st, 0, 'hw05_pi_a');
+  assert(st.captured[0].gwang.includes('hw01_gwang'));
+  assert(st.captured[0].tti.includes('hw01_hongdan'));
+  assert(st.captured[0].pi.includes('hw01_pi_a') && st.captured[0].pi.includes('hw01_pi_b'));
+  assert(st.captured[0].pi.includes('hw09_pi_a'), '상대 피 1장 뺏기');
+  assert.strictEqual(st.floor.filter((c) => C.CARD_MAP[c].month === 1).length, 0);
+  assert(st.events.some((e) => e.type === 'draw' && e.result === 'bbuck_eat'));
+});
+test('자뻑 — 내가 깐 뻑을 내가 먹으면 상대 피 2장', () => {
+  const st = stateWith(
+    ['hw01_hongdan', 'hw01_gwang', 'hw05_pi_a', 'hw06_pi_b'],
+    ['hw07_pi_a', 'hw08_pi_a'],
+    ['hw01_pi_a', 'hw02_pi_a', 'hw03_pi_a'],
+    ['hw10_pi_a', 'hw09_pi_a', 'hw01_pi_b'],
+    { cap0: { pi: ['hw11_pi_a'] }, cap1: { pi: ['hw12_ssangpi', 'hw10_pi_b', 'hw11_pi_b'] } }
+  );
+  E.applyPlay(st, 0, 'hw01_hongdan');
+  assert.strictEqual(st.bbuck[0], 1);
+  assert.strictEqual(st.bbuck_owner['1'], 0);
+  assert(st.captured[1].pi.includes('hw11_pi_a'), '뻑을 싸면 상대에게 피 1장');
+  assert(!st.captured[0].pi.includes('hw11_pi_a'));
+  E.applyPlay(st, 1, 'hw07_pi_a');
+  assert.strictEqual(st.turn, 0);
+  E.applyPlay(st, 0, 'hw01_gwang');
+  const ev = st.events.find((e) => e.result === 'bbuck_eat');
+  assert(ev && ev.self_bbuck === true, '자뻑 이벤트');
+  assert.strictEqual(st.captured[0].pi.length, 4, '뻑 4장에 든 피 2장 + 상대 피 2장');
+  assert(st.captured[0].pi.includes('hw10_pi_b') && st.captured[0].pi.includes('hw11_pi_a'), '상대 피 2장을 가져온다');
+  assert(!st.captured[1].pi.includes('hw10_pi_b') && !st.captured[1].pi.includes('hw11_pi_a'));
+  assert(st.captured[0].gwang.includes('hw01_gwang'));
+  assert(st.captured[0].tti.includes('hw01_hongdan'));
+  assert.deepStrictEqual(st.bbuck_floor, {});
+  assert.deepStrictEqual(st.bbuck_owner, {});
+  assert.strictEqual(st.floor.filter((c) => C.CARD_MAP[c].month === 1).length, 0);
+});
+test('쓸(판쓸이) — 바닥을 다 비우면 상대 피 1장, 판의 마지막 턴은 제외', () => {
+  const st = stateWith(['hw05_pi_b', 'hw07_pi_a'], ['hw08_pi_a', 'hw09_pi_a'], ['hw05_pi_a', 'hw06_pi_a'], ['hw06_pi_b'], { cap1: { pi: ['hw10_pi_a'] } });
+  E.applyPlay(st, 0, 'hw05_pi_b');
+  assert.strictEqual(st.floor.length, 0, '바닥이 완전히 비었다');
+  assert(st.events.some((e) => e.type === 'sweep'), '쓸 이벤트');
+  assert(st.captured[0].pi.includes('hw10_pi_a'), '상대 피 1장 뺏기');
+  assert(!st.captured[1].pi.includes('hw10_pi_a'));
+  assert.strictEqual(st.turn, 1);
+
+  const st2 = stateWith(['hw05_pi_b'], [], ['hw05_pi_a', 'hw06_pi_a'], ['hw06_pi_b'], { cap1: { pi: ['hw10_pi_a'] } });
+  E.applyPlay(st2, 0, 'hw05_pi_b');
+  assert(!st2.events.some((e) => e.type === 'sweep'), '마지막 턴은 쓸 아님');
+  assert(!st2.captured[0].pi.includes('hw10_pi_a'));
+  assert.strictEqual(st2.phase, 'round_over');
+});
+test('덱에서 뒤집은 패가 바닥의 같은 월 2장과 맞으면 선택 대기 → 고른 1장 + 뒤집은 패만 획득', () => {
+  const st = stateWith(['hw05_pi_a', 'hw07_pi_a'], ['hw08_pi_a', 'hw09_pi_a'], ['hw01_pi_a', 'hw01_pi_b', 'hw02_pi_a'], ['hw03_pi_a', 'hw01_gwang'], { cap1: { pi: ['hw10_pi_a'] } });
+  E.applyPlay(st, 0, 'hw05_pi_a');
+  assert.strictEqual(st.phase, 'choose');
+  assert.strictEqual(st.turn, 0);
+  assert.strictEqual(st.pending_choice.card, 'hw01_gwang');
+  assert.deepStrictEqual(st.pending_choice.options.slice().sort(), ['hw01_pi_a', 'hw01_pi_b']);
+  assert(st.floor.includes('hw01_pi_a') && st.floor.includes('hw01_pi_b'), '고르기 전에는 두 장이 바닥에 그대로');
+  assert(!st.captured[0].gwang.includes('hw01_gwang'), '아직 획득 전');
+  assert(st.events.some((e) => e.type === 'draw' && e.result === 'choice'));
+  assert.strictEqual(E.maskState(st, 0).pending_choice.card, 'hw01_gwang', '화면(view)에도 선택 대기가 보인다');
+  assert(E.legalMoves(st, 0).can_choose && !E.legalMoves(st, 0).can_play);
+  // 잘못된 선택은 거절
+  assert.throws(() => E.applyChoose(st, 1, 'hw01_pi_a'));
+  assert.throws(() => E.applyChoose(st, 0, 'hw02_pi_a'));
+  assert.throws(() => E.applyPlay(st, 0, 'hw07_pi_a'), '선택 대기 중에는 새 패를 낼 수 없다');
+  assert.strictEqual(st.phase, 'choose');
+  // 고른 1장 + 뒤집은 패만 획득, 나머지 1장은 바닥에 남는다
+  E.applyChoose(st, 0, 'hw01_pi_b');
+  assert.strictEqual(st.phase, 'turn');
+  assert.strictEqual(st.turn, 1);
+  assert.strictEqual(st.pending_choice, null);
+  assert.deepStrictEqual(st.captured[0].gwang, ['hw01_gwang']);
+  assert.deepStrictEqual(st.captured[0].pi, ['hw01_pi_b']);
+  assert(st.floor.includes('hw01_pi_a'), '고르지 않은 1장은 바닥에 남는다');
+  assert(!st.floor.includes('hw01_pi_b') && !st.floor.includes('hw01_gwang'));
+  assert(!st.captured[0].pi.includes('hw01_pi_a'));
+  assert(st.events.some((e) => e.type === 'choose' && e.floor_card === 'hw01_pi_b'));
+});
+test('손패로 바닥의 같은 월 2장 중 고른 1장만 획득 + 나머지는 바닥에', () => {
+  const st = stateWith(['hw01_gwang', 'hw05_pi_a'], ['hw07_pi_a', 'hw08_pi_a'], ['hw01_pi_a', 'hw01_pi_b', 'hw02_pi_a'], ['hw09_pi_a']);
+  E.applyPlay(st, 0, 'hw01_gwang', 'hw01_pi_b');
+  assert(st.captured[0].gwang.includes('hw01_gwang'));
+  assert(st.captured[0].pi.includes('hw01_pi_b'));
+  assert(!st.captured[0].pi.includes('hw01_pi_a'));
+  assert(st.floor.includes('hw01_pi_a'));
+  assert(!st.floor.includes('hw01_pi_b'));
+});
 test('국진 선택 변경', () => {
   const pi9 = [];
   for (let m = 1; m <= 9; m++) pi9.push('hw' + String(m).padStart(2, '0') + '_pi_a');
@@ -277,6 +406,10 @@ test('마스킹: 상대 손패는 보이지 않는다', () => {
 console.log('▶ AI 대전 시뮬레이션');
 function randomTurn(state, rng) {
   const p = state.turn;
+  if (state.phase === 'choose') {
+    const opts = (state.pending_choice && state.pending_choice.options) || [];
+    return { type: 'choose', card: opts[Math.floor(rng() * opts.length)] };
+  }
   if (state.phase === 'go_stop') {
     return rng() < 0.25 ? { type: 'go' } : { type: 'stop' };
   }
@@ -345,6 +478,7 @@ test('AI 수가 합법인지 — 고수 30국면 검사', () => {
       if (action.type === 'shake') assert(E.legalMoves(st, p).shake_months.includes(action.month));
       if (action.type === 'bomb') assert(E.legalMoves(st, p).bomb_months.includes(action.month));
       if (action.type === 'go' || action.type === 'stop') assert(st.phase === 'go_stop');
+      if (action.type === 'choose') assert(st.pending_choice.options.includes(action.card));
       E.applyAction(st, p, action);
     }
   }

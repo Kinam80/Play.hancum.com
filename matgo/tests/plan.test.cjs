@@ -291,10 +291,10 @@ const appSrc = fs.readFileSync(path.join(MATGO, 'app.js'), 'utf8');
 const htmlSrc = fs.readFileSync(path.join(MATGO, 'index.html'), 'utf8');
 const cssSrc = fs.readFileSync(path.join(MATGO, 'style.css'), 'utf8');
 
-test('app.js 가 참조하는 19개 효과음 파일이 sounds/ 에 모두 있고 MP3 로 읽힌다', () => {
+test('app.js 가 참조하는 20개 효과음 파일이 sounds/ 에 모두 있고 MP3 로 읽힌다', () => {
   const block = appSrc.slice(appSrc.indexOf('var SOUND_FILES'), appSrc.indexOf('};', appSrc.indexOf('var SOUND_FILES')));
   const names = [...block.matchAll(/(\w+):\s*'sounds\/([\w-]+\.mp3)'/g)];
-  assert.strictEqual(names.length, 19, 'SOUND_FILES 개수 ' + names.length);
+  assert.strictEqual(names.length, 20, 'SOUND_FILES 개수 ' + names.length);
   for (const [, key, file] of names) {
     const full = path.join(MATGO, 'sounds', file);
     assert(fs.existsSync(full), key + ' 파일 없음: ' + full);

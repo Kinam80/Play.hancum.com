@@ -147,6 +147,8 @@
       bombs: { 0: 0, 1: 0 },
       bbuck: { 0: 0, 1: 0 },
       bbuck_floor: {},
+      bbuck_owner: {},
+      pending_choice: null,
       go_count: { 0: 0, 1: 0 },
       go_threshold: { 0: 0, 1: 0 },
       gujin_pref: { 0: 'auto', 1: 'auto' },
@@ -198,6 +200,8 @@
     state.bombs = { 0: 0, 1: 0 };
     state.bbuck = { 0: 0, 1: 0 };
     state.bbuck_floor = {};
+    state.bbuck_owner = {};
+    state.pending_choice = null;
     state.go_count = { 0: 0, 1: 0 };
     state.go_threshold = { 0: 0, 1: 0 };
     state.gujin_pref = { 0: 'auto', 1: 'auto' };
@@ -318,6 +322,37 @@
     return state.floor.filter(function (cid) { return CARDS_BY_ID[cid].month === month; });
   }
 
+  /* 바닥에 깔린 같은 월 3장(뻑)을 4번째 패로 모두 먹는다.
+     · 뻑을 깐 사람(bbuck_owner)이 아니면 → 상대 피 1장 뺏기
+     · 뻑을 깐 사람이 자기 뻑을 먹으면(자뻑) → 상대 피 2장 뺏기
+     · 어느 쪽이든 바닥 3장 + 4번째 패 = 4장을 모두 가진다 */
+  function takeBbuckFloor(state, player, month, floorIds, ownCard, how) {
+    floorIds.forEach(function (cid) {
+      state.floor.splice(state.floor.indexOf(cid), 1);
+      capture(state, player, cid);
+    });
+    capture(state, player, ownCard);
+    var key = String(month);
+    var owner = state.bbuck_owner ? state.bbuck_owner[key] : undefined;
+    var selfBbuck = owner !== undefined && owner !== null && Number(owner) === Number(player);
+    delete state.bbuck_floor[key];
+    if (state.bbuck_owner) delete state.bbuck_owner[key];
+    state.last_capturer = player;
+    var want = selfBbuck ? 2 : 1;
+    var stole = stealPe(state, player, 1 - player, want);
+    var msg;
+    if (selfBbuck) {
+      msg = '자뻑! 내가 깐 뻑 ' + month + '월 4장을 모두 먹고 상대 피 두 장을 뺏습니다.'
+        + (stole.length >= 2 ? '' : (stole.length ? ' (상대 피가 한 장뿐)' : ' (상대 피가 없음)'));
+    } else {
+      msg = '뻑 먹기! ' + month + '월 4장을 모두 먹고 상대 피 한 장을 뺏습니다.' + (stole.length ? '' : ' (상대 피가 없음)');
+    }
+    return {
+      type: how === 'play' ? 'play' : 'draw', player: player, card: ownCard, result: 'bbuck_eat',
+      captured: floorIds.concat([ownCard]), pe_stolen: stole, self_bbuck: selfBbuck, message: msg
+    };
+  }
+
   function drawOne(state, player, ctx, events) {
     var playedId = ctx.played || null;
     var playMatched = !!ctx.play_matched;
@@ -326,7 +361,7 @@
     while (guard++ < 100) {
       if (!state.deck.length) {
         events.push({ type: 'draw', player: player, card: null, result: 'empty' });
-        return;
+        return 'ok';
       }
       var did = state.deck.pop();
       var dcard = CARDS_BY_ID[did];
@@ -355,7 +390,7 @@
           type: 'draw', player: player, card: did, result: 'jjok', captured: [playedId, did], pe_stolen: stole,
           message: '쪽! 두 장 모두 가져오고 상대 피 한 장을 뺏습니다.' + (stole.length ? '' : ' (상대 피가 없어 뺏을 피는 없음)')
         });
-        return;
+        return 'ok';
       }
 
       // 2) 낸 패가 바닥과 맞았고 뒤집은 패도 같은 월
@@ -375,7 +410,7 @@
             type: 'draw', player: player, card: did, result: 'ddadak', captured: takenFloor.concat([did]), pe_stolen: stoleD,
             message: '따닥! 4장을 모두 가져오고 상대 피 한 장을 뺏습니다.' + (stoleD.length ? '' : ' (상대 피가 없음)')
           });
-          return;
+          return 'ok';
         }
         // 뻑(설사·자뻑): 방금 가져온 내 패·바닥 패를 되돌리고 뒤집은 패까지 3장을 바닥에
         var capturedPlay = ctx.captured_play || [];
@@ -388,34 +423,36 @@
         state.floor.push(did);
         var monthKey = String(played.month);
         state.bbuck_floor[monthKey] = state.floor.filter(function (cid) { return CARDS_BY_ID[cid].month === played.month; }).length;
+        if (!state.bbuck_owner) state.bbuck_owner = {};
+        state.bbuck_owner[monthKey] = player;
         state.bbuck[player] = Number(state.bbuck[player]) + 1;
         var gave = stealPe(state, 1 - player, player, 1);
         events.push({
           type: 'draw', player: player, card: did, result: 'bbuck', returned: returned.concat([did]), pe_given: gave,
           message: '뻑! ' + played.month + '월 3장이 바닥에 깔리고 상대에게 피 한 장을 줍니다.' + (gave.length ? '' : ' (줄 피가 없음)')
         });
-        return;
+        return 'ok';
       }
 
       // 3) 바닥에 같은 월이 있을 때
-      if (matches.length) {
-        var bbuckKey = String(dcard.month);
-        if (matches.length >= 3 && state.bbuck_floor[bbuckKey] !== undefined) {
-          var eaten = matches.slice(0, 3);
-          eaten.forEach(function (cid) {
-            state.floor.splice(state.floor.indexOf(cid), 1);
-            capture(state, player, cid);
-          });
-          capture(state, player, did);
-          delete state.bbuck_floor[bbuckKey];
-          state.last_capturer = player;
-          var stoleE = stealPe(state, player, 1 - player, 1);
-          events.push({
-            type: 'draw', player: player, card: did, result: 'bbuck_eat', captured: eaten.concat([did]), pe_stolen: stoleE,
-            message: '뻑 먹기! 바닥의 3장을 모두 먹고 상대 피 한 장을 뺏습니다.' + (stoleE.length ? '' : ' (상대 피가 없음)')
-          });
-          return;
-        }
+      if (matches.length >= 3) {
+        // 바닥에 같은 월 3장(뻑) → 뒤집은 패까지 4장을 모두 먹는다 (누가 깐 뻑이든)
+        events.push(takeBbuckFloor(state, player, dcard.month, matches.slice(0, 3), did, 'draw'));
+        return 'ok';
+      }
+      if (matches.length === 2) {
+        // 바닥에 같은 월 2장 → 어느 것을 가져갈지 플레이어가 직접 고른다 (선택 대기)
+        var optionIds = [matches[0], matches[1]];
+        state.pending_choice = { player: player, card: did, month: dcard.month, options: optionIds };
+        state.phase = 'choose';
+        state.turn = player;
+        events.push({
+          type: 'draw', player: player, card: did, result: 'choice', options: optionIds.slice(),
+          message: '뒤집은 ' + dcard.name + ' — 바닥의 ' + dcard.month + '월 패 2장 중 어느 것을 가져갈까요?'
+        });
+        return 'pause';
+      }
+      if (matches.length === 1) {
         var chosen = matches[0];
         state.floor.splice(state.floor.indexOf(chosen), 1);
         capture(state, player, chosen);
@@ -425,7 +462,7 @@
           type: 'draw', player: player, card: did, result: 'match', captured: [chosen, did],
           message: dcard.month + '월 맞춰 ' + CARDS_BY_ID[chosen].name + ' · ' + dcard.name + ' 획득'
         });
-        return;
+        return 'ok';
       }
 
       // 4) 맞는 패 없음 → 바닥에
@@ -434,8 +471,9 @@
         type: 'draw', player: player, card: did, result: 'floor',
         message: dcard.name + ' — 바닥에 놓았습니다.'
       });
-      return;
+      return 'ok';
     }
+    return 'ok';
   }
 
   function rawScoreCard(state, player) { return rawScore(state, player); }
@@ -491,7 +529,7 @@
     return result;
   }
 
-  function finishTurn(state, player, events) {
+  function finishTurn(state, player, events, turnOpts) {
     state.last_actor = player;
     if (Number(state.bbuck[player]) >= 3) {
       var r = {
@@ -534,6 +572,16 @@
       return;
     }
 
+    // 쓸(판쓸이): 이번 차례에 바닥의 마지막 패까지 가져가 바닥이 완전히 비면 상대 피 1장을 뺏는다
+    // (마지막 턴 — 양쪽 손패가 모두 떨어진 판 종료 차례 — 은 제외)
+    if (turnOpts && Number(turnOpts.floorBefore) > 0 && state.floor.length === 0) {
+      var swept = stealPe(state, player, 1 - player, 1);
+      events.push({
+        type: 'sweep', player: player, pe_stolen: swept,
+        message: '쓸! 바닥을 모두 쓸어 담아 상대 피 한 장을 뺏습니다.' + (swept.length ? '' : ' (상대 피가 없음)')
+      });
+    }
+
     if (canGoStop(state, player)) {
       state.turn = player; state.phase = 'go_stop';
       events.push({ type: 'go_stop_prompt', player: player });
@@ -561,7 +609,11 @@
   }
 
   function legalMoves(state, player) {
-    var legal = { can_play: false, can_go: false, can_stop: false, shake_months: [], bomb_months: [], gujin_pref: state.gujin_pref[player], can_gujin: false };
+    var legal = { can_play: false, can_go: false, can_stop: false, can_choose: false, choose_options: [], shake_months: [], bomb_months: [], gujin_pref: state.gujin_pref[player], can_gujin: false };
+    if (state.phase === 'choose' && state.pending_choice && Number(state.pending_choice.player) === player && Number(state.turn) === player) {
+      legal.can_choose = true;
+      legal.choose_options = state.pending_choice.options.slice();
+    }
     if (state.phase === 'turn' && Number(state.turn) === player) {
       legal.can_play = true;
       legal.can_gujin = true;
@@ -598,6 +650,7 @@
       throw MatgoError('바닥에서 고른 패가 이 월과 맞지 않습니다.', 400, 'bad_floor_choice');
     }
     var events = [];
+    var floorBefore = state.floor.length;
     state.hands[player].splice(state.hands[player].indexOf(cardId), 1);
     state.turn_count = Number(state.turn_count) + 1;
 
@@ -608,14 +661,13 @@
         type: 'play', player: player, card: cardId, result: 'bonus', captured: [cardId],
         message: card.name + ' — 피 ' + card.pe_value + '장 획득, 한 번 더 뒤집습니다.'
       });
-      drawOne(state, player, { played: null, play_matched: false }, events);
+      var bonusDraw = drawOne(state, player, { played: null, play_matched: false }, events);
       pushEvents(state, events);
-      finishTurn(state, player, events);
+      if (bonusDraw === 'pause') return; // 뒤집은 패가 바닥 2장과 맞아 플레이어 선택을 기다림
+      finishTurn(state, player, events, { floorBefore: floorBefore });
       pushEvents(state, events);
       return;
     }
-
-    var matches = floorMatches(state, card.month);
 
     if (!matches.length) {
       state.floor.push(cardId);
@@ -623,37 +675,39 @@
         type: 'play', player: player, card: cardId, result: 'floor', captured: [],
         message: card.name + ' — 바닥에 놓았습니다.'
       });
-      drawOne(state, player, { played: cardId, play_matched: false, remaining_floor_same: 0 }, events);
-    } else if (matches.length >= 3 && state.bbuck_floor[String(card.month)] !== undefined) {
-      var taken = matches.slice(0, 3);
-      taken.forEach(function (cid) {
-        state.floor.splice(state.floor.indexOf(cid), 1);
-        capture(state, player, cid);
-      });
-      capture(state, player, cardId);
-      delete state.bbuck_floor[String(card.month)];
-      state.last_capturer = player;
-      var stoleB = stealPe(state, player, 1 - player, 1);
-      events.push({
-        type: 'play', player: player, card: cardId, result: 'bbuck_eat', captured: taken.concat([cardId]), pe_stolen: stoleB,
-        message: '뻑 먹기! ' + card.month + '월 4장을 모두 먹고 상대 피 한 장을 뺏습니다.' + (stoleB.length ? '' : ' (상대 피가 없음)')
-      });
-      drawOne(state, player, { played: null, play_matched: false }, events);
-    } else {
-      var chosen = floorChoice !== undefined && floorChoice !== null && matches.indexOf(floorChoice) >= 0 ? floorChoice : matches[0];
-      state.floor.splice(state.floor.indexOf(chosen), 1);
-      capture(state, player, cardId);
-      capture(state, player, chosen);
-      state.last_capturer = player;
-      var remainingSame = floorMatches(state, card.month).length;
-      events.push({
-        type: 'play', player: player, card: cardId, result: 'match', captured: [chosen, cardId],
-        message: card.name + ' ↔ ' + CARDS_BY_ID[chosen].name + ' 짝 맞춤!'
-      });
-      drawOne(state, player, { played: cardId, play_matched: true, remaining_floor_same: remainingSame, captured_play: [cardId, chosen] }, events);
+      var floorDraw = drawOne(state, player, { played: cardId, play_matched: false, remaining_floor_same: 0 }, events);
+      pushEvents(state, events);
+      if (floorDraw === 'pause') return;
+      finishTurn(state, player, events, { floorBefore: floorBefore });
+      pushEvents(state, events);
+      return;
     }
+
+    if (matches.length >= 3) {
+      // 바닥에 같은 월 3장(뻑) → 낸 패까지 4장을 모두 먹는다 (누가 깐 뻑이든)
+      events.push(takeBbuckFloor(state, player, card.month, matches.slice(0, 3), cardId, 'play'));
+      var bbuckDraw = drawOne(state, player, { played: null, play_matched: false }, events);
+      pushEvents(state, events);
+      if (bbuckDraw === 'pause') return;
+      finishTurn(state, player, events, { floorBefore: floorBefore });
+      pushEvents(state, events);
+      return;
+    }
+
+    var chosen = floorChoice !== undefined && floorChoice !== null && matches.indexOf(floorChoice) >= 0 ? floorChoice : matches[0];
+    state.floor.splice(state.floor.indexOf(chosen), 1);
+    capture(state, player, cardId);
+    capture(state, player, chosen);
+    state.last_capturer = player;
+    var remainingSame = floorMatches(state, card.month).length;
+    events.push({
+      type: 'play', player: player, card: cardId, result: 'match', captured: [chosen, cardId],
+      message: card.name + ' ↔ ' + CARDS_BY_ID[chosen].name + ' 짝 맞춤!'
+    });
+    var matchDraw = drawOne(state, player, { played: cardId, play_matched: true, remaining_floor_same: remainingSame, captured_play: [cardId, chosen] }, events);
     pushEvents(state, events);
-    finishTurn(state, player, events);
+    if (matchDraw === 'pause') return; // 맞춤 뒤 뒤집은 패가 바닥 2장과 맞아 선택 대기
+    finishTurn(state, player, events, { floorBefore: floorBefore });
     pushEvents(state, events);
   }
 
@@ -678,6 +732,7 @@
     if (floorIds.length !== 1) throw MatgoError('바닥에 그 달의 4번째 패가 한 장 있어야 폭탄을 쓸 수 있습니다.', 400, 'cannot_bomb');
 
     var events = [];
+    var floorBefore = state.floor.length;
     var three = handIds.slice(0, 3);
     three.forEach(function (cid) {
       state.hands[player].splice(state.hands[player].indexOf(cid), 1);
@@ -693,12 +748,43 @@
       type: 'bomb', player: player, month: month, cards: three.concat([floorIds[0]]), pe_stolen: stole,
       message: '💥 ' + MONTH_NAMES[month] + '월 폭탄! 4장을 한꺼번에 가져오고 상대 피 한 장을 뺏습니다. 두 번 더 뒤집습니다.'
     });
+    var paused = false;
     for (var i = 0; i < 2; i++) {
       if (!state.deck.length) break;
-      drawOne(state, player, { played: null, play_matched: false }, events);
+      if (drawOne(state, player, { played: null, play_matched: false }, events) === 'pause') { paused = true; break; }
     }
     pushEvents(state, events);
-    finishTurn(state, player, events);
+    if (paused) return; // 두 번 뒤집은 패가 바닥 2장과 맞아 플레이어 선택을 기다림
+    finishTurn(state, player, events, { floorBefore: floorBefore });
+    pushEvents(state, events);
+  }
+
+  /* 바닥에 같은 월 2장일 때 뒤집은 패로 맞추기 — 플레이어가 고른 바닥 패로 짝을 맺는다 */
+  function applyChoose(state, player, floorCardId) {
+    var pc = state.pending_choice;
+    if (state.phase !== 'choose' || !pc) throw MatgoError('지금은 패를 고를 때가 아닙니다.', 409, 'not_choosing');
+    if (Number(pc.player) !== player || Number(state.turn) !== player) throw MatgoError('상대 차례입니다. 잠시 기다려 주세요.', 409, 'not_your_turn');
+    if (typeof floorCardId !== 'string' || (pc.options || []).indexOf(floorCardId) < 0) {
+      throw MatgoError('바닥에서 고른 패가 이 월과 맞지 않습니다.', 400, 'bad_floor_choice');
+    }
+    var events = [];
+    var floorBefore = state.floor.length;
+    var drawn = CARDS_BY_ID[pc.card];
+    var chosen = CARDS_BY_ID[floorCardId];
+    state.pending_choice = null;
+    state.phase = 'turn';
+    state.turn = player;
+    state.floor.splice(state.floor.indexOf(floorCardId), 1);
+    capture(state, player, floorCardId);
+    capture(state, player, pc.card);
+    state.last_capturer = player;
+    events.push({
+      type: 'choose', player: player, card: pc.card, floor_card: floorCardId, result: 'match',
+      captured: [floorCardId, pc.card],
+      message: drawn.name + ' ↔ ' + chosen.name + ' 짝 맞춤! ' + chosen.name + ' · ' + drawn.name + ' 획득'
+    });
+    pushEvents(state, events);
+    finishTurn(state, player, events, { floorBefore: floorBefore });
     pushEvents(state, events);
   }
 
@@ -709,11 +795,16 @@
     var raw = Number(rawScore(state, player).total);
     state.go_count[player] = Number(state.go_count[player]) + 1;
     state.go_threshold[player] = raw;
-    state.turn = 1 - player;
+    var nextP = 1 - player;
+    // 상대가 손패를 다 써서 낼 패가 없으면(예: 폭탄으로 내 손패만 먼저 다 쓴 경우) 건너뛰고 내가 이어서 친다
+    var skipP = !state.hands[nextP].length ? nextP : null;
+    state.turn = skipP === null ? nextP : player;
     state.phase = 'turn';
     pushEvent(state, {
       type: 'go', player: player, go_count: state.go_count[player], score: raw + Number(state.go_count[player]),
+      skip: skipP,
       message: '고! (' + state.go_count[player] + '고) — 점수 +' + state.go_count[player] + ', 한 판 더 갑니다!'
+        + (skipP === null ? '' : ' 상대가 낼 패가 없어 이어서 칩니다.')
     });
   }
 
@@ -746,6 +837,7 @@
     if (state.phase === 'waiting') throw MatgoError('상대가 입장하길 기다리는 중입니다.', 409, 'waiting_for_opponent');
     var kind = String(action.type || '').trim().toLowerCase();
     if (kind === 'play') applyPlay(state, player, String(action.card || ''), action.floor_choice);
+    else if (kind === 'choose') applyChoose(state, player, String(action.card || action.floor_card || ''));
     else if (kind === 'shake') applyShake(state, player, action.month);
     else if (kind === 'bomb') applyBomb(state, player, action.month);
     else if (kind === 'go') applyGo(state, player);
@@ -794,6 +886,7 @@
       bombs: { '0': Number(state.bombs[0]), '1': Number(state.bombs[1]) },
       bbuck: { '0': Number(state.bbuck[0]), '1': Number(state.bbuck[1]) },
       bbuck_floor: Object.assign({}, state.bbuck_floor),
+      pending_choice: state.pending_choice ? JSON.parse(JSON.stringify(state.pending_choice)) : null,
       gujin_pref: { '0': state.gujin_pref[0], '1': state.gujin_pref[1] },
       last_actor: state.last_actor,
       last_capturer: state.last_capturer,
@@ -833,6 +926,7 @@
     startRound: startRound,
     startRoundWithDeck: startRoundWithDeck,
     applyPlay: applyPlay,
+    applyChoose: applyChoose,
     applyShake: applyShake,
     applyBomb: applyBomb,
     applyGo: applyGo,
