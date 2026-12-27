@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!-- 다크 모드 · 삼성 인터넷 자동/강제 다크 반전 방지: 이 화면의 색을 브라우저가 임의로 뒤집지 않게 고정 -->
+<meta name="color-scheme" content="light only">
+<meta name="supported-color-schemes" content="light">
+<meta name="theme-color" content="#fff6e8">
+<meta name="robots" content="noindex, nofollow">
+<title>시장바구니 기억하기 — 어르신 두뇌 깨우는 장보기 목록 기억 훈련 (샘플)</title>
+<meta name="description" content="잠깐 보여 주는 장보기 목록을 기억한 뒤, 섞인 진열대에서 방금 본 품목만 골라 담는 어르신 기억력 두뇌 운동. 연습·실전·두뇌 도전 세 가지 모드로 즐겨 보세요.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23fff3dd'/%3E%3Ccircle cx='36' cy='33' r='13' fill='%23e63946'/%3E%3Ccircle cx='64' cy='33' r='13' fill='%23f4a261'/%3E%3Cpath d='M34 38c0-10 7-17 16-17s16 7 16 17' fill='none' stroke='%2392400e' stroke-width='6' stroke-linecap='round'/%3E%3Cpath d='M20 46h60l-7 36H27z' fill='%23b45309'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css?v=20261227a">
+<link rel="stylesheet" href="../../exit.css?v=20261225c">
+</head>
+<body data-phase="home">
+
+<div class="app" id="app" data-phase="home">
+
+  <!-- ===================== 타이틀 (모드 선택) ===================== -->
+  <section class="screen home" id="screenHome">
+    <div class="portal-bar">
+      <a class="portal-exit is-compact" data-tone="cream" href="../../" aria-label="Play.hancum 전체 게임으로" title="전체 게임으로">
+        <svg class="pe-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
+        <span class="pe-full">전체 게임</span><span class="pe-short">전체</span>
+      </a>
+      <div class="top-right">
+        <button class="mute-btn" id="btnMuteHome" type="button" aria-label="소리 켜기/끄기" aria-pressed="true" title="소리">🔊</button>
+        <span class="sample-pill">샘플 체험판</span>
+      </div>
+    </div>
+
+    <header class="home-head">
+      <div class="home-logo" aria-hidden="true">
+        <span class="hl-note">🍎 🥕 🥛</span>
+        <span class="hl-cart">🛒</span>
+      </div>
+      <h1>시장바구니 <b>기억하기</b></h1>
+      <p class="home-sub">어르신 두뇌 운동 · 장보기 목록 기억 훈련</p>
+    </header>
+
+    <div class="guide-card" id="guideCard">
+      <div class="gc-row"><span class="gc-n">1</span><span><b class="gc-chip gc-chip-look">👀 보기</b> 잠깐 보여 준 <b>목록</b>을 외워요</span></div>
+      <div class="gc-row"><span class="gc-n">2</span><span><b class="gc-chip gc-chip-pick">🛒 담기</b> 방금 본 것만 <b>골라 담아요</b></span></div>
+    </div>
+
+    <div class="mode-list" id="modeList"></div>
+
+    <p class="home-foot">소리 끄기 가능 · 기록은 이 기기에만 저장돼요</p>
+  </section>
+
+  <!-- ===================== 플레이 ===================== -->
+  <section class="screen play" id="screenPlay" hidden>
+    <header class="hud">
+      <button class="hud-btn" id="btnPause" type="button" aria-label="잠시 쉬기" title="잠시 쉬기">⏸</button>
+      <div class="hud-mid" id="hudMid">
+        <div class="hud-main" id="hudMain">1<small> / 8</small></div>
+        <div class="hud-sub" id="hudSub">실전 · 외우기</div>
+      </div>
+      <button class="hud-btn" id="btnMutePlay" type="button" aria-label="소리 켜기/끄기" aria-pressed="true" title="소리">🔊</button>
+    </header>
+    <div class="hud-bar"><div class="hud-bar-fill" id="hudBarFill"></div></div>
+
+    <div class="phase-badge" id="phaseBadge" data-phase="memorize" data-outcome="none" role="status" aria-live="polite">
+      <div class="pb-top">
+        <span class="pb-title"><span class="pb-ico" id="pbIco" aria-hidden="true">👀</span><span id="pbWord">기억하세요!</span></span>
+        <span class="pb-extra" id="pbExtra"></span>
+      </div>
+      <div class="pb-sub" id="pbSub">3.5초 안에 장보기 목록을 외워요</div>
+    </div>
+    <div class="phase-bar" id="phaseBar" data-level="high"><div class="phase-bar-fill" id="phaseBarFill"></div></div>
+
+    <main class="stage" id="stage">
+
+      <!-- 외우기 -->
+      <section class="mem-panel" id="memPanel" hidden>
+        <div class="mem-sheet">
+          <div class="mem-head">
+            <span class="mem-title">🧾 오늘의 장보기 목록</span>
+            <span class="mem-count" id="memCount">3개</span>
+          </div>
+          <div class="mem-grid" id="memGrid" data-cols="3"></div>
+        </div>
+        <button class="skip-btn" id="btnSkipView" type="button">다 외웠어요 ▶</button>
+      </section>
+
+      <!-- 고르기 -->
+      <section class="pick-panel" id="pickPanel" hidden>
+        <div class="awning" aria-hidden="true"></div>
+        <div class="shelf" id="shelf" data-cols="3" aria-label="진열대"></div>
+        <div class="basket" id="basket">
+          <div class="basket-top">
+            <span class="basket-ico" aria-hidden="true">🧺</span>
+            <span class="basket-label">내 장바구니</span>
+            <span class="basket-count" id="basketCount">0 / 3</span>
+          </div>
+          <div class="basket-slots" id="basketSlots"></div>
+        </div>
+        <button class="confirm-btn" id="btnConfirm" type="button" aria-disabled="true">🛒 다 담았어요!</button>
+
+        <div class="round-fb" id="roundFb" hidden>
+          <div class="rfb-head">
+            <span class="rfb-emoji" id="rfbEmoji" aria-hidden="true">🎉</span>
+            <span class="rfb-title" id="rfbTitle">딱 맞아요!</span>
+            <span class="rfb-points" id="rfbPoints">+40점</span>
+          </div>
+          <div class="rfb-detail" id="rfbDetail"></div>
+          <div class="rfb-missed" id="rfbMissed"></div>
+          <button class="next-btn" id="btnNext" type="button">다음 라운드 ▶</button>
+        </div>
+      </section>
+
+      <div class="count-down" id="countDown" hidden>
+        <div class="cd-num" id="cdNum">3</div>
+        <div class="cd-sub" id="cdSub">곧 장보기 목록이 나타나요!</div>
+      </div>
+      <div class="heart-pop" id="heartPop" hidden>💔 하트 -1</div>
+      <div class="red-flash" id="redFlash" aria-hidden="true"></div>
+    </main>
+  </section>
+
+  <!-- ===================== 결과 ===================== -->
+  <section class="screen result" id="screenResult" hidden>
+    <header class="res-top">
+      <button class="res-home-btn" id="btnResultHome" type="button">← 모드 선택</button>
+      <button class="hud-btn" id="btnMuteResult" type="button" aria-label="소리 켜기/끄기" aria-pressed="true" title="소리">🔊</button>
+    </header>
+
+    <div class="res-hero">
+      <div class="res-emoji" id="resEmoji" aria-hidden="true">🎉</div>
+      <div class="res-title" id="resTitle">참 잘했어요!</div>
+      <div class="res-mode" id="resMode">실전 · 8라운드</div>
+      <div class="new-record" id="newRecord" hidden>🏆 새 최고 기록!</div>
+      <div class="brain-age" id="brainAge"><span>두뇌 나이</span><b id="brainAgeNum">38세</b></div>
+      <p class="res-cheer" id="resCheer">집중력이 점점 좋아지고 있어요.</p>
+      <p class="res-note">두뇌 나이는 재미로 보는 수치예요</p>
+    </div>
+
+    <div class="stats" id="stats"></div>
+
+    <div class="res-actions">
+      <button class="btn primary" id="btnRetry" type="button">다시 도전</button>
+      <button class="btn share" id="btnShare" type="button">📋 내 기록 공유하기</button>
+      <button class="btn ghost" id="btnOtherMode" type="button">다른 모드 해 보기</button>
+    </div>
+  </section>
+
+  <!-- ===================== 잠시 쉬기 ===================== -->
+  <div class="overlay" id="pauseOverlay" hidden>
+    <div class="overlay-card" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
+      <h2 id="pauseTitle">잠시 쉬는 중</h2>
+      <p>준비되면 <b>계속하기</b>를 눌러 주세요.</p>
+      <button class="btn primary" id="btnResume" type="button">계속하기</button>
+      <button class="btn ghost" id="btnQuit" type="button">그만하기</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+</div>
+
+<script src="js/game.js?v=20261227a"></script>
+</body>
+</html>
