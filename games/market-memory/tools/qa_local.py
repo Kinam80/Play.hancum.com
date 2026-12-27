@@ -924,7 +924,7 @@ with sync_playwright() as p:
     report["hard_r1_confe"] = {"shelf_groups": sorted(shelf_groups), "target_groups": sorted(tid_groups), "shared": shared, "distr": distr}
     check(len(ci) == 12 and len(set(x["id"] for x in ci)) == 12, "진열대 12장(중복 없음)", len(ci))
     check(all(t in [x["id"] for x in ci] for t in tids), "진열대에 기억할 품목 5개 모두 포함")
-    check(len(shelf_groups) >= 2 and len(shelf_groups) <= 4 and shared == distr, "헷갈리는 비슷한 품목 섞기: 진열대 %d묶음 · 오답 %d개 모두 기억 품목과 같은 묶음" % (len(shelf_groups), distr), report["hard_r1_confe"])
+    check(2 <= len(shelf_groups) <= 5 and shared == distr, "헷갈리는 비슷한 품목 섞기: 진열대 %d묶음 · 오답 %d개 모두 기억 품목과 같은 묶음" % (len(shelf_groups), distr), report["hard_r1_confe"])
     check(all(c["w"] >= 80 and c["h"] >= 110 and not c["overflow"] for c in ci), "12장 카드 4×3 큼직·이름 잘림 없음", [(c["w"], c["h"], c["overflow"]) for c in ci])
     xs = sorted(set(round(c["x"] / 40) for c in ci)); ys = sorted(set(round(c["y"] / 40) for c in ci))
     check(len(xs) == 4 and len(ys) == 3, "12장 4열×3행 배치", (len(xs), len(ys)))

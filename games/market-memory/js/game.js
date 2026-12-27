@@ -304,13 +304,12 @@
     return a;
   }
 
-  /* 두뇌 도전 진열대 — 비슷한(같은 색감·같은 코너) 묶음 3~4개로 12장을 채운다 */
+  /* 두뇌 도전 진열대 — 비슷한(같은 색감·같은 코너) 묶음 3~5개를 무작위 순서로 이어 담아 12장을 채운다
+     (라운드마다 묶음 조합이 달라져 매번 다른 장보기 진열대가 된다) */
   function pickHardShelf() {
     var groups = {};
     ITEMS.forEach(function (it) { (groups[it.group] = groups[it.group] || []).push(it); });
-    var names = Object.keys(groups);
-    shuffle(names);
-    names.sort(function (a, b) { return groups[b].length - groups[a].length; });
+    var names = shuffle(Object.keys(groups));
     var chosen = [];
     var gi = 0;
     while (chosen.length < 12 && gi < names.length) {
