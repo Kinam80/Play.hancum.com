@@ -1012,11 +1012,11 @@ def main():
             check(os.path.isdir(os.path.join(REPO, "matgo")) and os.path.isfile(os.path.join(REPO, "matgo", "index.html")), "다른 게임 폴더 정상: /matgo/")
         else:
             import urllib.request
-            def status(u):
+            def status(u, full=False):
                 try:
                     rq = urllib.request.Request(u, headers={"Cache-Control": "no-cache"})
-                    with urllib.request.urlopen(rq, timeout=20) as r:
-                        return r.status, r.read(200000).decode("utf-8", "ignore")
+                    with urllib.request.urlopen(rq, timeout=30) as r:
+                        return r.status, r.read().decode("utf-8", "ignore") if full else r.read(200000).decode("utf-8", "ignore")
                 except Exception as e:
                     return None, str(e)
             c0, body = status(BASE + "/?notrack=1&v=%d" % int(time.time()))
@@ -1025,8 +1025,8 @@ def main():
                 cs, _ = status(BASE + path)
                 check(cs == 200, "라이브 정상 응답 " + path, cs)
             # 이 게임의 vendor/phaser 가 라이브에서 같은 크기로 내려오는지
-            ph_s, ph_body = status(BASE + "/games/bunsik-tycoon/vendor/phaser.min.js")
-            check(ph_s == 200 and len(ph_body) > 500000, "라이브 Phaser 벤더 스크립트 정상 서빙", (ph_s, len(ph_body)))
+            ph_s, ph_body = status(BASE + "/games/bunsik-tycoon/vendor/phaser.min.js", full=True)
+            check(ph_s == 200 and len(ph_body) > 1000000 and "Phaser" in ph_body[:400], "라이브 Phaser 벤더 스크립트 정상 서빙(%d bytes)" % len(ph_body), (ph_s, len(ph_body)))
 
         # ================================================================
         print("== 15. 콘솔·페이지·요청 에러 ==")
