@@ -8,26 +8,29 @@
 <meta name="supported-color-schemes" content="light">
 <meta name="theme-color" content="#fff3df">
 <meta name="robots" content="index, follow">
-<title>골목 분식 푸드트럭 — 한국형 카운터 타이쿤 | Play.hancum</title>
-<meta name="description" content="푸드트럭 창문 앞 손님에게 재료를 톡 넣고, 톡 조리하고, 톡 담아서, 톡 서빙하는 골목 분식 푸드트럭 타이쿤. 떡볶이·어묵·김밥·튀김·음료 5종 조리기구 업그레이드와 자동화, 1~5일차 성장과 6일차~ 무한 경영.">
+<title>골목 분식 푸드트럭 v3 — 피버·알바·VIP·지점 3곳 풀확장 타이쿤 | Play.hancum</title>
+<meta name="description" content="푸드트럭 창문 앞 손님에게 재료를 톡 넣고, 톡 조리하고, 톡 담아서, 톡 서빙하는 골목 분식 푸드트럭 타이쿤 v3. 5콤보 피버 타임, 알바생 자동 서빙, VIP 단골 미션, 학교 앞 골목·밤의 야시장·해변 축제 지점 3곳, 날씨·러시아워 이벤트와 트럭 꾸미기까지!">
 <link rel="canonical" href="https://play.hancum.com/games/bunsik-tycoon/">
-<meta property="og:title" content="골목 분식 푸드트럭 — 따뜻한 골목의 카운터 타이쿤">
-<meta property="og:description" content="푸드트럭 창문 앞 손님에게 재료를 톡 넣고, 톡 조리하고, 톡 담아서, 톡 서빙하는 골목 분식 푸드트럭 타이쿤. 떡볶이·어묵·김밥·튀김·음료 5종 조리기구 업그레이드와 자동화, 1~5일차 성장과 6일차~ 무한 경영.">
+<meta property="og:title" content="골목 분식 푸드트럭 v3 — 피버 타임·알바생·VIP 단골 풀확장">
+<meta property="og:description" content="떡볶이·어묵·김밥·튀김·음료 5종 조리기구 업그레이드와 자동화, 5콤보 피버 타임, 알바생 자동 서빙, VIP 단골 미션, 지점 3곳과 트럭 꾸미기.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://play.hancum.com/games/bunsik-tycoon/">
 <meta property="og:site_name" content="Play.hancum">
 <meta property="og:locale" content="ko_KR">
 <meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="골목 분식 푸드트럭 — 따뜻한 골목의 카운터 타이쿤">
-<meta name="twitter:description" content="푸드트럭 창문 앞 손님에게 재료를 톡 넣고, 톡 조리하고, 톡 담아서, 톡 서빙하는 골목 분식 푸드트럭 타이쿤. 떡볶이·어묵·김밥·튀김·음료 5종 조리기구 업그레이드와 자동화, 1~5일차 성장과 6일차~ 무한 경영.">
+<meta name="twitter:title" content="골목 분식 푸드트럭 v3 — 피버 타임·알바생·VIP 단골 풀확장">
+<meta name="twitter:description" content="떡볶이·어묵·김밥·튀김·음료 5종 조리기구 업그레이드와 자동화, 5콤보 피버 타임, 알바생 자동 서빙, VIP 단골 미션, 지점 3곳과 트럭 꾸미기.">
 <meta name="twitter:url" content="https://play.hancum.com/games/bunsik-tycoon/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23fff3dd'/%3E%3Cpath d='M18 48h64c0 20-13 30-32 30S18 68 18 48z' fill='%23fffaf2' stroke='%235a3220' stroke-width='5'/%3E%3Cellipse cx='50' cy='48' rx='31' ry='10' fill='%23e63946' stroke='%235a3220' stroke-width='4'/%3E%3Crect x='33' y='41' width='14' height='8' rx='4' fill='%23fffaf2' transform='rotate(-14 40 45)'/%3E%3Crect x='55' y='42' width='14' height='8' rx='4' fill='%23fffaf2' transform='rotate(12 62 46)'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="styles.css?v=20261227v2">
+<link rel="stylesheet" href="styles.css?v=20261228v3">
 <link rel="stylesheet" href="../../exit.css?v=20261225c">
+<script src="vendor/phaser.min.js?v=3.90.0" defer></script>
+<script src="js/fx.js?v=20261228v3" defer></script>
+<script src="js/game.js?v=20261228v3" defer></script>
 </head>
 <body data-phase="home">
 
-<div class="app" id="app" data-phase="home" data-event="normal">
+<div class="app" id="app" data-phase="home" data-event="normal" data-map="school">
 
   <!-- ===================== 타이틀 ===================== -->
   <section class="screen home" id="screenHome">
@@ -36,6 +39,7 @@
         <svg class="pe-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
         <span class="pe-full">전체 게임</span><span class="pe-short">전체</span>
       </a>
+      <span class="v3-pill">v3 풀확장</span>
       <div class="top-right">
         <button class="mute-btn" id="btnMuteHome" type="button" aria-label="소리 켜기/끄기" aria-pressed="true" title="소리">🔊</button>
       </div>
@@ -43,22 +47,29 @@
 
     <div class="home-hero">
       <div class="hero-frame">
-        <img class="hero-img" src="assets/bg_truck.webp" alt="저녁 골목의 따뜻한 분식 푸드트럭 창문" draggable="false">
-        <div class="hero-awning" aria-hidden="true"></div>
-        <div class="hero-plate">🍢 골목 분식 <b>푸드트럭</b></div>
-        <div class="hero-foods" aria-hidden="true">
+        <img class="hero-img" id="heroImg" src="assets/bg_school.webp" alt="골목 분식 푸드트럭 창문" draggable="false">
+        <div class="hero-awning awn-red" id="heroAwning" aria-hidden="true"></div>
+        <div class="hero-plate" id="heroPlate" data-sign="wood">🍢 골목 분식 <b>푸드트럭</b></div>
+        <div class="hero-deco" id="heroDeco" aria-hidden="true"></div>
+        <div class="hero-foods" id="heroFoods" aria-hidden="true">
           <img src="assets/food_tteok.webp" alt=""><img src="assets/food_eomuk.webp" alt=""><img src="assets/food_gimbap.webp" alt=""><img src="assets/food_fried.webp" alt=""><img src="assets/food_drink.webp" alt="">
         </div>
       </div>
       <h1 class="home-title">골목 <b>분식</b> <span class="tycoon-chip">푸드트럭</span></h1>
-      <p class="home-sub">재료 <b>톡</b> → 조리 <b>톡</b> → 접시 <b>톡</b> → 서빙 <b>톡</b>! 손님은 기다리고 시간은 흘러요</p>
+      <p class="home-sub">재료 <b>톡</b> → 조리 <b>톡</b> → 접시 <b>톡</b> → 서빙 <b>톡</b>! 5콤보 <b>피버</b> · 알바 · VIP까지</p>
     </div>
 
+    <button class="map-btn" id="btnMap" type="button" aria-haspopup="dialog">
+      <span class="mb-ico" id="mapBtnIco">🏫</span>
+      <span class="mb-txt"><b id="mapBtnName">학교 앞 골목</b><small id="mapBtnTip">따뜻한 낮 · 팁 ×1.0</small></span>
+      <span class="mb-arrow">지점 변경 ▾</span>
+    </button>
+
     <div class="guide-card" id="guideCard">
-      <div class="gc-row"><span class="gc-n">1</span><span><b class="gc-chip gc-ing">🥘 재료</b> 가운데 <b>재료함</b>을 톡 누르면 아래 <b>조리기구</b>가 조리를 시작해요</span></div>
-      <div class="gc-row"><span class="gc-n">2</span><span><b class="gc-chip gc-done">✨ 완성!</b> 반짝이는 <b>3초</b> 안에 조리기구를 톡 → <b>황금 접시</b>!</span></div>
-      <div class="gc-row"><span class="gc-n">3</span><span><b class="gc-chip gc-tray">🍽️ 트레이</b> 접시를 톡 누르면 기다리는 <b>손님</b>에게 쏙! <b>치즈·계란</b>은 접시에 톡 올리기</span></div>
-      <div class="gc-row"><span class="gc-n">4</span><span><b class="gc-chip gc-shop">🛠️ 업그레이드</b> 조리기구 <b>Lv.4 자동화</b> · 음료 <b>자동 채움</b> · 6일차~ 무한 경영</span></div>
+      <div class="gc-row"><span class="gc-n">1</span><span><b class="gc-chip gc-ing">🥘 재료</b> <b>재료함</b>을 톡 → 아래 <b>조리기구</b>가 조리를 시작해요</span></div>
+      <div class="gc-row"><span class="gc-n">2</span><span><b class="gc-chip gc-done">✨ 완성!</b> 반짝이는 <b>3초</b> 안에 톡 → <b>황금 접시</b>! 5연속이면 <b>🔥 피버</b></span></div>
+      <div class="gc-row"><span class="gc-n">3</span><span><b class="gc-chip gc-tray">🍽️ 트레이</b> 접시를 톡 → 기다리는 <b>손님</b>에게! <b>치즈·계란</b>은 접시에 톡 올리기</span></div>
+      <div class="gc-row"><span class="gc-n">4</span><span><b class="gc-chip gc-shop">🛠️ 상점</b> 조리기구 <b>Lv.4 자동화</b> · <b>알바</b> · <b>꾸미기</b> · <b>VIP</b> · 6일차~ 무한 경영</span></div>
     </div>
 
     <div class="save-card" id="saveCard"></div>
@@ -67,7 +78,7 @@
       <button class="btn primary big" id="btnStart" type="button">▶ 1일차 장사 시작</button>
       <button class="btn ghost small" id="btnReset" type="button" hidden>기록 지우고 처음부터</button>
     </div>
-    <p class="home-foot">무료 집 PC GPU 일러스트 · 합성 효과음 · 기록은 이 기기에만 저장돼요</p>
+    <p class="home-foot">Phaser 3 이펙트 · 무료 GPU 일러스트 · 합성음 · 기록은 이 기기에만</p>
   </section>
 
   <!-- ===================== 영업 (플레이) ===================== -->
@@ -93,15 +104,25 @@
           <span class="hud-star" id="hudStar">★0</span>
         </div>
       </div>
+      <div class="hud-fever" id="hudFever">
+        <span class="hf-lab" id="feverLab">🔥 피버</span>
+        <div class="hf-track"><div class="hf-fill" id="feverFill"></div></div>
+        <span class="hf-txt" id="feverTxt">0/5</span>
+      </div>
       <div class="hud-timebar"><div id="timeFill"></div></div>
     </header>
 
     <!-- 상단: 푸드트럭 창문 (손님 + 주문 말풍선 + 인내심) -->
     <section class="window-zone" id="windowZone" aria-label="푸드트럭 주문 창문">
-      <div class="win-bg" aria-hidden="true"></div>
-      <div class="win-awning" aria-hidden="true"></div>
-      <div class="win-sign" aria-hidden="true">🍢 골목 분식</div>
+      <div class="win-bg map-school" id="winBg" aria-hidden="true"></div>
+      <div class="win-awning awn-red" id="winAwning" aria-hidden="true"></div>
+      <div class="win-deco" id="winDeco" aria-hidden="true"></div>
+      <div class="win-sign" id="winSign" data-sign="wood" aria-hidden="true">🍢 골목 분식</div>
       <div class="custs" id="custSlots"></div>
+      <div class="staff-badge" id="staffBadge" hidden>
+        <span class="sb-ico" id="sbIco">🧑‍🍳</span>
+        <span class="sb-txt"><b id="sbLv">알바 Lv.1</b><small id="sbState">서빙 준비!</small></span>
+      </div>
       <div class="win-counter" aria-hidden="true"></div>
     </section>
 
@@ -121,7 +142,9 @@
     <!-- 하단: 뒤쪽 조리기구 카운터 -->
     <section class="stations" id="stations" aria-label="뒤쪽 조리기구"></section>
 
+    <div class="fever-frame" aria-hidden="true"></div>
     <div class="fx-layer" id="fxLayer" aria-hidden="true"></div>
+    <div class="phaser-fx" id="phaserFx" aria-hidden="true"></div>
     <div class="end-flash" id="endFlash" hidden><div class="ef-inner"><span id="endFlashIco">🔔</span><b id="endFlashTxt">영업 종료!</b></div></div>
   </section>
 
@@ -153,8 +176,10 @@
     </div>
 
     <div class="shop-tabs" id="shopTabs" role="tablist">
-      <button class="shop-tab active" id="tabStations" data-tab="stations" type="button" role="tab">🍳 조리기구 업그레이드</button>
-      <button class="shop-tab" id="tabHouse" data-tab="house" type="button" role="tab">🏪 가게 업그레이드</button>
+      <button class="shop-tab active" id="tabStations" data-tab="stations" type="button" role="tab">🍳 조리기구</button>
+      <button class="shop-tab" id="tabHouse" data-tab="house" type="button" role="tab">🏪 가게</button>
+      <button class="shop-tab" id="tabStaff" data-tab="staff" type="button" role="tab">🧑‍🍳 알바</button>
+      <button class="shop-tab" id="tabDecor" data-tab="decor" type="button" role="tab">🎨 꾸미기</button>
     </div>
 
     <div class="up-list" id="upList"></div>
@@ -186,6 +211,15 @@
     </div>
   </div>
 
+  <!-- ===================== 지점 선택 모달 ===================== -->
+  <div class="overlay" id="mapOverlay" hidden>
+    <div class="map-card" role="dialog" aria-modal="true" aria-labelledby="mapModalTitle">
+      <div class="map-title" id="mapModalTitle">📍 지점 선택</div>
+      <div class="map-list" id="mapList"></div>
+      <button class="btn ghost small" id="btnMapClose" type="button">닫기</button>
+    </div>
+  </div>
+
   <!-- ===================== 잠시 쉬기 ===================== -->
   <div class="overlay" id="pauseOverlay" hidden>
     <div class="overlay-card" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
@@ -200,7 +234,6 @@
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </div>
 
-<script src="js/game.js?v=20261227v2"></script>
 <script src="../../visits.js?v=20261225d" data-game="bunsik-tycoon" defer></script>
 <script src="https://api.hancum.com/static/hancum-track.js" defer></script>
 </body>
