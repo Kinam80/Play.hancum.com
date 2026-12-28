@@ -7,7 +7,7 @@
   python3 games/janggi/tools/qa_local.py live outdir
 
 검사:
-  - 타이틀: noindex/nofollow · 다크 모드 3중 방어 · 390×844 스크롤 0 · 가로 넘침 0 · 이미지 0장 · hancum-track 연결
+  - 타이틀: index/follow · canonical · 다크 모드 3중 방어 · 390×844 스크롤 0 · 가로 넘침 0 · 이미지 0장 · hancum-track 연결
   - 강제 다크(--force-dark-mode + color_scheme=dark): 라이트/다크 픽셀 차이 0 · 홈·플레이 동일
   - 홈: 차림 4종·한글 보조 토글 · 차림 선택(바깥상·양귀마) 실제 배치 반영
   - AI 대전(보통): 실제 캔버스 탭으로 3수 진행(각 입문 최적 확인) · 합법수 점 표시 · 무르기(2수) · 새 판 · 한수 쉼 → AI 응수
@@ -134,7 +134,7 @@ with sync_playwright() as p:
 
     title = pg.title()
     check("장기" in title, "타이틀에 '장기' 포함", title)
-    check(pg.get_attribute('meta[name="robots"]', "content") == "noindex, nofollow", "meta robots noindex, nofollow")
+    check(pg.get_attribute('meta[name="robots"]', "content") == "index, follow", "meta robots index, follow (20종 정식 등록)")
     check(pg.get_attribute('meta[name="color-scheme"]', "content") == "light only", "meta color-scheme light only")
     check(pg.get_attribute('meta[name="supported-color-schemes"]', "content") == "light", "meta supported-color-schemes light")
     st = pg.evaluate("""() => {
@@ -143,13 +143,14 @@ with sync_playwright() as p:
       return { cs: h.colorScheme, fca: b.forcedColorAdjust || b.webkitForcedColorAdjust, bg: b.backgroundColor, color: b.color,
                track: !!Array.from(document.scripts).find(s => s.src.includes('hancum-track.js')),
                imgs: document.querySelectorAll('img').length, exit: ex ? ex.getAttribute('href') : null, exitTxt: ex ? ex.innerText : '',
-               pill: (document.querySelector('.sample-pill') || {}).innerText || '' };
+               canon: (document.querySelector('link[rel="canonical"]') || {}).href || '' };
     }""")
     check(st["cs"] == "light only" and st["fca"] == "none", "CSS 다크 방어(color-scheme light only · forced-color-adjust none)", st)
     check(st["track"], "hancum-track.js 연결")
     check(st["imgs"] == 0, "이미지 파일 0장 (전부 캔버스·벡터)", st["imgs"])
     check(st["exit"] == "../../" and "전체 게임" in st["exitTxt"], "홈 좌상단 '전체 게임' 링크 (../../)", st["exit"])
-    check("샘플 체험판" in st["pill"], "샘플 체험판 알약 표시")
+    check("샘플 체험판" not in pg.inner_text("body"), "샘플 체험판 알약 없음 (정식 등록)")
+    check(st["canon"] == "https://play.hancum.com/games/janggi/", "canonical 링크", st["canon"])
     check(pg.evaluate("document.querySelectorAll('#charimGrid [data-charim]').length") == 4, "차림 버튼 4종 표시")
     check(pg.evaluate("document.querySelector('#charimGrid .is-on').getAttribute('data-charim')") == "an", "기본 차림 = 안상(원앙마)")
     check(pg.get_attribute("#optHangulHome", "aria-pressed") == "true", "한글 보조 표기 기본 켜짐")
@@ -258,8 +259,8 @@ with sync_playwright() as p:
     check(not pg.is_enabled("#btnUndo") and pg.is_enabled("#btnPass"), "새 판 직후 무르기 비활성 · 한수 쉼 활성")
 
     # ---- 한수 쉼 (AI 모드) ----
-    pg.click("#btnPass")
-    pw = pg.evaluate("__janggi.info()")
+    # AI 응수(220ms)가 끼어들기 전에 차례 넘어감을 읽도록 클릭과 상태 읽기를 한 번에 처리
+    pw = pg.evaluate("() => { document.getElementById('btnPass').click(); return __janggi.info(); }")
     ai_wait(2)
     pw2 = pg.evaluate("__janggi.info()")
     check(pw["turn"] == "han" and pw["ply"] == 1, "한수 쉼: 차례가 한(漢)에게 넘어감", pw)

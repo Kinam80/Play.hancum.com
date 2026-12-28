@@ -14,8 +14,8 @@
   --line: #e7cda4;
   --accent: #8a4a20;
   --accent-2: #c2823a;
-  --cho: #1d4f9c;
-  --han: #b3261e;
+  --cho: #0D47A1;
+  --han: #B71C1C;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body {
@@ -69,8 +69,8 @@ b { font-weight: 900; }
   background: #fff4df; border: 1px solid #ecd2a8; border-radius: 99px; padding: 5px 10px; white-space: nowrap;
 }
 .pill-btn {
-  font-size: 11px; font-weight: 900; letter-spacing: -.2px; color: #1d4f9c;
-  background: #eaf1fc; border: 1.5px solid #b9cef0; border-radius: 99px; padding: 5px 9px; white-space: nowrap;
+  font-size: 11px; font-weight: 900; letter-spacing: -.2px; color: var(--cho);
+  background: #eaf1fc; border: 1.5px solid #90CAF9; border-radius: 99px; padding: 5px 9px; white-space: nowrap;
 }
 .pill-btn[aria-pressed="false"] { color: #8a7a66; background: #f4ecdf; border-color: #ddcdb4; }
 .pill-btn:active { transform: scale(.95); }
@@ -87,12 +87,12 @@ b { font-weight: 900; }
   display: flex; align-items: center; justify-content: center;
   font-family: "Noto Serif KR", "Noto Serif CJK KR", "Nanum Myeongjo", "Batang", serif;
   font-size: 28px; font-weight: 900;
-  background: radial-gradient(circle at 34% 28%, #fbe9c2, #e2bb80 78%);
-  box-shadow: 0 5px 12px rgba(70, 40, 12, .35), inset 0 0 0 3px #f8e6c2;
+  background: radial-gradient(circle at 34% 28%, #ffffff, #fff9ea 58%, #f0ddba 100%);
+  box-shadow: 0 5px 12px rgba(70, 40, 12, .42), inset 0 0 0 3px #fffdf4;
   clip-path: polygon(29% 0, 71% 0, 100% 29%, 100% 71%, 71% 100%, 29% 100%, 0 71%, 0 29%);
 }
-.em-cho { left: 0; color: var(--cho); transform: rotate(-8deg); }
-.em-han { right: 0; color: var(--han); transform: rotate(7deg); top: 6px; }
+.em-cho { left: 0; color: var(--cho); transform: rotate(-8deg); box-shadow: 0 5px 12px rgba(70, 40, 12, .42), inset 0 0 0 3px #1565C0; }
+.em-han { right: 0; color: var(--han); transform: rotate(7deg); top: 6px; box-shadow: 0 5px 12px rgba(70, 40, 12, .42), inset 0 0 0 3px #C62828; }
 .home-head h1 {
   margin: 0 0 1px; font-family: "Noto Serif KR", "Nanum Myeongjo", "Batang", Georgia, serif;
   font-size: 33px; font-weight: 900; letter-spacing: -1px; color: #44280f; line-height: 1.12;
@@ -181,7 +181,6 @@ b { font-weight: 900; }
 }
 .d-cho { color: var(--cho); } .d-han { color: var(--han); }
 .home-foot { margin: 0; padding-top: 4px; text-align: center; font-size: 10.5px; font-weight: 700; color: #91755a; letter-spacing: -.25px; }
-
 /* =====================================================================
    플레이 화면
    ===================================================================== */
