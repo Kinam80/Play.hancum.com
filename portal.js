@@ -2919,6 +2919,525 @@
     window.requestAnimationFrame(tick);
   }
 
+  /* ------------------------------------------------------------ 2026-12-28 신규 8종 썸네일 */
+  function thumbCtx(canvas) {
+    if (!canvas) return null;
+    var rect = canvas.getBoundingClientRect();
+    var W = Math.max(2, Math.round(rect.width));
+    var H = Math.max(2, Math.round(rect.height));
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    var ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx: ctx, W: W, H: H };
+  }
+
+  function thumbText(ctx, txt, x, y, size, color, weight) {
+    ctx.fillStyle = color;
+    ctx.font = (weight || 900) + ' ' + Math.round(size) + 'px ' + FONT;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(txt, x, y);
+  }
+
+  function woodBg(ctx, W, H, top, bottom) {
+    var g = ctx.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, top);
+    g.addColorStop(1, bottom);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    ctx.save();
+    ctx.globalAlpha = 0.11;
+    ctx.strokeStyle = '#6d451c';
+    for (var i = 0; i < 5; i++) {
+      ctx.lineWidth = Math.max(1, W * 0.01);
+      ctx.beginPath();
+      ctx.moveTo(0, H * (0.1 + i * 0.2));
+      ctx.bezierCurveTo(W * 0.3, H * (0.05 + i * 0.2), W * 0.66, H * (0.16 + i * 0.2), W, H * (0.09 + i * 0.2));
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  var THUMB_IMGS = {};
+  function thumbImg(src, onload) {
+    var im = THUMB_IMGS[src];
+    if (!im) {
+      im = new Image();
+      THUMB_IMGS[src] = im;
+      im.onload = onload || null;
+      im.src = src;
+    }
+    return (im.complete && im.naturalWidth) ? im : null;
+  }
+
+  /* ♟️ 체스 — 원목 체커보드 위 흰 기물과 검은 기물 */
+  function paintChessThumb(canvas) {
+    var g = thumbCtx(canvas);
+    if (!g) return;
+    var ctx = g.ctx, W = g.W, H = g.H, TAU = Math.PI * 2;
+    ctx.fillStyle = '#f3e4c8';
+    ctx.fillRect(0, 0, W, H);
+    var pad = W * 0.07, size = W - pad * 2, n = 6, cell = size / n;
+    ctx.save();
+    ctx.shadowColor = 'rgba(70,45,18,.35)';
+    ctx.shadowBlur = W * 0.05;
+    ctx.shadowOffsetY = W * 0.028;
+    roundRect(ctx, pad, pad, size, size, W * 0.035);
+    ctx.fillStyle = '#8a5a2c';
+    ctx.fill();
+    ctx.restore();
+    for (var r = 0; r < n; r++) {
+      for (var c = 0; c < n; c++) {
+        ctx.fillStyle = ((r + c) % 2 === 0) ? '#f9edd6' : '#b5794a';
+        ctx.fillRect(pad + c * cell, pad + r * cell, cell + 0.6, cell + 0.6);
+      }
+    }
+    roundRect(ctx, pad + cell * 0.16, pad + cell * 0.16, size - cell * 0.32, size - cell * 0.32, W * 0.02);
+    ctx.strokeStyle = 'rgba(104,64,26,.7)';
+    ctx.lineWidth = Math.max(1, W * 0.012);
+    ctx.stroke();
+
+    function pieceShadow(cx, cy, s) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(50,28,10,.25)';
+      ctx.beginPath();
+      ctx.ellipse(cx + s * 0.05, cy + s * 0.42, s * 0.38, s * 0.11, 0, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+    }
+    function pawn(cx, cy, s, fill, line) {
+      pieceShadow(cx, cy, s);
+      ctx.fillStyle = fill;
+      ctx.strokeStyle = line;
+      ctx.lineWidth = Math.max(1, s * 0.07);
+      roundRect(ctx, cx - s * 0.38, cy + s * 0.24, s * 0.76, s * 0.17, s * 0.08);
+      ctx.fill(); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(cx - s * 0.24, cy + s * 0.26);
+      ctx.quadraticCurveTo(cx - s * 0.1, cy + s * 0.06, cx - s * 0.12, cy - s * 0.04);
+      ctx.lineTo(cx + s * 0.12, cy - s * 0.04);
+      ctx.quadraticCurveTo(cx + s * 0.1, cy + s * 0.06, cx + s * 0.24, cy + s * 0.26);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      roundRect(ctx, cx - s * 0.18, cy - s * 0.11, s * 0.36, s * 0.1, s * 0.05);
+      ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, cy - s * 0.27, s * 0.17, 0, TAU);
+      ctx.fill(); ctx.stroke();
+    }
+    function rook(cx, cy, s, fill, line) {
+      pieceShadow(cx, cy, s);
+      ctx.fillStyle = fill;
+      ctx.strokeStyle = line;
+      ctx.lineWidth = Math.max(1, s * 0.07);
+      roundRect(ctx, cx - s * 0.36, cy + s * 0.24, s * 0.72, s * 0.17, s * 0.08);
+      ctx.fill(); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(cx - s * 0.25, cy + s * 0.26);
+      ctx.lineTo(cx - s * 0.2, cy - s * 0.08);
+      ctx.lineTo(cx + s * 0.2, cy - s * 0.08);
+      ctx.lineTo(cx + s * 0.25, cy + s * 0.26);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(cx - s * 0.28, cy - s * 0.08);
+      ctx.lineTo(cx - s * 0.28, cy - s * 0.32);
+      ctx.lineTo(cx - s * 0.16, cy - s * 0.32);
+      ctx.lineTo(cx - s * 0.16, cy - s * 0.2);
+      ctx.lineTo(cx - s * 0.06, cy - s * 0.2);
+      ctx.lineTo(cx - s * 0.06, cy - s * 0.32);
+      ctx.lineTo(cx + s * 0.06, cy - s * 0.32);
+      ctx.lineTo(cx + s * 0.06, cy - s * 0.2);
+      ctx.lineTo(cx + s * 0.16, cy - s * 0.2);
+      ctx.lineTo(cx + s * 0.16, cy - s * 0.32);
+      ctx.lineTo(cx + s * 0.28, cy - s * 0.32);
+      ctx.lineTo(cx + s * 0.28, cy - s * 0.08);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+    var s = cell * 0.94;
+    var WHITE = '#fffaf0', BLACK = '#3a2619', LINE = '#6d4a2a';
+    rook(pad + cell * 1.15, pad + cell * 4.55, s, WHITE, LINE);
+    pawn(pad + cell * 2.65, pad + cell * 3.45, s * 0.95, WHITE, LINE);
+    pawn(pad + cell * 3.65, pad + cell * 2.45, s * 0.95, BLACK, '#1d120a');
+    rook(pad + cell * 4.85, pad + cell * 1.45, s, BLACK, '#1d120a');
+  }
+
+  /* 將 장기 — 원목 9×10 판과 팔각 초·한 알 */
+  function paintJanggiThumb(canvas) {
+    var g = thumbCtx(canvas);
+    if (!g) return;
+    var ctx = g.ctx, W = g.W, H = g.H;
+    woodBg(ctx, W, H, '#f5e6cc', '#d7a968');
+    var pad = W * 0.11, bw = W - pad * 2, bh = H - pad * 2;
+    var cols = 8, rows = 9, cw = bw / cols, ch = bh / rows;
+    ctx.strokeStyle = 'rgba(94,62,28,.62)';
+    ctx.lineWidth = Math.max(1, W * 0.009);
+    for (var i = 0; i <= cols; i++) {
+      ctx.beginPath();
+      ctx.moveTo(pad + i * cw, pad);
+      ctx.lineTo(pad + i * cw, pad + bh);
+      ctx.stroke();
+    }
+    for (var j = 0; j <= rows; j++) {
+      ctx.beginPath();
+      ctx.moveTo(pad, pad + j * ch);
+      ctx.lineTo(pad + bw, pad + j * ch);
+      ctx.stroke();
+    }
+    // 궁성 대각선 (위·아래)
+    ctx.beginPath();
+    ctx.moveTo(pad + 3 * cw, pad); ctx.lineTo(pad + 5 * cw, pad + 2 * ch);
+    ctx.moveTo(pad + 5 * cw, pad); ctx.lineTo(pad + 3 * cw, pad + 2 * ch);
+    ctx.moveTo(pad + 3 * cw, pad + 7 * ch); ctx.lineTo(pad + 5 * cw, pad + 9 * ch);
+    ctx.moveTo(pad + 5 * cw, pad + 7 * ch); ctx.lineTo(pad + 3 * cw, pad + 9 * ch);
+    ctx.stroke();
+
+    function oct(cx, cy, rad) {
+      ctx.beginPath();
+      for (var k = 0; k < 8; k++) {
+        var a = Math.PI / 8 + k * Math.PI / 4;
+        var x = cx + Math.cos(a) * rad, y = cy + Math.sin(a) * rad;
+        if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+    }
+    function piece(c, r, label, color) {
+      var cx = pad + c * cw, cy = pad + r * ch, rad = Math.min(cw, ch) * 0.46;
+      ctx.save();
+      ctx.shadowColor = 'rgba(60,35,10,.4)';
+      ctx.shadowBlur = W * 0.025;
+      ctx.shadowOffsetY = W * 0.015;
+      oct(cx, cy, rad);
+      ctx.fillStyle = '#fbf0d8';
+      ctx.fill();
+      ctx.restore();
+      oct(cx, cy, rad);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = Math.max(1.4, rad * 0.18);
+      ctx.stroke();
+      oct(cx, cy, rad * 0.72);
+      ctx.strokeStyle = 'rgba(120,80,40,.35)';
+      ctx.lineWidth = Math.max(0.8, rad * 0.06);
+      ctx.stroke();
+      ctx.save();
+      ctx.font = '900 ' + Math.round(rad * 1.02) + 'px ' + FONT;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = color;
+      ctx.fillText(label, cx, cy + rad * 0.04);
+      ctx.restore();
+    }
+    var BLUE = '#1d4f9c', RED = '#b3261e';
+    piece(1, 1, '包', BLUE);
+    piece(6, 2, '車', RED);
+    piece(2, 5, '馬', BLUE);
+    piece(7, 6, '炮', RED);
+    piece(4, 1, '楚', BLUE);
+    piece(4, 8, '漢', RED);
+  }
+
+  /* ⚫ 오목 — 15×15 원목 판, 다섯 알 금빛 승리 라인 */
+  function paintOmokThumb(canvas) {
+    var g = thumbCtx(canvas);
+    if (!g) return;
+    var ctx = g.ctx, W = g.W, H = g.H, TAU = Math.PI * 2;
+    woodBg(ctx, W, H, '#f2e2c6', '#d3a260');
+    var pad = W * 0.12, size = W - pad * 2, n = 8, cell = size / n;
+    ctx.strokeStyle = 'rgba(88,56,22,.58)';
+    ctx.lineWidth = Math.max(0.8, W * 0.008);
+    for (var i = 0; i <= n; i++) {
+      ctx.beginPath(); ctx.moveTo(pad + i * cell, pad); ctx.lineTo(pad + i * cell, pad + size); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(pad, pad + i * cell); ctx.lineTo(pad + size, pad + i * cell); ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(80,50,18,.7)';
+    [[2, 2], [6, 2], [4, 4], [2, 6], [6, 6]].forEach(function (p) {
+      ctx.beginPath(); ctx.arc(pad + p[0] * cell, pad + p[1] * cell, Math.max(1, W * 0.018), 0, TAU); ctx.fill();
+    });
+    function pt(c, r) { return [pad + c * cell, pad + r * cell]; }
+    var win = [[1, 6], [2, 5], [3, 4], [4, 3], [5, 2]];
+    var whites = [[3, 6], [4, 5], [5, 4], [2, 4], [6, 3]];
+    var rad = cell * 0.44;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,196,64,.9)';
+    ctx.lineWidth = rad * 0.85;
+    ctx.lineCap = 'round';
+    ctx.shadowColor = 'rgba(255,190,50,.85)';
+    ctx.shadowBlur = W * 0.06;
+    var a = pt(win[0][0], win[0][1]), b = pt(win[4][0], win[4][1]);
+    ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+    ctx.restore();
+    function stone(c, r, black) {
+      var p = pt(c, r);
+      ctx.save();
+      ctx.shadowColor = 'rgba(40,22,5,.45)';
+      ctx.shadowBlur = W * 0.025;
+      ctx.shadowOffsetY = W * 0.018;
+      ctx.beginPath(); ctx.arc(p[0], p[1], rad, 0, TAU);
+      var gr = ctx.createRadialGradient(p[0] - rad * 0.35, p[1] - rad * 0.4, rad * 0.1, p[0], p[1], rad);
+      if (black) { gr.addColorStop(0, '#6b6b6b'); gr.addColorStop(0.5, '#262626'); gr.addColorStop(1, '#070707'); }
+      else { gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.65, '#f4f1e8'); gr.addColorStop(1, '#c9c3b4'); }
+      ctx.fillStyle = gr;
+      ctx.fill();
+      ctx.restore();
+      ctx.beginPath(); ctx.arc(p[0], p[1], rad, 0, TAU);
+      ctx.strokeStyle = black ? 'rgba(255,205,90,.9)' : 'rgba(120,90,40,.45)';
+      ctx.lineWidth = Math.max(1, W * 0.011);
+      ctx.stroke();
+    }
+    whites.forEach(function (p) { stone(p[0], p[1], false); });
+    win.forEach(function (p) { stone(p[0], p[1], true); });
+  }
+
+  /* 🍢 골목 분식 푸드트럭 — 무료 GPU 일러스트(배경·음식) */
+  function paintBunsikThumb(canvas) {
+    var g = thumbCtx(canvas);
+    if (!g) return;
+    var ctx = g.ctx, W = g.W, H = g.H;
+    var base = './games/bunsik-tycoon/assets/';
+    function again() { paintBunsikThumb(canvas); }
+    var bg = thumbImg(base + 'bg_truck.webp', again);
+    if (bg) {
+      var s = Math.max(W / bg.naturalWidth, H / bg.naturalHeight);
+      var sw = W / s, sh = H / s;
+      ctx.drawImage(bg, (bg.naturalWidth - sw) / 2, (bg.naturalHeight - sh) * 0.42, sw, sh, 0, 0, W, H);
+    } else {
+      var fb = ctx.createLinearGradient(0, 0, 0, H);
+      fb.addColorStop(0, '#5a2d1c'); fb.addColorStop(0.55, '#c97a3c'); fb.addColorStop(1, '#ffe2b0');
+      ctx.fillStyle = fb; ctx.fillRect(0, 0, W, H);
+    }
+    var vg = ctx.createLinearGradient(0, H * 0.38, 0, H);
+    vg.addColorStop(0, 'rgba(50,20,8,0)');
+    vg.addColorStop(1, 'rgba(46,18,6,.62)');
+    ctx.fillStyle = vg;
+    ctx.fillRect(0, 0, W, H);
+    var tk = thumbImg(base + 'food_tteok.webp', again);
+    if (tk) {
+      var tw = W * 0.56, th = tw * tk.naturalHeight / tk.naturalWidth;
+      ctx.save();
+      ctx.shadowColor = 'rgba(35,12,3,.55)'; ctx.shadowBlur = W * 0.045; ctx.shadowOffsetY = W * 0.022;
+      ctx.drawImage(tk, W * 0.015, H - th - H * 0.015, tw, th);
+      ctx.restore();
+    }
+    var gb = thumbImg(base + 'food_gimbap.webp', again);
+    if (gb) {
+      var gw = W * 0.44, gh = gw * gb.naturalHeight / gb.naturalWidth;
+      ctx.save();
+      ctx.shadowColor = 'rgba(35,12,3,.55)'; ctx.shadowBlur = W * 0.045; ctx.shadowOffsetY = W * 0.022;
+      ctx.drawImage(gb, W - gw - W * 0.02, H - gh - H * 0.055, gw, gh);
+      ctx.restore();
+    }
+  }
+
+  /* 🧩 스도쿠 — 크림 종이 9×9 격자와 숫자 */
+  function paintSudokuThumb(canvas) {
+    var g = thumbCtx(canvas);
+    if (!g) return;
+    var ctx = g.ctx, W = g.W, H = g.H;
+    var bg = ctx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, '#fbf4e6'); bg.addColorStop(1, '#f0e0c2');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    var pad = W * 0.105, size = W - pad * 2, cell = size / 9;
+    ctx.save();
+    ctx.shadowColor = 'rgba(110,78,40,.25)'; ctx.shadowBlur = W * 0.04; ctx.shadowOffsetY = W * 0.02;
+    roundRect(ctx, pad, pad, size, size, W * 0.03);
+    ctx.fillStyle = '#fffdf7'; ctx.fill();
+    ctx.restore();
+    // 선택 칸 강조
+    ctx.fillStyle = 'rgba(63,124,70,.16)';
+    ctx.fillRect(pad + cell * 4, pad + cell * 4, cell, cell);
+    ctx.fillStyle = 'rgba(181,103,47,.18)';
+    ctx.fillRect(pad + cell * 3, pad + cell * 3, cell, cell);
+    // 얇은 선
+    ctx.strokeStyle = 'rgba(138,106,69,.32)';
+    ctx.lineWidth = Math.max(0.6, W * 0.006);
+    for (var i = 1; i < 9; i++) {
+      if (i % 3 === 0) continue;
+      ctx.beginPath(); ctx.moveTo(pad + i * cell, pad); ctx.lineTo(pad + i * cell, pad + size); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(pad, pad + i * cell); ctx.lineTo(pad + size, pad + i * cell); ctx.stroke();
+    }
+    // 굵은 3×3 경계
+    ctx.strokeStyle = '#8a6a45';
+    ctx.lineWidth = Math.max(1.1, W * 0.015);
+    for (var k = 3; k < 9; k += 3) {
+      ctx.beginPath(); ctx.moveTo(pad + k * cell, pad); ctx.lineTo(pad + k * cell, pad + size); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(pad, pad + k * cell); ctx.lineTo(pad + size, pad + k * cell); ctx.stroke();
+    }
+    roundRect(ctx, pad, pad, size, size, W * 0.03);
+    ctx.strokeStyle = '#7d5c38';
+    ctx.lineWidth = Math.max(1.4, W * 0.02);
+    ctx.stroke();
+    var nums = [
+      [0, 0, '5', '#2f6f5e'], [0, 2, '3', '#2b2016'], [0, 5, '7', '#2b2016'],
+      [1, 1, '7', '#2b2016'], [1, 4, '9', '#b5672f'], [1, 7, '1', '#2f6f5e'],
+      [2, 3, '8', '#2b2016'], [2, 6, '2', '#2b2016'],
+      [3, 0, '6', '#2b2016'], [3, 4, '3', '#2f6f5e'], [3, 8, '4', '#2b2016'],
+      [4, 5, '5', '#b5672f'],
+      [5, 0, '9', '#2b2016'], [5, 3, '6', '#2b2016'], [5, 7, '8', '#2f6f5e'],
+      [6, 2, '5', '#2b2016'], [6, 6, '1', '#2b2016'],
+      [7, 1, '4', '#2b2016'], [7, 3, '7', '#2f6f5e'], [7, 7, '6', '#2b2016'],
+      [8, 5, '2', '#2b2016'], [8, 8, '3', '#b5672f']
+    ];
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '800 ' + Math.round(cell * 0.68) + 'px ' + FONT;
+    nums.forEach(function (it) {
+      ctx.fillStyle = it[3];
+      ctx.fillText(it[2], pad + (it[0] + 0.5) * cell, pad + (it[1] + 0.5) * cell + 0.5);
+    });
+  }
+
+  /* 💣 지뢰찾기 — 세이지 클레이 타일과 깃발·숫자 */
+  function paintMinesweeperThumb(canvas) {
+    var g = thumbCtx(canvas);
+    if (!g) return;
+    var ctx = g.ctx, W = g.W, H = g.H;
+    var bg = ctx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, '#e4f0e8'); bg.addColorStop(1, '#bcd4c7');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    var pad = W * 0.1, gap = W * 0.022, n = 4;
+    var cell = (W - pad * 2 - gap * (n - 1)) / n;
+    var map = [
+      ['c', 'f', 'o1', 'o2'],
+      ['o1', 'o2', 'f', 'o1'],
+      ['oB', 'o1', 'f', 'c'],
+      ['c', 'o1', 'o1', 'oB']
+    ];
+    var numColor = { '1': '#3c5d8c', '2': '#2f7d4f', '3': '#c0392b' };
+    for (var r = 0; r < n; r++) {
+      for (var c = 0; c < n; c++) {
+        var x = pad + c * (cell + gap), y = pad + r * (cell + gap);
+        var v = map[r][c];
+        var closed = v === 'c' || v === 'f';
+        ctx.save();
+        if (closed) {
+          ctx.shadowColor = 'rgba(45,75,60,.35)';
+          ctx.shadowBlur = cell * 0.12;
+          ctx.shadowOffsetY = cell * 0.08;
+          roundRect(ctx, x, y, cell, cell, cell * 0.24);
+          var cg = ctx.createLinearGradient(x, y, x, y + cell);
+          cg.addColorStop(0, '#c6dccf'); cg.addColorStop(1, '#8db3a1');
+          ctx.fillStyle = cg; ctx.fill();
+          ctx.restore();
+          roundRect(ctx, x + cell * 0.09, y + cell * 0.08, cell * 0.82, cell * 0.16, cell * 0.1);
+          ctx.fillStyle = 'rgba(255,255,255,.45)'; ctx.fill();
+          if (v === 'f') {
+            ctx.strokeStyle = '#4a3a2a';
+            ctx.lineWidth = Math.max(1, cell * 0.1);
+            ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.moveTo(x + cell * 0.36, y + cell * 0.18); ctx.lineTo(x + cell * 0.36, y + cell * 0.8); ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(x + cell * 0.4, y + cell * 0.22); ctx.lineTo(x + cell * 0.72, y + cell * 0.36); ctx.lineTo(x + cell * 0.4, y + cell * 0.5);
+            ctx.closePath(); ctx.fillStyle = '#e24b3a'; ctx.fill();
+            ctx.beginPath(); ctx.moveTo(x + cell * 0.24, y + cell * 0.82); ctx.lineTo(x + cell * 0.52, y + cell * 0.82); ctx.stroke();
+          }
+        } else {
+          roundRect(ctx, x, y, cell, cell, cell * 0.22);
+          ctx.fillStyle = '#f8f1e3'; ctx.fill();
+          ctx.strokeStyle = 'rgba(160,135,100,.35)'; ctx.lineWidth = Math.max(0.8, cell * 0.045); ctx.stroke();
+          var d = v.replace('o', '');
+          if (d && d !== 'B') {
+            ctx.fillStyle = numColor[d] || '#2b2016';
+            ctx.font = '900 ' + Math.round(cell * 0.62) + 'px ' + FONT;
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText(d, x + cell * 0.5, y + cell * 0.54);
+          }
+        }
+      }
+    }
+  }
+
+  /* 🀄 1인 마작 짝맞추기 — 초록 융단 위 입체 마작패 세 장 */
+  function paintMahjongThumb(canvas) {
+    var g = thumbCtx(canvas);
+    if (!g) return;
+    var ctx = g.ctx, W = g.W, H = g.H, TAU = Math.PI * 2;
+    var bg = ctx.createRadialGradient(W * 0.5, H * 0.42, W * 0.08, W * 0.5, H * 0.55, W * 0.75);
+    bg.addColorStop(0, '#2f8a70'); bg.addColorStop(0.7, '#1b6b59'); bg.addColorStop(1, '#0f4638');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    roundRect(ctx, W * 0.06, W * 0.06, W * 0.88, W * 0.88, W * 0.06);
+    ctx.strokeStyle = 'rgba(232,199,122,.55)';
+    ctx.lineWidth = Math.max(1, W * 0.012);
+    ctx.stroke();
+
+    function tile(cx, cy, w, rot, kind) {
+      var h = w * 1.32, r = w * 0.14, dep = w * 0.085;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(rot);
+      // 그림자
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,22,14,.55)'; ctx.shadowBlur = W * 0.05; ctx.shadowOffsetY = W * 0.03;
+      roundRect(ctx, -w / 2 + dep * 0.4, -h / 2 + dep, w, h, r);
+      ctx.fillStyle = '#0f5545'; ctx.fill();
+      ctx.restore();
+      // 두께(옆면)
+      roundRect(ctx, -w / 2 + dep, -h / 2 + dep, w, h, r);
+      var sg = ctx.createLinearGradient(0, -h / 2, 0, h / 2);
+      sg.addColorStop(0, '#fdf8e8'); sg.addColorStop(1, '#c9c2a6');
+      ctx.fillStyle = sg; ctx.fill();
+      // 앞면
+      roundRect(ctx, -w / 2, -h / 2, w, h, r);
+      var fg = ctx.createLinearGradient(0, -h / 2, 0, h / 2);
+      fg.addColorStop(0, '#fffef8'); fg.addColorStop(1, '#f3ecd8');
+      ctx.fillStyle = fg; ctx.fill();
+      ctx.strokeStyle = '#c9b88c'; ctx.lineWidth = Math.max(1, w * 0.04); ctx.stroke();
+      if (kind === 'circle') {
+        ctx.beginPath(); ctx.arc(0, 0, w * 0.27, 0, TAU); ctx.fillStyle = '#c62828'; ctx.fill();
+        ctx.beginPath(); ctx.arc(0, 0, w * 0.17, 0, TAU); ctx.fillStyle = '#fffdf5'; ctx.fill();
+        ctx.beginPath(); ctx.arc(0, 0, w * 0.085, 0, TAU); ctx.fillStyle = '#c62828'; ctx.fill();
+      } else if (kind === 'bamboo') {
+        ctx.strokeStyle = '#15803d';
+        ctx.lineCap = 'round';
+        ctx.lineWidth = Math.max(2, w * 0.075);
+        [-0.17, 0, 0.17].forEach(function (dx) {
+          ctx.beginPath(); ctx.moveTo(dx * w, -h * 0.24); ctx.lineTo(dx * w, h * 0.24); ctx.stroke();
+        });
+        ctx.fillStyle = '#15803d';
+        [-0.17, 0, 0.17].forEach(function (dx) {
+          ctx.beginPath(); ctx.arc(dx * w, 0, w * 0.035, 0, TAU); ctx.fill();
+        });
+      } else {
+        ctx.save();
+        ctx.font = '900 ' + Math.round(w * 0.56) + 'px ' + FONT;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#c62828';
+        ctx.fillText('中', 0, w * 0.03);
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+    tile(W * 0.56, H * 0.37, W * 0.34, 0.02, 'circle');
+    tile(W * 0.32, H * 0.63, W * 0.35, -0.13, 'bamboo');
+    tile(W * 0.69, H * 0.62, W * 0.35, 0.11, 'chung');
+  }
+
+  /* 🧠 색깔·글자 엇박자 — 크림·연보라 화면에 파란 "빨강" 글자와 색 버튼 */
+  function paintColorStroopThumb(canvas) {
+    var g = thumbCtx(canvas);
+    if (!g) return;
+    var ctx = g.ctx, W = g.W, H = g.H, TAU = Math.PI * 2;
+    ctx.fillStyle = '#fff6e8'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#f3eeff'; ctx.fillRect(0, H * 0.56, W, H * 0.44);
+    ctx.beginPath(); ctx.moveTo(0, H * 0.56); ctx.lineTo(W, H * 0.56);
+    ctx.strokeStyle = '#7b3fe4'; ctx.lineWidth = Math.max(2, W * 0.035); ctx.stroke();
+    ctx.save();
+    ctx.font = '900 ' + Math.round(W * 0.26) + 'px ' + FONT;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#1D63FF';
+    ctx.fillText('빨강', W * 0.5, H * 0.29);
+    ctx.restore();
+    var cols = ['#EF233C', '#1D63FF', '#10B956', '#FFD400'];
+    for (var i = 0; i < 4; i++) {
+      var cx = W * (0.19 + i * 0.207), cy = H * 0.74, rad = W * 0.07;
+      ctx.save();
+      ctx.shadowColor = 'rgba(60,40,20,.28)'; ctx.shadowBlur = W * 0.025; ctx.shadowOffsetY = W * 0.015;
+      ctx.beginPath(); ctx.arc(cx, cy, rad, 0, TAU); ctx.fillStyle = cols[i]; ctx.fill();
+      ctx.restore();
+      ctx.beginPath(); ctx.arc(cx, cy, rad, 0, TAU);
+      ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = Math.max(1.5, W * 0.018); ctx.stroke();
+    }
+  }
+
   function tileBadge(game, p) {
     return (game.preview && game.preview.kind === 'runebreak') ? runeBadge()
       : (game.preview && game.preview.kind === 'merge-kingdom') ? mergeBadge()
@@ -3155,6 +3674,14 @@
       else if (item.game.preview && item.game.preview.kind === 'screw-jam') paintScrewJamThumb(item.canvas, animate);
       else if (item.game.preview && item.game.preview.kind === 'matgo') paintMatgoThumb(item.canvas, animate);
       else if (item.game.preview && item.game.preview.kind === 'bus-404') paintBus404Thumb(item.canvas, animate);
+      else if (item.game.preview && item.game.preview.kind === 'chess') paintChessThumb(item.canvas);
+      else if (item.game.preview && item.game.preview.kind === 'janggi') paintJanggiThumb(item.canvas);
+      else if (item.game.preview && item.game.preview.kind === 'omok') paintOmokThumb(item.canvas);
+      else if (item.game.preview && item.game.preview.kind === 'bunsik-tycoon') paintBunsikThumb(item.canvas);
+      else if (item.game.preview && item.game.preview.kind === 'sudoku') paintSudokuThumb(item.canvas);
+      else if (item.game.preview && item.game.preview.kind === 'minesweeper') paintMinesweeperThumb(item.canvas);
+      else if (item.game.preview && item.game.preview.kind === 'mahjong-solitaire') paintMahjongThumb(item.canvas);
+      else if (item.game.preview && item.game.preview.kind === 'color-stroop') paintColorStroopThumb(item.canvas);
       else paintStitchThumb(item.canvas, item.game.preview, animate);
     } else {
       paintSoonThumb(item.canvas);

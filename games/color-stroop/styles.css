@@ -116,7 +116,8 @@ body[data-rule="meaning"] { background: #e9dcff; }
   box-shadow: 0 3px 10px rgba(160, 110, 50, .08);
   margin-bottom: 10px;
 }
-.gc-row { display: flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 800; color: #4a3524; line-height: 1.3; letter-spacing: -.45px; white-space: nowrap; }
+.gc-row { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 800; color: #4a3524; line-height: 1.3; letter-spacing: -.5px; white-space: normal; word-break: keep-all; }
+.gc-row > span:last-child { min-width: 0; }
 .gc-n {
   flex: none; width: 22px; height: 22px; border-radius: 50%;
   background: #f0a04b; color: #ffffff;

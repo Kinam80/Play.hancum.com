@@ -201,5 +201,117 @@ const GAMES = [
     href: './games/bus-404/',
     cta: '바로 플레이',
     preview: { kind: 'bus-404' }
+  },
+
+  {
+    id: 'chess',
+    status: 'live',
+    emoji: '♟️',
+    title: '체스',
+    subtitle: 'CHESS',
+    desc: '따뜻한 원목 체스판 위에서 AI와 두는 체스. 쉬움·보통·어려움 세 단계 AI 대전과 한 폰으로 번갈아 두는 둘이 하기, 캐슬링·앙파상·폰 승급·체크메이트까지 정식 규칙 그대로. 무르기와 기물 점수까지.',
+    categories: ['보드', '두뇌'],
+    meta: ['AI 3단계', '둘이 하기', '정식 규칙'],
+    href: './games/chess/',
+    cta: '바로 플레이',
+    preview: { kind: 'chess' }
+  },
+
+  {
+    id: 'janggi',
+    status: 'live',
+    emoji: '將',
+    title: '장기',
+    subtitle: 'JANGGI',
+    desc: '원목 9×10 장기판 위에서 AI와 두는 정통 한국 장기. 원앙마·양귀마·왼상·오른상 네 가지 차림과 궁성 대각선·포 넘기·마상 멱·장군·외통·점수승·한수 쉼까지 정확한 규칙 그대로. 한자·한글 알 토글.',
+    categories: ['보드', '두뇌'],
+    meta: ['차림 4종', 'AI 3단계', '한수 쉼'],
+    href: './games/janggi/',
+    cta: '바로 플레이',
+    preview: { kind: 'janggi' }
+  },
+
+  {
+    id: 'omok',
+    status: 'live',
+    emoji: '⚫',
+    title: '오목',
+    subtitle: 'OMOK',
+    desc: '15×15 원목 오목판 위에서 AI와 두는 오목. 자유룰과 렌주룰(흑 3-3·4-4·장목 금수 표시와 착수 차단)을 고를 수 있고, 직전 수 빨간 점과 승리 5목 금빛 라인까지. AI 3단계와 둘이 하기.',
+    categories: ['보드', '두뇌'],
+    meta: ['렌주룰 금수', 'AI 3단계', '둘이 하기'],
+    href: './games/omok/',
+    cta: '바로 플레이',
+    preview: { kind: 'omok' }
+  },
+
+  {
+    id: 'bunsik-tycoon',
+    status: 'live',
+    emoji: '🍢',
+    title: '골목 분식 푸드트럭',
+    subtitle: 'BUNSIK FOOD TRUCK',
+    desc: '푸드트럭 창문 앞 손님에게 재료를 톡 넣고, 톡 조리하고, 톡 담아서, 톡 서빙하는 골목 분식 푸드트럭 타이쿤. 떡볶이·어묵·김밥·튀김·음료 5종 조리기구를 Lv.4 자동화까지 키우고, 1~5일차 성장 뒤 6일차부터는 무한 경영과 오늘의 이벤트 5종.',
+    categories: ['타이쿤', '힐링'],
+    meta: ['1~5일차 성장', '조리기구 Lv.4', '무한 경영'],
+    href: './games/bunsik-tycoon/',
+    cta: '바로 플레이',
+    preview: { kind: 'bunsik-tycoon' }
+  },
+
+  {
+    id: 'sudoku',
+    status: 'live',
+    emoji: '🧩',
+    title: '스도쿠',
+    subtitle: 'SUDOKU',
+    desc: '따뜻한 크림 종이 위에서 즐기는 스도쿠. 매일 자정 새 문제가 열리는 오늘의 스도쿠와 쉬움·보통·어려움·전문가 4단계, 유일해 100% 보장 생성기에 연필 메모·실수 체크·되돌리기·힌트·자동 저장까지.',
+    categories: ['퍼즐', '두뇌'],
+    meta: ['오늘의 스도쿠', '4단계 난이도', '연필 메모'],
+    href: './games/sudoku/',
+    cta: '바로 플레이',
+    preview: { kind: 'sudoku' }
+  },
+
+  {
+    id: 'minesweeper',
+    status: 'live',
+    emoji: '💣',
+    title: '지뢰찾기',
+    subtitle: 'MINESWEEPER',
+    desc: '입체 클레이 타일을 누르며 즐기는 지뢰찾기. 첫 칸과 주변 3×3은 언제나 안전하고, 추측 없는 판을 논리 솔버로 우선 생성합니다. 길게 눌러 깃발·열린 숫자로 한꺼번에 열기, 초급·중급·고급·오늘의 판.',
+    categories: ['퍼즐', '두뇌'],
+    meta: ['첫 칸 안전', '4가지 모드', '추측 없는 판'],
+    href: './games/minesweeper/',
+    cta: '바로 플레이',
+    preview: { kind: 'minesweeper' }
+  },
+
+  {
+    id: 'mahjong-solitaire',
+    status: 'live',
+    emoji: '🀄',
+    title: '1인 마작 짝맞추기',
+    subtitle: 'MAHJONG SOLITAIRE',
+    desc: '같은 그림 마작패 두 개를 골라 모두 없애는 1인 마작 솔리테어. 쉬움 36패 2층부터 보통 56패 3층, 도전 96패 4층까지 반드시 풀리는 배치로 준비한 세 가지 난이도. 되돌리기·힌트·섞기로 천천히 즐겨 보세요.',
+    categories: ['퍼즐', '두뇌'],
+    meta: ['3가지 난이도', '36~96패', '풀림 100% 보장'],
+    href: './games/mahjong-solitaire/',
+    cta: '바로 플레이',
+    preview: { kind: 'mahjong-solitaire' }
+  },
+
+  {
+    id: 'color-stroop',
+    status: 'live',
+    emoji: '🧠',
+    title: '색깔·글자 엇박자',
+    subtitle: 'COLOR STROOP',
+    desc: '글자를 읽지 말고 글자의 색깔을 누르는 어르신 두뇌 운동. 연습·실전·두뇌 도전 세 가지 모드로 색깔과 글자가 100% 엇박자 나는 스트룹 훈련을 해 보세요. 규칙이 바뀔 때 화면 테마도 크림과 연보라로 바뀝니다.',
+    categories: ['두뇌'],
+    meta: ['3가지 모드', '100% 엇박자', '두뇌 훈련'],
+    href: './games/color-stroop/',
+    cta: '바로 플레이',
+    preview: { kind: 'color-stroop' }
   }
 ];

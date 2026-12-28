@@ -211,10 +211,14 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-
   background:var(--ink);color:#fff8ec;
   box-shadow:0 4px 10px rgba(43,32,22,.20);
 }
+@media (max-width:480px){
+  .filters{gap:1px;padding:2px}
+  .filter-btn{padding:5px 7px;font-size:11px;letter-spacing:-.3px}
+}
 @media (max-width:389px){
   .catalog-title h2{font-size:15px}
   .catalog-title .count{font-size:10.5px}
-  .filter-btn{padding:5px 9px;font-size:11px}
+  .filter-btn{padding:5px 6px;font-size:10.5px}
 }
 @media (max-width:359px){
   .hero-actions{gap:4px}
