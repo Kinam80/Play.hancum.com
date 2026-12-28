@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!-- 다크 모드 · 삼성 인터넷 자동/강제 다크 반전 방지: 이 화면의 색을 브라우저가 임의로 뒤집지 않게 고정 -->
+<meta name="color-scheme" content="light only">
+<meta name="supported-color-schemes" content="light">
+<meta name="theme-color" content="#f7efe0">
+<meta name="robots" content="noindex, nofollow">
+<title>스도쿠 — 매일 새 문제 · 4단계 난이도 (샘플 체험판)</title>
+<meta name="description" content="따뜻한 크림 종이 위에서 즐기는 스도쿠. 오늘의 스도쿠와 쉬움·보통·어려움·전문가 4단계, 연필 메모, 되돌리기, 힌트, 자동 저장까지.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23f7efe0'/%3E%3Cg fill='none' stroke='%238a6a45' stroke-width='5'%3E%3Crect x='16' y='16' width='68' height='68' rx='6'/%3E%3Cpath d='M39 16v68M61 16v68M16 39h68M16 61h68' stroke-width='2.5'/%3E%3C/g%3E%3Ctext x='27' y='35' font-size='17' font-weight='800' fill='%232f6f5e' text-anchor='middle' font-family='sans-serif'%3E5%3C/text%3E%3Ctext x='50' y='57' font-size='17' font-weight='800' fill='%23b5672f' text-anchor='middle' font-family='sans-serif'%3E7%3C/text%3E%3Ctext x='73' y='79' font-size='17' font-weight='800' fill='%232f6f5e' text-anchor='middle' font-family='sans-serif'%3E2%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css?v=20261228a">
+<link rel="stylesheet" href="../../exit.css?v=20261225c">
+</head>
+<body>
+
+<div class="app" id="app" data-screen="home">
+
+  <!-- ===================== 타이틀 (모드 선택) ===================== -->
+  <section class="screen home" id="screenHome">
+    <div class="portal-bar">
+      <a class="portal-exit is-compact" data-tone="cream" href="../../" aria-label="Play.hancum 전체 게임으로" title="전체 게임으로">
+        <svg class="pe-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
+        <span class="pe-full">전체 게임</span><span class="pe-short">전체</span>
+      </a>
+      <div class="top-right">
+        <button class="mute-btn" id="btnMuteHome" type="button" aria-label="소리 켜기/끄기" aria-pressed="true" title="소리">🔊</button>
+        <span class="sample-pill">샘플 체험판</span>
+      </div>
+    </div>
+
+    <header class="home-head">
+      <div class="home-emblem" aria-hidden="true">
+        <span class="he-cell">5</span><span class="he-cell he-blank"></span><span class="he-cell he-accent">7</span>
+        <span class="he-cell he-blank"></span><span class="he-cell">3</span><span class="he-cell he-blank"></span>
+        <span class="he-cell he-accent">9</span><span class="he-cell he-blank"></span><span class="he-cell">1</span>
+      </div>
+      <h1>스도쿠</h1>
+      <p class="home-sub">매일 새 문제 · <b>4단계 난이도</b> · 유일해 보장</p>
+    </header>
+
+    <button class="daily-card" id="btnDaily" type="button">
+      <span class="dc-ico" aria-hidden="true">📅</span>
+      <span class="dc-txt"><b>오늘의 스도쿠</b><small id="dailyDate">매일 자정 새 문제</small></span>
+      <span class="dc-arrow" aria-hidden="true">›</span>
+    </button>
+
+    <button class="resume-card" id="btnResume" type="button" hidden>
+      <span class="rs-ico" aria-hidden="true">▶</span>
+      <span class="rs-txt"><b>이어하기</b><small id="resumeInfo"></small></span>
+      <span class="rs-arrow" aria-hidden="true">›</span>
+    </button>
+
+    <div class="diff-grid" role="group" aria-label="난이도 선택">
+      <button class="diff-btn" data-mode="easy" type="button">
+        <b>쉬움</b><small>43 힌트 · 입문</small><span class="best" id="bestEasy"></span>
+      </button>
+      <button class="diff-btn" data-mode="normal" type="button">
+        <b>보통</b><small>35 힌트 · 한가롭게</small><span class="best" id="bestNormal"></span>
+      </button>
+      <button class="diff-btn" data-mode="hard" type="button">
+        <b>어려움</b><small>29 힌트 · 집중</small><span class="best" id="bestHard"></span>
+      </button>
+      <button class="diff-btn" data-mode="expert" type="button">
+        <b>전문가</b><small>25 힌트 · 최고 난도</small><span class="best" id="bestExpert"></span>
+      </button>
+    </div>
+
+    <div class="home-card guide-card" aria-label="하는 법">
+      <div class="guide-row"><span class="g-n">1</span><span>가로·세로·3×3 박스에 <b>1~9가 한 번씩</b> 들어가요</span></div>
+      <div class="guide-row"><span class="g-n">2</span><span>막히면 <b>✏️ 메모</b>로 후보를 적고, 숫자를 넣으면 같은 줄 후보가 <b>자동으로 지워져요</b></span></div>
+      <div class="guide-row"><span class="g-n">3</span><span><b>오늘의 스도쿠</b>는 매일 자정(한국 시간) 새 문제예요</span></div>
+    </div>
+
+    <label class="limit-row">
+      <input type="checkbox" id="chkLimit">
+      <span class="chk-box" aria-hidden="true">✓</span>
+      <span class="limit-txt"><b>실수 3번 제한</b><small>켜면 실수 3번에 한 판 끝 · 끄면 편안하게 무제한</small></span>
+    </label>
+
+    <p class="home-foot">🤍 기록은 이 기기에만 저장돼요 · 소리 끄기 가능</p>
+  </section>
+
+  <!-- ===================== 플레이 ===================== -->
+  <section class="screen play" id="screenPlay" hidden>
+    <div class="portal-bar">
+      <a class="portal-exit is-compact" data-tone="cream" href="../../" aria-label="Play.hancum 전체 게임으로" title="전체 게임으로">
+        <svg class="pe-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
+        <span class="pe-full">전체 게임</span><span class="pe-short">전체</span>
+      </a>
+      <div class="top-right">
+        <button class="mute-btn" id="btnMutePlay" type="button" aria-label="소리 켜기/끄기" aria-pressed="true" title="소리">🔊</button>
+        <span class="mode-pill" id="modePill">쉬움</span>
+        <span class="sample-pill">샘플 체험판</span>
+      </div>
+    </div>
+
+    <div class="hud">
+      <span class="hud-item timer" id="hudTime" aria-label="시간">⏱ <b>00:00</b></span>
+      <span class="hud-item" id="hudMistake">실수 <b>0</b></span>
+      <span class="hud-item" id="hudHints">💡 <b>3</b></span>
+      <span class="hud-item hud-progress" id="hudProgress">남은 칸 <b>0</b></span>
+    </div>
+
+    <div class="board-wrap">
+      <div class="board" id="board" role="grid" aria-label="스도쿠 판"></div>
+    </div>
+
+    <div class="tools" role="group" aria-label="도구">
+      <button class="tool-btn" id="btnNotes" type="button" aria-pressed="false"><span class="tb-ico" aria-hidden="true">✏️</span><span class="tb-lbl">메모</span></button>
+      <button class="tool-btn" id="btnUndo" type="button"><span class="tb-ico" aria-hidden="true">↩</span><span class="tb-lbl">되돌리기</span></button>
+      <button class="tool-btn" id="btnErase" type="button"><span class="tb-ico" aria-hidden="true">⌫</span><span class="tb-lbl">지우기</span></button>
+      <button class="tool-btn" id="btnHint" type="button"><span class="tb-ico" aria-hidden="true">💡</span><span class="tb-lbl">힌트 <b id="hintCount">3</b></span></button>
+      <button class="tool-btn is-on" id="btnCheck" type="button" aria-pressed="true"><span class="tb-ico" aria-hidden="true">✓</span><span class="tb-lbl">실수 체크</span></button>
+    </div>
+
+    <div class="numpad" id="numpad" role="group" aria-label="숫자 1~9"></div>
+
+    <div class="hint-line" id="hintLine" role="status" aria-live="polite"></div>
+  </section>
+
+  <!-- ===================== 결과 모달 ===================== -->
+  <div class="overlay" id="resultOverlay" hidden>
+    <div class="overlay-card result-card" role="dialog" aria-modal="true" aria-labelledby="resTitle">
+      <div class="res-emoji" id="resEmoji" aria-hidden="true">🎉</div>
+      <h2 id="resTitle">완성!</h2>
+      <p class="res-sub" id="resSub"></p>
+      <div class="res-detail" id="resDetail"></div>
+      <div class="res-actions">
+        <button class="btn primary" id="btnShare" type="button">📋 도전장 공유</button>
+        <button class="btn ghost" id="btnRetry" type="button">새 판</button>
+        <button class="btn ghost" id="btnHome" type="button">모드 선택</button>
+        <a class="btn link" id="resHomeLink" href="../../">전체 게임</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+</div>
+
+<script src="js/engine.js?v=20261228a"></script>
+<script src="js/game.js?v=20261228a"></script>
+<script src="https://api.hancum.com/static/hancum-track.js" defer></script>
+</body>
+</html>

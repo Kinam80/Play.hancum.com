@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!-- 다크 모드 · 삼성 인터넷 자동/강제 다크 반전 방지: 이 화면의 색을 브라우저가 임의로 뒤집지 않게 고정 -->
+<meta name="color-scheme" content="light only">
+<meta name="supported-color-schemes" content="light">
+<meta name="theme-color" content="#f4ead8">
+<meta name="robots" content="noindex, nofollow">
+<title>지뢰찾기 — 첫 칸 안전 · 추측 없는 판 · 4가지 모드 (샘플 체험판)</title>
+<meta name="description" content="입체 클레이 타일을 누르며 즐기는 지뢰찾기. 첫 칸은 언제나 안전하고, 길게 눌러 깃발·열린 숫자 탭으로 한꺼번에 열기, 초급·중급·고급·오늘의 판.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23a8c4b5'/%3E%3Cg stroke='%232b2b33' stroke-width='7' stroke-linecap='round'%3E%3Cpath d='M50 18v64M18 50h64M27 27l46 46M73 27 27 73'/%3E%3C/g%3E%3Ccircle cx='50' cy='50' r='18' fill='%232b2b33'/%3E%3Ccircle cx='44' cy='44' r='5' fill='%23fff' opacity='.85'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css?v=20261228a">
+<link rel="stylesheet" href="../../exit.css?v=20261225c">
+</head>
+<body>
+
+<!-- 공용 SVG 아이콘 정의 -->
+<svg class="svg-defs" aria-hidden="true" focusable="false">
+  <symbol id="i-flag" viewBox="0 0 24 24">
+    <path d="M7 21.2V3.2" fill="none" stroke="#4a3a2a" stroke-width="2.3" stroke-linecap="round"/>
+    <path d="M8.2 4.2 19 8.2 8.2 12.2Z" fill="#e24b3a"/>
+    <path d="M4.4 21.2h7.4" fill="none" stroke="#4a3a2a" stroke-width="2.4" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-mine" viewBox="0 0 24 24">
+    <g fill="none" stroke="#2c2c35" stroke-width="2" stroke-linecap="round">
+      <path d="M12 2.4v19.2M2.4 12h19.2M5.2 5.2l13.6 13.6M18.8 5.2 5.2 18.8"/>
+    </g>
+    <circle cx="12" cy="12" r="5.5" fill="#2c2c35"/>
+    <circle cx="10" cy="10" r="1.7" fill="#fff" opacity=".88"/>
+  </symbol>
+  <symbol id="i-q" viewBox="0 0 24 24">
+    <path d="M8.2 9.3c0-2.2 1.6-3.9 3.8-3.9s3.8 1.5 3.8 3.7c0 1.5-.7 2.4-1.8 3.1-1 .7-1.5 1.3-1.5 2.4" fill="none" stroke="#3c5d8c" stroke-width="2.5" stroke-linecap="round"/>
+    <circle cx="12.3" cy="18.6" r="1.6" fill="#3c5d8c"/>
+  </symbol>
+</svg>
+
+<div class="app" id="app" data-screen="home">
+
+  <!-- ===================== 타이틀 (모드 선택) ===================== -->
+  <section class="screen home" id="screenHome">
+    <div class="portal-bar">
+      <a class="portal-exit is-compact" data-tone="cream" href="../../" aria-label="Play.hancum 전체 게임으로" title="전체 게임으로">
+        <svg class="pe-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
+        <span class="pe-full">전체 게임</span><span class="pe-short">전체</span>
+      </a>
+      <div class="top-right">
+        <button class="mute-btn" id="btnMuteHome" type="button" aria-label="소리 켜기/끄기" aria-pressed="true" title="소리">🔊</button>
+        <span class="sample-pill">샘플 체험판</span>
+      </div>
+    </div>
+
+    <header class="home-head">
+      <div class="home-emblem" aria-hidden="true">
+        <span class="he-tile"><svg><use href="#i-flag"/></svg></span>
+        <span class="he-tile he-num he-n2">2</span>
+        <span class="he-tile he-num he-n1">1</span>
+        <span class="he-tile he-blank"></span>
+        <span class="he-tile he-num he-n3">3</span>
+        <span class="he-tile he-blank"></span>
+        <span class="he-tile he-mine"><svg><use href="#i-mine"/></svg></span>
+        <span class="he-tile he-blank"></span>
+        <span class="he-tile"><svg><use href="#i-q"/></svg></span>
+      </div>
+      <h1>지뢰찾기</h1>
+      <p class="home-sub">첫 칸은 <b>언제나 안전</b> · <b>추측 없는 판</b> 우선</p>
+    </header>
+
+    <button class="daily-card" id="btnDaily" type="button">
+      <span class="dc-ico" aria-hidden="true">📅</span>
+      <span class="dc-txt"><b>오늘의 판</b><small id="dailyDate">10×10 · 지뢰 14 · 매일 자정 새 판</small></span>
+      <span class="dc-arrow" aria-hidden="true">›</span>
+    </button>
+
+    <button class="resume-card" id="btnResume" type="button" hidden>
+      <span class="rs-ico" aria-hidden="true">▶</span>
+      <span class="rs-txt"><b>이어하기</b><small id="resumeInfo"></small></span>
+      <span class="rs-arrow" aria-hidden="true">›</span>
+    </button>
+
+    <div class="diff-grid" role="group" aria-label="난이도 선택">
+      <button class="diff-btn" data-key="beginner" type="button">
+        <b>초급</b><small>9×9 · 지뢰 10 · 힌트 2</small><span class="best" id="bestBeginner"></span>
+      </button>
+      <button class="diff-btn" data-key="intermediate" type="button">
+        <b>중급</b><small>12×16 · 지뢰 30 · 힌트 1</small><span class="best" id="bestIntermediate"></span>
+      </button>
+      <button class="diff-btn" data-key="expert" type="button">
+        <b>고급</b><small>14×22 · 지뢰 55 · 힌트 1</small><span class="best" id="bestExpert"></span>
+      </button>
+      <button class="diff-btn" data-key="daily" type="button">
+        <b>오늘의 판</b><small>10×10 · 지뢰 14 · 날짜 시드</small><span class="best" id="bestDaily"></span>
+      </button>
+    </div>
+
+    <div class="home-card guide-card" aria-label="하는 법">
+      <div class="guide-row"><span class="g-n">1</span><span>첫 칸을 누르면 그 주변 3×3은 <b>지뢰가 없어요</b> — 늘 시원하게 열려요</span></div>
+      <div class="guide-row"><span class="g-n">2</span><span>칸을 <b>길게 누르면(0.32초)</b> 깃발 → 물음표, 또는 아래 <b>깃발 모드</b>로 탭</span></div>
+      <div class="guide-row"><span class="g-n">3</span><span>열린 숫자를 탭하면 주변 깃발 수가 숫자와 같을 때 <b>나머지 칸을 한꺼번에</b> 열어요</span></div>
+    </div>
+
+    <p class="home-foot">🤍 기록은 이 기기에만 저장돼요 · 소리 끄기 가능</p>
+  </section>
+
+  <!-- ===================== 플레이 ===================== -->
+  <section class="screen play" id="screenPlay" hidden>
+    <div class="portal-bar">
+      <a class="portal-exit is-compact" data-tone="cream" href="../../" aria-label="Play.hancum 전체 게임으로" title="전체 게임으로">
+        <svg class="pe-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
+        <span class="pe-full">전체 게임</span><span class="pe-short">전체</span>
+      </a>
+      <div class="top-right">
+        <button class="mute-btn" id="btnMutePlay" type="button" aria-label="소리 켜기/끄기" aria-pressed="true" title="소리">🔊</button>
+        <span class="mode-pill" id="modePill">초급</span>
+        <span class="sample-pill">샘플 체험판</span>
+      </div>
+    </div>
+
+    <div class="hud">
+      <div class="hud-stat" id="mineCounter" aria-label="남은 지뢰">
+        <svg class="ic-flag" aria-hidden="true"><use href="#i-flag"/></svg>
+        <b id="mineLeft">10</b>
+      </div>
+      <button class="face-btn" id="btnFace" type="button" aria-label="새 판" title="새 판">😊</button>
+      <div class="hud-stat timer" id="timerBox" aria-label="시간">⏱ <b id="timerText">00:00</b></div>
+    </div>
+
+    <div class="board-wrap" id="boardWrap">
+      <div class="board" id="board" role="grid" aria-label="지뢰찾기 판"></div>
+    </div>
+
+    <div class="msg-line" id="msgLine" role="status" aria-live="polite"></div>
+
+    <div class="bottom-bar">
+      <div class="mode-switch" id="modeSwitch" role="group" aria-label="탭 동작">
+        <button class="ms-btn is-on" id="btnDig" data-act="dig" type="button" aria-pressed="true"><span aria-hidden="true">⛏</span> 발굴</button>
+        <button class="ms-btn" id="btnFlag" data-act="flag" type="button" aria-pressed="false"><span aria-hidden="true">🚩</span> 깃발</button>
+      </div>
+      <button class="small-btn" id="btnHint" type="button">💡 힌트 <b id="hintCount">2</b></button>
+      <button class="small-btn" id="btnHome" type="button">🏠 모드</button>
+    </div>
+  </section>
+
+  <!-- ===================== 결과 모달 ===================== -->
+  <div class="overlay" id="resultOverlay" hidden>
+    <div class="overlay-card result-card" role="dialog" aria-modal="true" aria-labelledby="resTitle">
+      <div class="res-emoji" id="resEmoji" aria-hidden="true">🧹</div>
+      <h2 id="resTitle">완성!</h2>
+      <p class="res-sub" id="resSub"></p>
+      <div class="res-detail" id="resDetail"></div>
+      <div class="res-actions">
+        <button class="btn primary" id="btnShare" type="button">📋 도전장 공유</button>
+        <button class="btn ghost" id="btnRetry" type="button">다시 하기</button>
+        <button class="btn ghost" id="btnResultHome" type="button">모드 선택</button>
+        <a class="btn link" id="resHomeLink" href="../../">전체 게임</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+</div>
+
+<script src="js/engine.js?v=20261228a"></script>
+<script src="js/game.js?v=20261228a"></script>
+<script src="https://api.hancum.com/static/hancum-track.js" defer></script>
+</body>
+</html>
