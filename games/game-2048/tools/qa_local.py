@@ -243,7 +243,7 @@ with sync_playwright() as p:
     pg.wait_for_timeout(180)
     bd = pg.evaluate("__g2048.state().board")
     nz = [v for v in bd if v]
-    check(nz.count(4) == 2 and 8 not in nz, "[2,2,2,2] → [4,4] + 새 타일 (8 생성 금지)", bd)
+    check(bd[0] == 4 and bd[1] == 4 and 8 not in nz and len(nz) == 3, "[2,2,2,2] → [4,4] + 새 타일 (8 생성 금지)", bd)
     check(pg.evaluate("__g2048.state().score") == 8, "점수 +8", pg.evaluate("__g2048.state().score"))
     check(dom_matches(pg)["ok"], "병합 후 DOM 타일 == 엔진 보드", dom_matches(pg))
     check(mid["floatTxt"] == ["+4", "+4"], "플로팅 텍스트 '+4' 두 개", mid["floatTxt"])
@@ -253,7 +253,7 @@ with sync_playwright() as p:
     move(pg, "left")
     bd2 = pg.evaluate("__g2048.state().board")
     nz2 = [v for v in bd2 if v]
-    check(nz2.count(4) == 2 and 8 not in nz2 and pg.evaluate("__g2048.state().score") == 4, "[2,2,4,0] → [4,4,0,0] + 새 타일 · +4", bd2)
+    check(bd2[0] == 4 and bd2[1] == 4 and 8 not in nz2 and len(nz2) == 3 and pg.evaluate("__g2048.state().score") == 4, "[2,2,4,0] → [4,4,0,0] + 새 타일 · +4", bd2)
 
     # 스크린샷용 보기 좋은 중반 판 (직접 꾸미기 — QA 전용)
     pg.evaluate("""__g2048.setBoard([2,4,8,16, 32,64,128,256, 512,1024,0,32, 4,8,16,64], {won:false, over:false, score:12468, moves:88})""")
