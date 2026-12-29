@@ -667,6 +667,13 @@
       toast('왕국 레벨 ' + p.level + ' 달성!');
       renderMapBuildings();
       openLevelUpSheet(p);
+
+      // 🏆 랭킹 (ranking.js) — merge-kingdom
+      try {
+        if (window.PlayRanking) {
+          PlayRanking.result('merge-kingdom', p.level, { into: document.querySelector('#sheet .levelup-result') });
+        }
+      } catch (e) { /* 랭킹 실패는 게임을 막지 않는다 */ }
     });
     E.on('build', function (p) {
       A.play('build');

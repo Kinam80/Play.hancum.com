@@ -2756,6 +2756,13 @@
     G.winShown = true;
     saveProgress(true);
 
+    // 🏆 랭킹 (ranking.js) — gem-stitch
+    try {
+      if (window.PlayRanking) {
+        PlayRanking.result('gem-stitch', (function () { var n = 0; for (var k in S.progress) if (S.progress[k] && S.progress[k].done) n++; return n; })(), { into: document.querySelector('#winOverlay .win-card') });
+      }
+    } catch (e) { /* 랭킹 실패는 게임을 막지 않는다 */ }
+
     // 안내선과 숫자를 지워 순수한 작품만 남긴다
     drawSheetLayer();
     var z = fitZoom();

@@ -949,6 +949,13 @@
     }
     $('stats').innerHTML = html;
     showScreen('result');
+
+    // 🏆 랭킹 (ranking.js) — color-stroop
+    try {
+      if (window.PlayRanking && r.mode !== 'practice' && r.score > 0) {
+        PlayRanking.result('color-stroop', r.score, { before: document.querySelector('#screenResult .res-actions') });
+      }
+    } catch (e) { /* 랭킹 실패는 게임을 막지 않는다 */ }
   }
 
   /* =====================================================================

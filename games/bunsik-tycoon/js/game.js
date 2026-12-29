@@ -1463,6 +1463,13 @@
     Sfx.result(cleared);
     shopTab = 'stations';
     renderShop(res);
+
+    // 🏆 랭킹 (ranking.js) — bunsik-tycoon
+    try {
+      if (window.PlayRanking) {
+        PlayRanking.result('bunsik-tycoon', save.totalRevenue || 0, { into: resultCard });
+      }
+    } catch (e) { /* 랭킹 실패는 게임을 막지 않는다 */ }
     run = null;
   }
   function renderShop(res) {

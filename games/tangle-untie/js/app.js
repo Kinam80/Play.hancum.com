@@ -1229,6 +1229,13 @@
     };
     TUStore.save(s);
 
+    // 🏆 랭킹 (ranking.js) — tangle-untie
+    try {
+      if (window.PlayRanking) {
+        PlayRanking.result('tangle-untie', TUStore.totalCleared(), { into: clearScrim.querySelector('.clear-card') });
+      }
+    } catch (e) { /* 랭킹 실패는 게임을 막지 않는다 */ }
+
     var nm = nextMode();
     clearStage.textContent = S.n;
     clearEyebrow.textContent = isModeEnd() ? (nm ? 'MODE CLEAR' : 'ALL CLEAR') : 'STAGE CLEAR';

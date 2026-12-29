@@ -523,6 +523,13 @@
     }
     render();
     showResult(won, newBest, prevBest);
+
+    // 🏆 랭킹 (ranking.js) — sudoku
+    try {
+      if (window.PlayRanking && won) {
+        PlayRanking.result('sudoku', st.elapsed, { into: document.querySelector('#resultOverlay .result-card') });
+      }
+    } catch (e) { /* 랭킹 실패는 게임을 막지 않는다 */ }
   }
 
   function showResult(won, newBest, prevBest) {

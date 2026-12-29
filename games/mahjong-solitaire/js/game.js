@@ -917,6 +917,13 @@
       statCard('맞춘 짝', M.pairs + '<small> / ' + M.pairs + '쌍</small>', '남은 패 0');
     $('resBest').textContent = '🏆 최고 기록 ' + Number(best.score).toLocaleString() + '점 · ' + fmtTime(best.timeSec) + ' · 최대 ' + best.maxCombo + '연속';
     $('resultOverlay').hidden = false;
+
+    // 🏆 랭킹 (ranking.js) — mahjong-solitaire
+    try {
+      if (window.PlayRanking) {
+        PlayRanking.result('mahjong-solitaire', state.score, { into: document.querySelector('#resultOverlay .result-card') });
+      }
+    } catch (e) { /* 랭킹 실패는 게임을 막지 않는다 */ }
     confetti();
     sfxFanfare();
     updateAll();

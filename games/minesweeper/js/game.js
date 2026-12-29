@@ -505,6 +505,13 @@
     }
     render();
     showResult(won, newBest, prevBest);
+
+    // 🏆 랭킹 (ranking.js) — minesweeper
+    try {
+      if (window.PlayRanking && won) {
+        PlayRanking.result('minesweeper', ui.elapsed, { into: document.querySelector('#resultOverlay .result-card') });
+      }
+    } catch (e) { /* 랭킹 실패는 게임을 막지 않는다 */ }
   }
 
   function showResult(won, newBest, prevBest) {

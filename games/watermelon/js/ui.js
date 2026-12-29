@@ -654,6 +654,13 @@
     WM.drawIcon(el.biggestCanvas, Math.min(11, Math.max(1, info.biggest)), 0.44);
     el.overScrim.hidden = false;
     requestAnimationFrame(function () { el.overScrim.classList.add('show'); });
+
+    // 🏆 랭킹 (ranking.js) — watermelon
+    try {
+      if (window.PlayRanking) {
+        PlayRanking.result('watermelon', info.score, { into: '#overCard' });
+      }
+    } catch (e) { /* 랭킹 실패는 게임을 막지 않는다 */ }
     if (info.newRecord) S.best();
     else S.over();
     el.live.textContent = '게임 오버. 점수 ' + fmt(info.score) + '점.';

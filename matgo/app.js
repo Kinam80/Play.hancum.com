@@ -1576,6 +1576,13 @@
     $('resultSub').textContent = (result.label || '') + (isNaegari ? ' — 아무도 7점을 넘지 못했어요.' : ' — ' + (won ? '한 판 잘 치셨어요!' : '다음 판에 꼭 이겨요!'));
     $('resultScore').textContent = isNaegari ? '무효' : (result.final_points + '점');
 
+    // 🏆 랭킹 (ranking.js) — matgo
+    try {
+      if (window.PlayRanking && won) {
+        PlayRanking.result('matgo', app.records.bestScore || result.final_points, { into: document.querySelector('#resultModal .result-card') });
+      }
+    } catch (e) { /* 랭킹 실패는 게임을 막지 않는다 */ }
+
     var winnerScore = result.score || (result.winner === 0 || result.winner === 1 ? view.scores[String(result.winner)] : null);
     var loserScore = result.opponent_score || (result.winner === 0 || result.winner === 1 ? view.scores[String(1 - result.winner)] : null);
     var bd = '';

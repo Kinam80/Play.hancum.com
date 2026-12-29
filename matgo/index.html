@@ -26,6 +26,7 @@
 <link rel="stylesheet" href="../exit.css?v=20261219d">
 <link rel="stylesheet" href="../invite.css?v=20261220a">
 <link rel="stylesheet" href="style.css?v=20261227a">
+<link rel="stylesheet" href="../ranking.css?v=20261229r1">
 </head>
 <body>
 <div id="app">
@@ -41,6 +42,7 @@
         <span class="pts-ico" aria-hidden="true">🪙</span>
         <span class="pts-k">내 점수</span><b id="homePoints">1000</b>
       </div>
+    <button type="button" class="pr-btn" data-pr-open aria-label="랭킹 보기" title="랭킹 · 명예의 전당"><span class="pr-btn-ico" aria-hidden="true">🏆</span><span class="pr-btn-label">랭킹</span></button>
       <button type="button" class="icon-btn" id="btnSoundHome" aria-label="소리 켜기/끄기" title="소리 켜기/끄기">🔊</button>
     </header>
 
@@ -135,6 +137,7 @@
       <button type="button" class="icon-btn" id="btnToggleScore" aria-label="점수판 보기" title="점수판">📊</button>
       <button type="button" class="icon-btn" id="btnShowRules" aria-label="족보와 규칙 보기" title="족보·규칙">📖</button>
       <button type="button" class="icon-btn" id="btnSoundGame" aria-label="소리 켜기/끄기" title="소리">🔊</button>
+    <button type="button" class="pr-btn is-mini is-dark" data-pr-open aria-label="랭킹 보기" title="랭킹 · 명예의 전당"><span class="pr-btn-ico" aria-hidden="true">🏆</span><span class="pr-btn-label">랭킹</span></button>
     </header>
 
     <main class="board" id="board">
@@ -381,5 +384,6 @@
 <script src="app.js?v=20261227a" defer></script>
 <script src="../invite.js?v=20261220a" defer></script>
 <script src="https://api.hancum.com/static/hancum-track.js" defer></script>
+<script src="../ranking.js?v=20261229r1" data-game="matgo" defer></script>
 </body>
 </html>

@@ -27,6 +27,7 @@
 <script src="vendor/phaser.min.js?v=3.90.0" defer></script>
 <script src="js/fx.js?v=20261228v3" defer></script>
 <script src="js/game.js?v=20261228v3" defer></script>
+<link rel="stylesheet" href="../../ranking.css?v=20261229r1">
 </head>
 <body data-phase="home">
 
@@ -41,6 +42,7 @@
       </a>
       <span class="v3-pill">v3 풀확장</span>
       <div class="top-right">
+        <button type="button" class="pr-btn" data-pr-open aria-label="랭킹 보기" title="랭킹 · 명예의 전당"><span class="pr-btn-ico" aria-hidden="true">🏆</span><span class="pr-btn-label">랭킹</span></button>
         <button class="mute-btn" id="btnMuteHome" type="button" aria-label="소리 켜기/끄기" aria-pressed="true" title="소리">🔊</button>
       </div>
     </div>
@@ -156,6 +158,7 @@
         <span class="pe-full">전체 게임</span><span class="pe-short">전체</span>
       </a>
       <div class="top-right">
+        <button type="button" class="pr-btn" data-pr-open aria-label="랭킹 보기" title="랭킹 · 명예의 전당"><span class="pr-btn-ico" aria-hidden="true">🏆</span><span class="pr-btn-label">랭킹</span></button>
         <span class="shop-daypill" id="shopDayPill">1일차 영업</span>
         <button class="mute-btn" id="btnMuteShop" type="button" aria-label="소리 켜기/끄기" aria-pressed="true" title="소리">🔊</button>
       </div>
@@ -236,5 +239,6 @@
 
 <script src="../../visits.js?v=20261225d" data-game="bunsik-tycoon" defer></script>
 <script src="https://api.hancum.com/static/hancum-track.js" defer></script>
+<script src="../../ranking.js?v=20261229r1" data-game="bunsik-tycoon" defer></script>
 </body>
 </html>

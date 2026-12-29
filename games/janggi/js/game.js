@@ -279,6 +279,14 @@
     el.resEmoji.textContent = info.emoji; el.resTitle.textContent = info.title;
     el.resSub.textContent = info.sub; el.resDetail.textContent = info.detail;
     el.resultOverlay.hidden = false;
+
+    // 🏆 랭킹 (ranking.js) — AI 대전 승리 수 (한 판에 한 번만 오른다)
+    try {
+      if (window.PlayRanking && game.mode === 'ai' && game.status.result === E.CHO) {
+        var prWins = PlayRanking.bump('janggi', game);
+        PlayRanking.result('janggi', prWins, { into: document.querySelector('#resultOverlay .result-card') });
+      }
+    } catch (e) { /* 랭킹 실패는 게임을 막지 않는다 */ }
   }
   function playOutcomeSound() {
     var r = game.status.result;

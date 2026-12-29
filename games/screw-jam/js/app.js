@@ -1134,6 +1134,14 @@
     save.mode = S.mode;
     save.plays = (save.plays || 0) + 1;
     saveSave(save);
+    // 🏆 랭킹 (ranking.js) — 네 모드를 합친 클리어 스테이지 수
+    try {
+      if (window.PlayRanking) {
+        var prCleared = 0;
+        MODES.forEach(function (m) { var mm = save.modes[m.id]; if (mm && mm.cleared) prCleared += mm.cleared.length; });
+        PlayRanking.result('screw-jam', prCleared, { into: document.querySelector('#clearScrim .clear-card') });
+      }
+    } catch (e) { /* 랭킹 실패는 게임을 막지 않는다 */ }
 
     var modeEnd = S.data.n >= D.stages.length;
     var nextM = modeEnd && MODES[modeIndex(S.mode) + 1] ? MODES[modeIndex(S.mode) + 1] : null;

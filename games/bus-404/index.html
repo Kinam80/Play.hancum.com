@@ -27,6 +27,7 @@
 <link rel="stylesheet" href="styles.css?v=20261226a">
 <link rel="stylesheet" href="../../invite.css?v=20261225d">
 <link rel="stylesheet" href="../../exit.css?v=20261225c">
+<link rel="stylesheet" href="../../ranking.css?v=20261229r1">
 </head>
 <body>
 
@@ -43,6 +44,7 @@
         <span class="pe-full">전체 게임</span><span class="pe-short">전체</span>
       </a>
       <div class="invite-head">
+    <button type="button" class="pr-btn is-dark" data-pr-open aria-label="랭킹 보기" title="랭킹 · 명예의 전당"><span class="pr-btn-ico" aria-hidden="true">🏆</span><span class="pr-btn-label">랭킹</span></button>
         <button class="mute-btn" id="btnMuteTitle" type="button" aria-label="소리 켜기/끄기" title="소리">🔊</button>
         <button type="button" class="invite-btn is-icon is-mini is-round" data-invite="bus-404" data-tone="amber" aria-label="친구에게 초대하기" title="친구에게 초대하기">
           <span class="invite-ico" aria-hidden="true">💌</span>
@@ -92,6 +94,7 @@
       <div class="hud-chip rescued" id="hudRescued"></div>
       <div class="hud-chip missed" id="hudMissed"></div>
       <div class="mental" id="mental" aria-label="정신력 3칸"></div>
+    <button type="button" class="pr-btn is-mini is-dark" data-pr-open aria-label="랭킹 보기" title="랭킹 · 명예의 전당"><span class="pr-btn-ico" aria-hidden="true">🏆</span><span class="pr-btn-label">랭킹</span></button>
       <button class="mute-btn" id="btnMute" type="button" aria-label="소리 켜기/끄기" title="소리">🔊</button>
     </div>
 
@@ -168,5 +171,6 @@
 <script src="../../invite.js?v=20261225d" defer></script>
 <script src="../../visits.js?v=20261225d" data-game="bus-404" defer></script>
 <script src="https://api.hancum.com/static/hancum-track.js" defer></script>
+<script src="../../ranking.js?v=20261229r1" data-game="bus-404" defer></script>
 </body>
 </html>

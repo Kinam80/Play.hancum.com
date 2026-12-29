@@ -1121,6 +1121,14 @@
         '</div></div>';
 
       this.openModal(html);
+      // 🏆 랭킹 (ranking.js) — 난이도 전체를 합친 클리어 스테이지 수
+      try {
+        if (window.PlayRanking) {
+          var prCleared = 0, prDiffs = this.progress.diffs || {};
+          for (var prK in prDiffs) if (prDiffs[prK] && prDiffs[prK].stars) prCleared += Object.keys(prDiffs[prK].stars).length;
+          PlayRanking.result('runebreak', prCleared, { into: this.el.modalCard });
+        }
+      } catch (e) { /* 랭킹 실패는 게임을 막지 않는다 */ }
       var self = this;
       setTimeout(function () { if (hasNext) { var b = self.el.modalCard.querySelector('[data-act="next"]'); if (b) b.focus(); } }, 320);
     },

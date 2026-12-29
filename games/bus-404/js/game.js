@@ -1092,6 +1092,13 @@
       ? ('등급 <b>' + res.grade + '</b> · ' + (res.grade === 'S' ? '안개를 꿰뚫는 베테랑 기사' : res.grade === 'A' ? '노련한 심야 기사' : res.grade === 'B' ? '무사히 종점에 닿은 기사' : '아슬아슬하게 살아남은 기사'))
       : '다시 한 번 도전해 보자';
     el.endBest.textContent = res.isBest ? '🏆 새 최고 기록!' : (loadBest() ? '최고 기록: ' + loadBest().grade + '등급 · 구출 ' + loadBest().rescued + '명' : '');
+
+    // 🏆 랭킹 (ranking.js) — bus-404
+    try {
+      if (window.PlayRanking) {
+        PlayRanking.result('bus-404', S.score, { into: document.querySelector('#overEnd .end-card') });
+      }
+    } catch (e) { /* 랭킹 실패는 게임을 막지 않는다 */ }
     el.overEnd.hidden = false;
     if (success) SFX.success(); else SFX.fail();
     SFX.duckBgm(0.3);
@@ -1123,6 +1130,13 @@
       stat('차단', S.blocked + '건', '') +
       stat('놓친 승객', S.missed + '건', '민원 3건 초과') +
       stat('정신력', S.mental + ' / ' + R.mentalMax, '');
+
+    // 🏆 랭킹 (ranking.js) — bus-404
+    try {
+      if (window.PlayRanking) {
+        PlayRanking.result('bus-404', S.score, { into: document.querySelector('#overGame .over-card') });
+      }
+    } catch (e) { /* 랭킹 실패는 게임을 막지 않는다 */ }
     el.overGame.hidden = false;
     SFX.fail(); SFX.setEngine(0.02, 0); SFX.duckBgm(0.22);
   }

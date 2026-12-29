@@ -1066,6 +1066,13 @@
     save.mode = S.mode;
     COStore.save(save);
 
+    // 🏆 랭킹 (ranking.js) — car-out
+    try {
+      if (window.PlayRanking) {
+        PlayRanking.result('car-out', COStore.totalCleared(), { into: clearScrim.querySelector('.clear-card') });
+      }
+    } catch (e) { /* 랭킹 실패는 게임을 막지 않는다 */ }
+
     elClearStars.innerHTML = '';
     for (var i = 0; i < 3; i++) {
       var s = document.createElement('i');

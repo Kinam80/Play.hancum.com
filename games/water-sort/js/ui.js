@@ -1044,6 +1044,13 @@
       }
       makeConfetti();
     } catch (e) { /* 연출이 실패해도 클리어 화면은 그대로 둔다 */ }
+
+    // 🏆 랭킹 (ranking.js) — water-sort
+    try {
+      if (window.PlayRanking) {
+        PlayRanking.result('water-sort', Object.keys(S.cleared).length, { into: '#clearScrim .clear-card' });
+      }
+    } catch (e) { /* 랭킹 실패는 게임을 막지 않는다 */ }
   }
 
   /* 제목은 매번 새로 만든다. innerHTML 로 통째로 갈아 끼우면
