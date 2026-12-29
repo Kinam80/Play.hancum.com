@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!-- 다크 모드 · 삼성 인터넷 자동/강제 다크 반전 방지: 이 화면의 색을 브라우저가 임의로 뒤집지 않게 고정 -->
+<meta name="color-scheme" content="light only">
+<meta name="supported-color-schemes" content="light">
+<meta name="theme-color" content="#f4f1e2">
+<meta name="robots" content="noindex, nofollow">
+<title>한글 워들 — 자모 6칸 두 글자 낱말 추리 | Play.hancum</title>
+<meta name="description" content="두 글자 한국어 낱말을 자모 6칸으로 풀어 6번의 기회 안에 맞히는 한글 워들. 입력하는 자모가 두 글자 한글로 실시간 조합되고, 오늘의 단어·쉬움(힌트)·연습 무제한·어려움 4가지 모드와 색약 고대비까지.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23f4f1e2'/%3E%3Crect x='8' y='26' width='26' height='46' rx='7' fill='%2343a36b'/%3E%3Crect x='37' y='26' width='26' height='46' rx='7' fill='%23e8b13c'/%3E%3Crect x='66' y='26' width='26' height='46' rx='7' fill='%239a9d8c'/%3E%3Ctext x='21' y='58' font-size='22' font-weight='800' fill='%23fff' text-anchor='middle' font-family='sans-serif'%3E%E3%85%8E%3C/text%3E%3Ctext x='50' y='58' font-size='22' font-weight='800' fill='%23fff' text-anchor='middle' font-family='sans-serif'%3E%E3%85%8F%3C/text%3E%3Ctext x='79' y='58' font-size='22' font-weight='800' fill='%23fff' text-anchor='middle' font-family='sans-serif'%3E%E3%85%92%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css?v=20261229a">
+<link rel="stylesheet" href="../../exit.css?v=20261225c">
+</head>
+<body>
+
+<div class="app" id="app" data-screen="home">
+
+  <!-- ===================== 타이틀 (모드 선택) ===================== -->
+  <section class="screen home" id="screenHome">
+    <div class="portal-bar">
+      <a class="portal-exit is-compact" data-tone="cream" href="../../" aria-label="Play.hancum 전체 게임으로" title="전체 게임으로">
+        <svg class="pe-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
+        <span class="pe-full">전체 게임</span><span class="pe-short">전체</span>
+      </a>
+      <div class="top-right">
+        <span class="sample-pill">샘플 체험판</span>
+        <button class="mute-btn" id="btnMuteHome" type="button" aria-label="소리 켜기/끄기" aria-pressed="true" title="소리">🔊</button>
+      </div>
+    </div>
+
+    <header class="home-head">
+      <div class="home-emblem" aria-hidden="true">
+        <span class="he-tile he-c">ㅎ</span><span class="he-tile he-c">ㅏ</span><span class="he-tile he-c">ㄱ</span>
+        <span class="he-tile he-c">ㅅ</span><span class="he-tile he-c">ㅐ</span><span class="he-tile he-c">ㅇ</span>
+        <span class="he-word">학생</span>
+      </div>
+      <h1>한글 워들</h1>
+      <p class="home-sub">두 글자 낱말을 <b>자모 6칸</b>으로 풀어요 · 6번의 기회</p>
+    </header>
+
+    <button class="resume-card" id="btnResume" type="button" hidden>
+      <span class="rs-ico" aria-hidden="true">▶</span>
+      <span class="rs-txt"><b>이어하기</b><small id="resumeInfo"></small></span>
+      <span class="rs-arrow" aria-hidden="true">›</span>
+    </button>
+
+    <div class="mode-grid" role="group" aria-label="모드 선택">
+      <button class="mode-btn" data-mode="daily" type="button">
+        <span class="mb-top"><span class="mb-ico" aria-hidden="true">📅</span><span class="mb-name">오늘의 단어</span></span>
+        <small id="dailyDate">매일 자정 새 단어</small>
+        <span class="mb-best" id="bestDaily">오늘 기록 없음</span>
+      </button>
+      <button class="mode-btn" data-mode="easy" type="button">
+        <span class="mb-top"><span class="mb-ico" aria-hidden="true">💡</span><span class="mb-name">쉬움 (힌트)</span></span>
+        <small>초성·모음 힌트 1회</small>
+        <span class="mb-best" id="bestEasy"></span>
+      </button>
+      <button class="mode-btn" data-mode="practice" type="button">
+        <span class="mb-top"><span class="mb-ico" aria-hidden="true">♾️</span><span class="mb-name">연습 무제한</span></span>
+        <small>끝나면 바로 다음 단어</small>
+        <span class="mb-best" id="bestPractice"></span>
+      </button>
+      <button class="mode-btn" data-mode="hard" type="button">
+        <span class="mb-top"><span class="mb-ico" aria-hidden="true">🔥</span><span class="mb-name">어려움</span></span>
+        <small>초록·노랑 힌트를 꼭 포함</small>
+        <span class="mb-best" id="bestHard"></span>
+      </button>
+    </div>
+
+    <label class="switch-row">
+      <input type="checkbox" id="chkContrast">
+      <span class="chk-box" aria-hidden="true">✓</span>
+      <span class="sw-txt"><b>고대비 색약 모드</b><small>초록·노랑 → 파랑·주황으로 바꿔요</small></span>
+    </label>
+
+    <div class="home-card guide-card" aria-label="하는 법">
+      <div class="guide-row"><span class="g-n">1</span><span>두 글자 낱말이 <b>자모 6칸</b>으로 나뉘어요 — <b>ㅎㅏㄱㅅㅐㅇ</b> → <b>학생</b></span></div>
+      <div class="guide-row"><span class="g-n">2</span><span><b>초록</b>=자리까지 맞음 · <b>노랑</b>=자리만 다름 · <b>회색</b>=없는 자모</span></div>
+      <div class="guide-row"><span class="g-n">3</span><span>6번 안에 맞히면 성공! <b>오늘의 단어</b>는 매일 자정 새 단어예요</span></div>
+    </div>
+
+    <p class="home-foot">🤍 기록은 이 기기에만 저장돼요 · 정답 풀 274개</p>
+  </section>
+
+  <!-- ===================== 플레이 ===================== -->
+  <section class="screen play" id="screenPlay" hidden>
+    <div class="portal-bar">
+      <a class="portal-exit is-compact" data-tone="cream" href="../../" aria-label="Play.hancum 전체 게임으로" title="전체 게임으로">
+        <svg class="pe-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
+        <span class="pe-full">전체 게임</span><span class="pe-short">전체</span>
+      </a>
+      <div class="top-right">
+        <span class="sample-pill">샘플 체험판</span>
+        <button class="mute-btn" id="btnMutePlay" type="button" aria-label="소리 켜기/끄기" aria-pressed="true" title="소리">🔊</button>
+      </div>
+    </div>
+
+    <div class="hud">
+      <div class="hud-box hud-try"><small>시도</small><b id="hudTry">1</b><span class="hud-of">/ 6</span></div>
+      <div class="hud-box hud-mode"><small>모드</small><b id="hudMode">오늘의 단어</b></div>
+      <button class="hud-mini" id="btnHint" type="button" aria-label="힌트 (1회)" title="힌트 1회" hidden>💡</button>
+      <button class="hud-mini" id="btnContrast" type="button" aria-label="고대비 색약 모드" aria-pressed="false" title="고대비 색약">◐</button>
+      <button class="hud-mini" id="btnBackHome" type="button" aria-label="모드 선택으로" title="모드 선택">☰</button>
+    </div>
+
+    <div class="board-wrap">
+      <div class="board" id="board" aria-label="한글 워들 판"></div>
+    </div>
+
+    <div class="hint-line" id="hintLine" role="status" aria-live="polite"></div>
+
+    <div class="keyboard" id="keyboard" aria-label="두벌식 화면 자판"></div>
+    <button class="enter-btn" id="btnEnter" type="button">⏎ 입력</button>
+  </section>
+
+  <!-- ===================== 결과 오버레이 ===================== -->
+  <div class="overlay" id="resultOverlay" hidden>
+    <div class="overlay-card result-card" role="dialog" aria-modal="true" aria-labelledby="resTitle">
+      <div class="res-emoji" id="resEmoji" aria-hidden="true">🎉</div>
+      <h2 id="resTitle">정답!</h2>
+      <p class="res-sub" id="resSub"></p>
+      <div class="res-answer" id="resAnswer"></div>
+      <pre class="share-board" id="resBoard" aria-label="판정 격자"></pre>
+      <div class="res-detail" id="resDetail"></div>
+      <div class="dist" id="resDist" aria-label="시도 분포"></div>
+      <div class="res-actions">
+        <button class="btn primary" id="btnShare" type="button">📋 도전장 공유</button>
+        <button class="btn ghost" id="btnNext" type="button" hidden>다음 단어 →</button>
+        <button class="btn ghost" id="btnRetry" type="button">다시 도전</button>
+        <button class="btn ghost" id="btnModalHome" type="button">모드 선택</button>
+        <a class="btn link" id="resHomeLink" href="../../">전체 게임</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+</div>
+
+<script src="js/words.js?v=20261229a"></script>
+<script src="js/engine.js?v=20261229a"></script>
+<script src="js/game.js?v=20261229a"></script>
+<script src="../../visits.js?v=20261225d" data-game="k-wordle" defer></script>
+<script src="https://api.hancum.com/static/hancum-track.js" defer></script>
+</body>
+</html>

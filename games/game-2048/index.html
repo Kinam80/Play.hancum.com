@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!-- 다크 모드 · 삼성 인터넷 자동/강제 다크 반전 방지: 이 화면의 색을 브라우저가 임의로 뒤집지 않게 고정 -->
+<meta name="color-scheme" content="light only">
+<meta name="supported-color-schemes" content="light">
+<meta name="theme-color" content="#f7efe0">
+<meta name="robots" content="noindex, nofollow">
+<title>2048 — 합쳐서 2048! · 4가지 모드 | Play.hancum</title>
+<meta name="description" content="따뜻한 크림빛 입체 타일을 밀고 합치는 2048. 클래식 4×4·오늘의 도전·3×3 스피드·5×5 빅보드 4가지 모드, 되돌리기, 자동 저장, 기록 공유까지.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23f7efe0'/%3E%3Crect x='10' y='10' width='38' height='38' rx='9' fill='%23f2dfb8'/%3E%3Crect x='52' y='10' width='38' height='38' rx='9' fill='%23f6b88a'/%3E%3Crect x='10' y='52' width='38' height='38' rx='9' fill='%23ef7f62'/%3E%3Crect x='52' y='52' width='38' height='38' rx='9' fill='%23e3a52c'/%3E%3Ctext x='29' y='37' font-size='20' font-weight='800' fill='%237b6548' text-anchor='middle' font-family='sans-serif'%3E2%3C/text%3E%3Ctext x='71' y='37' font-size='20' font-weight='800' fill='%236b3410' text-anchor='middle' font-family='sans-serif'%3E8%3C/text%3E%3Ctext x='29' y='79' font-size='20' font-weight='800' fill='%23fff' text-anchor='middle' font-family='sans-serif'%3E32%3C/text%3E%3Ctext x='71' y='79' font-size='18' font-weight='800' fill='%2354380c' text-anchor='middle' font-family='sans-serif'%3E512%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css?v=20261229a">
+<link rel="stylesheet" href="../../exit.css?v=20261225c">
+</head>
+<body>
+
+<div class="app" id="app" data-screen="home">
+
+  <!-- ===================== 타이틀 (모드 선택) ===================== -->
+  <section class="screen home" id="screenHome">
+    <div class="portal-bar">
+      <a class="portal-exit is-compact" data-tone="cream" href="../../" aria-label="Play.hancum 전체 게임으로" title="전체 게임으로">
+        <svg class="pe-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
+        <span class="pe-full">전체 게임</span><span class="pe-short">전체</span>
+      </a>
+      <div class="top-right">
+        <span class="sample-pill">샘플 체험판</span>
+        <button class="mute-btn" id="btnMuteHome" type="button" aria-label="소리 켜기/끄기" aria-pressed="true" title="소리">🔊</button>
+      </div>
+    </div>
+
+    <header class="home-head">
+      <div class="home-emblem" aria-hidden="true">
+        <span class="he-tile he-t2">2</span><span class="he-tile he-t4">4</span>
+        <span class="he-tile he-t8">8</span><span class="he-tile he-t16">16</span>
+      </div>
+      <h1>2048</h1>
+      <p class="home-sub">같은 수를 합쳐 <b>2048</b>까지! · 4가지 모드</p>
+    </header>
+
+    <button class="resume-card" id="btnResume" type="button" hidden>
+      <span class="rs-ico" aria-hidden="true">▶</span>
+      <span class="rs-txt"><b>이어하기</b><small id="resumeInfo"></small></span>
+      <span class="rs-arrow" aria-hidden="true">›</span>
+    </button>
+
+    <div class="mode-grid" role="group" aria-label="모드 선택">
+      <button class="mode-btn" data-mode="classic" type="button">
+        <span class="mb-top"><span class="mb-ico" aria-hidden="true">🎮</span><span class="mb-name">클래식 4×4</span></span>
+        <small>목표 2048 · 되돌리기 3회</small>
+        <span class="mb-best" id="bestClassic"></span>
+      </button>
+      <button class="mode-btn" data-mode="daily" type="button">
+        <span class="mb-top"><span class="mb-ico" aria-hidden="true">📅</span><span class="mb-name">오늘의 도전</span></span>
+        <small id="dailyDate">매일 자정 새 판</small>
+        <span class="mb-best" id="bestDaily"></span>
+      </button>
+      <button class="mode-btn" data-mode="speed" type="button">
+        <span class="mb-top"><span class="mb-ico" aria-hidden="true">⚡</span><span class="mb-name">3×3 스피드</span></span>
+        <small>작은 판 · 목표 512</small>
+        <span class="mb-best" id="bestSpeed"></span>
+      </button>
+      <button class="mode-btn" data-mode="big" type="button">
+        <span class="mb-top"><span class="mb-ico" aria-hidden="true">🧱</span><span class="mb-name">5×5 빅보드</span></span>
+        <small>넓은 판 · 목표 4096</small>
+        <span class="mb-best" id="bestBig"></span>
+      </button>
+    </div>
+
+    <div class="home-card guide-card" aria-label="하는 법">
+      <div class="guide-row"><span class="g-n">1</span><span>스와이프(PC는 <b>방향키·WASD</b>)로 타일을 모두 밀어요</span></div>
+      <div class="guide-row"><span class="g-n">2</span><span>같은 수 두 개가 만나면 <b>하나로 합쳐져요</b></span></div>
+      <div class="guide-row"><span class="g-n">3</span><span>한 번 합친 타일은 <b>같은 이동에서 다시 합쳐지지 않아요</b></span></div>
+    </div>
+
+    <p class="home-foot">🤍 기록은 이 기기에만 저장돼요 · 소리 끄기 가능</p>
+  </section>
+
+  <!-- ===================== 플레이 ===================== -->
+  <section class="screen play" id="screenPlay" hidden>
+    <div class="portal-bar">
+      <a class="portal-exit is-compact" data-tone="cream" href="../../" aria-label="Play.hancum 전체 게임으로" title="전체 게임으로">
+        <svg class="pe-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
+        <span class="pe-full">전체 게임</span><span class="pe-short">전체</span>
+      </a>
+      <div class="top-right">
+        <span class="sample-pill">샘플 체험판</span>
+        <span class="mode-pill" id="modePill">클래식 4×4</span>
+      </div>
+    </div>
+
+    <div class="hud">
+      <div class="hud-box hud-score"><small>점수</small><b id="hudScore">0</b></div>
+      <div class="hud-box"><small>최고</small><b id="hudBest">0</b></div>
+      <div class="hud-box hud-goal"><small>목표</small><b id="hudGoal">2048</b></div>
+      <button class="hud-home" id="btnBackHome" type="button" aria-label="모드 선택으로" title="모드 선택">☰</button>
+    </div>
+
+    <div class="board-wrap">
+      <div class="board" id="board" aria-label="2048 판">
+        <div class="bg-grid" id="bgGrid"></div>
+        <div class="tile-layer" id="tileLayer"></div>
+        <div class="float-layer" id="floatLayer" aria-hidden="true"></div>
+      </div>
+    </div>
+
+    <div class="tools" role="group" aria-label="도구">
+      <button class="tool-btn" id="btnUndo" type="button"><span class="tb-ico" aria-hidden="true">↩</span><span class="tb-lbl">되돌리기 <b id="undoCount">3</b></span></button>
+      <button class="tool-btn" id="btnNew" type="button"><span class="tb-ico" aria-hidden="true">↻</span><span class="tb-lbl">새 게임</span></button>
+      <button class="tool-btn is-on" id="btnSound" type="button" aria-pressed="true"><span class="tb-ico" aria-hidden="true">🔊</span><span class="tb-lbl">소리</span></button>
+      <button class="tool-btn" id="btnRules" type="button"><span class="tb-ico" aria-hidden="true">?</span><span class="tb-lbl">규칙</span></button>
+    </div>
+
+    <div class="hint-line" id="hintLine" role="status" aria-live="polite">스와이프 · 방향키로 타일을 밀어 보세요</div>
+  </section>
+
+  <!-- ===================== 승리 오버레이 ===================== -->
+  <div class="overlay" id="winOverlay" hidden>
+    <div class="overlay-card win-card" role="dialog" aria-modal="true" aria-labelledby="winTitle">
+      <div class="res-emoji" aria-hidden="true">🏆</div>
+      <h2 id="winTitle">2048 달성!</h2>
+      <p class="res-sub" id="winSub"></p>
+      <div class="res-detail" id="winDetail"></div>
+      <div class="res-actions">
+        <button class="btn primary" id="btnContinue" type="button">계속 도전</button>
+        <button class="btn ghost" id="btnWinShare" type="button">📋 기록 복사</button>
+        <button class="btn ghost" id="btnWinNew" type="button">새 게임</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== 게임 오버 오버레이 ===================== -->
+  <div class="overlay" id="overOverlay" hidden>
+    <div class="overlay-card result-card" role="dialog" aria-modal="true" aria-labelledby="overTitle">
+      <div class="res-emoji" id="overEmoji" aria-hidden="true">😵</div>
+      <h2 id="overTitle">게임 오버</h2>
+      <p class="res-sub" id="overSub"></p>
+      <pre class="share-board" id="overBoard" aria-label="보드 모양"></pre>
+      <div class="res-detail" id="overDetail"></div>
+      <div class="res-actions">
+        <button class="btn primary" id="btnShare" type="button">📋 기록 공유</button>
+        <button class="btn ghost" id="btnRetry" type="button">다시 도전</button>
+        <button class="btn ghost" id="btnHome" type="button">모드 선택</button>
+        <a class="btn link" id="resHomeLink" href="../../">전체 게임</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== 규칙 오버레이 ===================== -->
+  <div class="overlay" id="rulesOverlay" hidden>
+    <div class="overlay-card rules-card" role="dialog" aria-modal="true" aria-labelledby="rulesTitle">
+      <h2 id="rulesTitle">2048 하는 법</h2>
+      <div class="rules-body">
+        <p><b>1.</b> 스와이프(PC는 방향키·WASD)로 모든 타일을 한 방향으로 밀어요.</p>
+        <p><b>2.</b> 같은 수 두 개가 만나면 하나로 합쳐지고, 합친 수만큼 점수가 올라요.</p>
+        <p><b>3.</b> 한 번 합친 타일은 <b>같은 이동에서 다시 합쳐지지 않아요.</b><br><span class="ex">예: 2·2·2·2 → 4·4 (8·0 이 아님) · 2·2·4 → 4·4</span></p>
+        <p><b>4.</b> 유효하게 움직였을 때만 빈 칸에 새 타일(2가 90%, 4가 10%)이 생겨요.</p>
+        <p><b>5.</b> 빈 칸이 없고 합칠 쌍도 없으면 게임 오버! 목표 타일을 만들면 승리예요.</p>
+        <p><b>모드</b> — 클래식 4×4(목표 2048 · 되돌리기 3회) · 오늘의 도전(날짜 시드 · 모두 같은 판 · 되돌리기 ✕) · 3×3 스피드(목표 512) · 5×5 빅보드(목표 4096 · 되돌리기 3회)</p>
+      </div>
+      <div class="res-actions">
+        <button class="btn primary" id="btnRulesClose" type="button">알겠어요</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+</div>
+
+<script src="js/engine.js?v=20261229a"></script>
+<script src="js/game.js?v=20261229a"></script>
+<script src="../../visits.js?v=20261225d" data-game="2048" defer></script>
+<script src="https://api.hancum.com/static/hancum-track.js" defer></script>
+</body>
+</html>
