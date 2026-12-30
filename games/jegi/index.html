@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!-- 다크 모드 · 삼성 인터넷 자동/강제 다크 반전 방지: 이 화면의 색을 브라우저가 임의로 뒤집지 않게 고정 -->
+<meta name="color-scheme" content="light only">
+<meta name="supported-color-schemes" content="light">
+<meta name="theme-color" content="#f6efdd">
+<meta name="robots" content="noindex, nofollow">
+<title>골목 제기왕 — 60초 제기차기 | Play.hancum</title>
+<meta name="description" content="제기가 신발 위로 내려오면 탭! 60초 안에 몇 개 찰 수 있나. 골목 제기왕(제기차기)은 로그인 없이 바로 즐기는 1버튼 타이밍 아케이드 — 한 판 60초 · 헐랭이 · 오늘의 제기 3모드, 결과 카드 PNG와 도전장 공유까지.">
+<meta property="og:title" content="골목 제기왕 — 60초 제기차기 | Play.hancum">
+<meta property="og:description" content="제기가 신발 위로 내려오면 탭! 60초 안에 몇 개 찰 수 있나. 로그인 없이 바로 한 판.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://play.hancum.com/games/jegi/">
+<meta property="og:site_name" content="Play.hancum">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:image" content="https://play.hancum.com/games/jegi/assets/og-jegi.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="골목 제기왕 — 60초 제기차기">
+<meta name="twitter:description" content="제기가 신발 위로 내려오면 탭! 60초 제기차기 · 로그인 없이 바로 한 판.">
+<meta name="twitter:image" content="https://play.hancum.com/games/jegi/assets/og-jegi.png">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css?v=20261230a">
+<link rel="stylesheet" href="../../exit.css?v=20261225c">
+</head>
+<body>
+
+<div class="app" id="app" data-screen="home">
+
+  <!-- ===================== 시작(홈) 화면 ===================== -->
+  <section class="screen home" id="screenHome">
+    <div class="portal-bar">
+      <a class="portal-exit is-compact" data-tone="cream" href="../../" aria-label="Play.hancum 전체 게임으로" title="전체 게임으로">
+        <svg class="pe-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
+        <span class="pe-full">전체 게임</span><span class="pe-short">전체</span>
+      </a>
+      <div class="top-right">
+        <span class="sample-pill">샘플 체험판</span>
+        <button class="icon-btn mute-btn" id="btnMuteHome" type="button" aria-label="소리 켜기/끄기" aria-pressed="true" title="소리">🔊</button>
+        <span class="ver-badge">v1.0</span>
+      </div>
+    </div>
+
+    <header class="home-head">
+      <div class="home-emblem" aria-hidden="true">
+        <svg viewBox="0 0 140 76" class="he-svg">
+          <path d="M18 58 Q40 16 72 28" fill="none" stroke="#2F6B4F" stroke-width="3" stroke-dasharray="2 7" stroke-linecap="round"/>
+          <g transform="translate(84 24) rotate(16)">
+            <path d="M0 2 L-15 -27" stroke="#2A2118" stroke-width="7.5" stroke-linecap="round"/>
+            <path d="M0 2 L-15 -27" stroke="#D2452F" stroke-width="4" stroke-linecap="round"/>
+            <path d="M0 2 L-2 -33" stroke="#2A2118" stroke-width="7.5" stroke-linecap="round"/>
+            <path d="M0 2 L-2 -33" stroke="#E2A93B" stroke-width="4" stroke-linecap="round"/>
+            <path d="M0 2 L12 -27" stroke="#2A2118" stroke-width="7.5" stroke-linecap="round"/>
+            <path d="M0 2 L12 -27" stroke="#2F6B4F" stroke-width="4" stroke-linecap="round"/>
+            <circle cx="0" cy="4" r="14" fill="#E2A93B" stroke="#2A2118" stroke-width="3.5"/>
+            <rect x="-4" y="0" width="8" height="8" fill="#2A2118"/>
+          </g>
+          <g>
+            <path d="M22 72 L22 54 Q26 46 36 48 L48 50 Q62 54 74 64 Q78 68 74 72 Z" fill="#FFF8E6" stroke="#2A2118" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M20 72 H76 Q78 72 78 68 Q78 64 74 64 H22 Q18 64 18 68 Q18 72 20 72 Z" fill="#2A2118"/>
+            <path d="M38 53 L48 64 M44 52 L54 63" stroke="#D2452F" stroke-width="3" stroke-linecap="round"/>
+          </g>
+        </svg>
+      </div>
+      <h1 class="home-logo">골목 제기왕</h1>
+      <p class="home-sub">제기차기 · <b>탁! 떨어지기 전에 탭</b></p>
+      <div class="streak-badge" id="streakBadge" hidden></div>
+    </header>
+
+    <div class="incoming-banner" id="incomingBanner" hidden>
+      <span class="ib-text" id="incomingText"></span>
+      <button class="ib-btn" id="btnIncomingGo" type="button">도전하기</button>
+    </div>
+
+    <div class="mode-grid" role="group" aria-label="모드 선택">
+      <button class="mode-card" id="modeBasic" data-mode="basic" type="button">
+        <span class="mc-top"><span class="mc-ico" aria-hidden="true">⏱</span><span class="mc-name">한 판</span></span>
+        <small>60초 도전 · 3번 놓치면 끝</small>
+        <span class="mc-best" id="bestBasic">최고 —</span>
+      </button>
+      <button class="mode-card" id="modeChallenge" data-mode="challenge" type="button">
+        <span class="mc-top"><span class="mc-ico" aria-hidden="true">♾</span><span class="mc-name">헐랭이</span></span>
+        <small>한 번만 놓쳐도 끝 · 콤보 도전</small>
+        <span class="mc-best" id="bestChallenge">최고 —</span>
+      </button>
+    </div>
+
+    <button class="daily-card" id="modeDaily" data-mode="daily" type="button">
+      <span class="dc-main">
+        <span class="dc-ico" aria-hidden="true">📅</span>
+        <span class="dc-name">오늘의 제기 <span class="dc-date" id="dailyDate"></span></span>
+        <span class="dc-sub">오늘 모두 같은 바람 · 60초</span>
+      </span>
+      <span class="dc-best" id="bestDaily">오늘 최고 —</span>
+    </button>
+
+    <button class="cta-btn" id="btnHomeChallenge" type="button">🎫 친구에게 도전장 보내기</button>
+
+    <div class="rank-preview">
+      <div class="rp-head">이 브라우저 기록 <span class="rp-note">(로컬)</span></div>
+      <ol class="rp-list" id="homeRankList"></ol>
+    </div>
+
+    <label class="nick-row">내 이름(선택)
+      <input class="nick-input" id="nickInput" type="text" maxlength="8" autocomplete="off" spellcheck="false" placeholder="최대 8자">
+    </label>
+    <p class="foot-note">이 브라우저 기록(로컬) — 서버 랭킹 아님 · 닉네임은 공유 링크에만 실려요</p>
+  </section>
+
+  <!-- ===================== 플레이 화면 ===================== -->
+  <section class="screen play" id="screenPlay" hidden>
+    <canvas id="gameCanvas" width="390" height="844" aria-label="골목 제기왕 플레이 화면 — 화면 아무 곳이나 탭"></canvas>
+
+    <div class="hud" id="hud">
+      <div class="hud-row">
+        <div class="hud-score"><b id="hudScore">0</b><span>점</span></div>
+        <div class="hud-combo" id="hudCombo">콤보 0</div>
+        <div class="hud-timer" id="hudTimer">0:60</div>
+      </div>
+      <div class="hud-bar"><i id="hudBar"></i></div>
+      <div class="hud-sub">
+        <span class="hud-wind" id="hudWind">바람 —</span>
+        <span class="hud-target" id="hudTarget" hidden>목표 0</span>
+        <span class="hud-perfect" id="hudPerfect">PERFECT 0</span>
+      </div>
+    </div>
+
+    <div class="practice-guide" id="practiceGuide" hidden>
+      <div class="pg-title">제기가 신발 위로 내려오면 탭!</div>
+      <div class="pg-sub">연습 <b id="practiceCount">0</b> / 3 <button class="link-btn" id="btnSkipPractice" type="button">건너뛰기</button></div>
+    </div>
+
+    <div class="countdown" id="countdownOverlay" hidden><span id="countdownText">3</span></div>
+    <div class="suspended-overlay" id="suspendedOverlay" hidden><div>잠깐 멈춤</div><small>돌아오면 이어서!</small></div>
+    <div class="sr-live" id="ariaLive" aria-live="polite"></div>
+  </section>
+
+  <!-- ===================== 결과 화면 ===================== -->
+  <section class="screen result" id="screenResult" hidden>
+    <div class="portal-bar">
+      <a class="portal-exit is-compact" data-tone="cream" href="../../" aria-label="Play.hancum 전체 게임으로" title="전체 게임으로">
+        <svg class="pe-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
+        <span class="pe-full">전체 게임</span><span class="pe-short">전체</span>
+      </a>
+      <div class="top-right">
+        <span class="sample-pill">샘플 체험판</span>
+        <button class="icon-btn mute-btn" id="btnMuteResult" type="button" aria-label="소리 켜기/끄기" aria-pressed="true" title="소리">🔊</button>
+      </div>
+    </div>
+
+    <div class="res-body">
+      <div class="res-topline">
+        <span class="res-badge" id="resBadge" hidden>🎉 새 최고!</span>
+        <span class="res-mode" id="resMode"></span>
+      </div>
+      <div class="res-compare" id="resCompare" hidden></div>
+      <div class="res-stamp"><span class="res-stamp-in" id="resGrade">제기 명인</span></div>
+      <div class="res-score"><b id="resScore">0</b><span>점</span></div>
+      <div class="res-stats" id="resStats"></div>
+      <div class="res-bonus" id="resBonus" hidden></div>
+      <p class="res-meme" id="resMeme"></p>
+
+      <div class="res-grid">
+        <button class="rbtn primary" id="btnShare" type="button">공유하기</button>
+        <button class="rbtn" id="btnSaveCard" type="button">결과 카드 저장</button>
+        <button class="rbtn" id="btnRetry" type="button">다시 하기</button>
+        <button class="rbtn" id="btnMakeChallenge" type="button">도전장 만들기</button>
+      </div>
+      <div class="res-share-caption" id="shareCaption"></div>
+
+      <div class="res-rank">
+        <div class="rp-head" id="resRankHead">이 브라우저 기록</div>
+        <ol class="rp-list" id="resRankList"></ol>
+      </div>
+    </div>
+    <button class="home-btn" id="btnResultHome" type="button">홈으로</button>
+  </section>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <div class="modal" id="challengeModal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <h2 id="modalTitle">도전장 링크</h2>
+      <p class="modal-desc" id="challengeDesc"></p>
+      <textarea class="modal-link" id="challengeLink" readonly rows="4" aria-label="도전장 링크"></textarea>
+      <div class="modal-btns">
+        <button class="rbtn primary" id="btnCopyChallenge" type="button">문구·링크 복사</button>
+        <button class="rbtn" id="btnCloseModal" type="button">닫기</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script src="js/storage.js?v=20261230a"></script>
+<script src="js/audio.js?v=20261230a"></script>
+<script src="js/game.js?v=20261230a"></script>
+<script src="js/share.js?v=20261230a"></script>
+<script src="js/main.js?v=20261230a"></script>
+<script src="../../visits.js?v=20261225d" data-game="jegi" defer></script>
+<script src="https://api.hancum.com/static/hancum-track.js" defer></script>
+</body>
+</html>
