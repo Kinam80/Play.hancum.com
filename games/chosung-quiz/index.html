@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!-- 다크 모드 · 삼성 인터넷 자동/강제 다크 반전 방지: 이 화면의 색을 브라우저가 임의로 뒤집지 않게 고정 -->
+<meta name="color-scheme" content="light only">
+<meta name="supported-color-schemes" content="light">
+<meta name="theme-color" content="#f3f6fb">
+<meta name="robots" content="noindex, nofollow">
+<title>초성퀴즈 — 초성만 보고 낱말 맞히기 · 4가지 모드 | Play.hancum</title>
+<meta name="description" content="초성만 보고 낱말을 맞히는 초성퀴즈. 오늘의 5문제(매일 같은 문제·연속 일수), 쉬움, 30초 보통, 20초 어려움 4가지 모드와 400개가 넘는 한국어 단어, 단계별 힌트까지.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23f3f6fb'/%3E%3Crect x='9' y='24' width='37' height='52' rx='11' fill='%235b8def'/%3E%3Crect x='54' y='24' width='37' height='52' rx='11' fill='%23f4a259'/%3E%3Ctext x='27.5' y='60' font-size='28' font-weight='900' fill='%23fff' text-anchor='middle' font-family='sans-serif'%3E%E3%84%B1%3C/text%3E%3Ctext x='72.5' y='60' font-size='28' font-weight='900' fill='%23fff' text-anchor='middle' font-family='sans-serif'%3E%E3%85%82%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css?v=20261230a">
+<link rel="stylesheet" href="../../exit.css?v=20261225c">
+</head>
+<body>
+
+<div class="app" id="app" data-screen="home">
+
+  <!-- ===================== 타이틀 (모드 선택) ===================== -->
+  <section class="screen home" id="screenHome">
+    <div class="portal-bar">
+      <a class="portal-exit is-compact" data-tone="cream" href="../../" aria-label="Play.hancum 전체 게임으로" title="전체 게임으로">
+        <svg class="pe-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
+        <span class="pe-full">전체 게임</span><span class="pe-short">전체</span>
+      </a>
+      <div class="top-right">
+        <span class="sample-pill">샘플 체험판</span>
+        <button class="mute-btn" id="btnMuteHome" type="button" aria-label="소리 켜기/끄기" aria-pressed="true" title="소리">🔊</button>
+      </div>
+    </div>
+
+    <header class="home-head">
+      <div class="home-emblem" aria-hidden="true">
+        <span class="he-tile he-a">ㄱ</span><span class="he-tile he-b">ㅂ</span>
+        <span class="he-arrow">→</span><span class="he-word">김밥</span>
+      </div>
+      <h1>초성퀴즈</h1>
+      <p class="home-sub">초성만 보고 <b>낱말</b>을 맞혀요 · 4가지 모드</p>
+    </header>
+
+    <div class="mode-grid" role="group" aria-label="모드 선택">
+      <button class="mode-btn" data-mode="daily" type="button">
+        <span class="mb-top"><span class="mb-ico" aria-hidden="true">📅</span><span class="mb-name">오늘의 5문제</span></span>
+        <small id="dailyDate">매일 자정 새 문제</small>
+        <span class="mb-best" id="bestDaily">매일 같은 5문제</span>
+      </button>
+      <button class="mode-btn" data-mode="easy" type="button">
+        <span class="mb-top"><span class="mb-ico" aria-hidden="true">🌱</span><span class="mb-name">쉬움</span></span>
+        <small>2~3글자 · 카테고리 공개 · 시간 무제한</small>
+        <span class="mb-best" id="bestEasy"></span>
+      </button>
+      <button class="mode-btn" data-mode="normal" type="button">
+        <span class="mb-top"><span class="mb-ico" aria-hidden="true">⏱️</span><span class="mb-name">보통</span></span>
+        <small>전 카테고리 · 30초 · 문제당 100점</small>
+        <span class="mb-best" id="bestNormal"></span>
+      </button>
+      <button class="mode-btn" data-mode="hard" type="button">
+        <span class="mb-top"><span class="mb-ico" aria-hidden="true">🔥</span><span class="mb-name">어려움</span></span>
+        <small>속담·사자성어 · 20초 · 카테고리 숨김</small>
+        <span class="mb-best" id="bestHard"></span>
+      </button>
+    </div>
+
+    <div class="home-card guide-card" aria-label="하는 법">
+      <div class="guide-row"><span class="g-n">1</span><span>큰 <b>초성 타일</b>을 보고 해당하는 낱말을 입력해요</span></div>
+      <div class="guide-row"><span class="g-n">2</span><span>같은 초성·글자 수의 <b>다른 정답도 모두 인정</b>해요 (예: ㄱㅂ → 김밥·국밥·갈비)</span></div>
+      <div class="guide-row"><span class="g-n">3</span><span>힌트 1·2는 각 <b>-25점</b> · 패스하면 정답을 알려 줘요</span></div>
+    </div>
+
+    <p class="home-foot">🤍 단어 <b id="poolCount">0</b>개 수록 · 기록은 이 기기에만 저장돼요</p>
+  </section>
+
+  <!-- ===================== 플레이 ===================== -->
+  <section class="screen play" id="screenPlay" hidden>
+    <div class="portal-bar">
+      <a class="portal-exit is-compact" data-tone="cream" href="../../" aria-label="Play.hancum 전체 게임으로" title="전체 게임으로">
+        <svg class="pe-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
+        <span class="pe-full">전체 게임</span><span class="pe-short">전체</span>
+      </a>
+      <div class="top-right">
+        <span class="sample-pill">샘플 체험판</span>
+        <span class="mode-pill" id="modePill">쉬움</span>
+        <button class="mute-btn" id="btnMutePlay" type="button" aria-label="소리 켜기/끄기" aria-pressed="true" title="소리">🔊</button>
+      </div>
+    </div>
+
+    <div class="hud">
+      <div class="hud-box hud-prog"><small>문제</small><b id="hudProg">1/10</b></div>
+      <div class="hud-box hud-score"><small>점수</small><b id="hudScore">0</b></div>
+      <div class="hud-box"><small>맞힘</small><b id="hudHits">0</b></div>
+      <button class="hud-home" id="btnQuit" type="button" aria-label="모드 선택으로" title="모드 선택">☰</button>
+    </div>
+
+    <div class="progress-dots" id="progDots" aria-hidden="true"></div>
+
+    <div class="quiz-card" id="quizCard">
+      <div class="q-top">
+        <span class="cat-chip" id="catChip">🍚 음식</span>
+        <span class="time-chip" id="timeChip" hidden>⏱️ <b id="timeLeft">30.0</b>초</span>
+      </div>
+      <div class="timer-bar" id="timerBar" hidden><i id="timerFill"></i></div>
+
+      <div class="hint-box" id="hintBox" hidden>
+        <div class="hint-line" id="hintText"></div>
+        <div class="hint-first" id="hintFirst" hidden></div>
+      </div>
+
+      <div class="tiles-wrap">
+        <div class="tiles" id="tiles" aria-label="초성 타일"></div>
+        <div class="tiles-sub" id="tilesSub">2글자 · 초성 2개</div>
+      </div>
+
+      <div class="feedback" id="feedback" role="status" aria-live="polite">정답을 입력해 보세요</div>
+      <form class="answer-row" id="answerForm" autocomplete="off">
+        <input class="answer-input" id="answerInput" type="text" inputmode="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="24" placeholder="낱말을 입력하세요" aria-label="정답 입력">
+        <button class="submit-btn" id="btnSubmit" type="submit">확인</button>
+      </form>
+    </div>
+
+    <div class="hint-actions">
+      <button class="hint-btn" id="btnHint1" type="button"><span class="hb-ico" aria-hidden="true">💡</span><span class="hb-lbl">힌트 1 <b>-25</b></span></button>
+      <button class="hint-btn" id="btnHint2" type="button"><span class="hb-ico" aria-hidden="true">🔤</span><span class="hb-lbl">첫 글자 <b>-25</b></span></button>
+      <button class="hint-btn" id="btnPass" type="button"><span class="hb-ico" aria-hidden="true">⏭️</span><span class="hb-lbl">패스</span></button>
+    </div>
+    <div class="play-foot" id="playFoot">같은 초성·글자 수의 다른 정답도 정답이에요</div>
+  </section>
+
+  <!-- ===================== 결과 ===================== -->
+  <div class="overlay" id="resultOverlay" hidden>
+    <div class="overlay-card result-card" role="dialog" aria-modal="true" aria-labelledby="resTitle">
+      <div class="res-emoji" id="resEmoji" aria-hidden="true">🎉</div>
+      <h2 id="resTitle">퀴즈 완료!</h2>
+      <p class="res-sub" id="resSub"></p>
+      <div class="res-score"><b id="resScore">0</b><span>점</span></div>
+      <div class="res-stats">
+        <div class="rs-box"><small>정답</small><b id="resCorrect">0/10</b></div>
+        <div class="rs-box"><small>정답률</small><b id="resRate">0%</b></div>
+        <div class="rs-box"><small>최고 기록</small><b id="resBest">0</b></div>
+      </div>
+      <div class="res-streak" id="resStreak" hidden></div>
+      <div class="review" id="reviewList" aria-label="문제별 결과"></div>
+      <div class="res-actions">
+        <button class="btn primary" id="btnShare" type="button">📋 도전장 문구 복사</button>
+        <button class="btn ghost" id="btnRetry" type="button">다시 하기</button>
+        <button class="btn ghost" id="btnHome" type="button">모드 선택</button>
+        <a class="btn link" id="resHomeLink" href="../../">전체 게임</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+</div>
+
+<script src="js/words.js?v=20261230a"></script>
+<script src="js/engine.js?v=20261230a"></script>
+<script src="js/game.js?v=20261230a"></script>
+<script src="../../visits.js?v=20261225d" data-game="chosung-quiz" defer></script>
+<script src="https://api.hancum.com/static/hancum-track.js" defer></script>
+</body>
+</html>

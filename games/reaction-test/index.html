@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!-- 다크 모드 · 삼성 인터넷 자동/강제 다크 반전 방지: 이 화면의 색을 브라우저가 임의로 뒤집지 않게 고정 -->
+<meta name="color-scheme" content="light only">
+<meta name="supported-color-schemes" content="light">
+<meta name="theme-color" content="#f2f5fb">
+<meta name="robots" content="noindex, nofollow">
+<title>반응속도 테스트 — 초록불이 되면 바로 탭! · 4가지 모드 | Play.hancum</title>
+<meta name="description" content="초록불이 되는 순간 최대한 빨리 탭하는 반응속도 테스트. 기본 5회·스피드 3회·지구력 10회·신호등 3색 함정 모드, Human Benchmark 평균 284ms 비교, 회차별 막대 그래프와 결과 카드 PNG 저장까지.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23263650'/%3E%3Ccircle cx='50' cy='26' r='11' fill='%23f2b705'/%3E%3Ccircle cx='50' cy='52' r='11' fill='%23e2533f'/%3E%3Ccircle cx='50' cy='78' r='11' fill='%2330c06a'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css?v=20261230a">
+<link rel="stylesheet" href="../../exit.css?v=20261225c">
+</head>
+<body>
+
+<div class="app" id="app" data-screen="home">
+
+  <!-- ===================== 타이틀 (모드 선택) ===================== -->
+  <section class="screen home" id="screenHome">
+    <div class="portal-bar">
+      <a class="portal-exit is-compact" data-tone="cream" href="../../" aria-label="Play.hancum 전체 게임으로" title="전체 게임으로">
+        <svg class="pe-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
+        <span class="pe-full">전체 게임</span><span class="pe-short">전체</span>
+      </a>
+      <div class="top-right">
+        <span class="sample-pill">샘플 체험판</span>
+        <button class="mute-btn" id="btnMuteHome" type="button" aria-label="소리 켜기/끄기" aria-pressed="true" title="소리">🔊</button>
+      </div>
+    </div>
+
+    <header class="home-head">
+      <div class="home-emblem" aria-hidden="true">
+        <span class="he-light he-red"></span><span class="he-light he-yellow"></span><span class="he-light he-green"></span>
+        <span class="he-eq">=</span>
+        <span class="he-num">184<small>ms</small></span>
+      </div>
+      <h1>반응속도 테스트</h1>
+      <p class="home-sub">초록불이 되는 순간 <b>바로 탭!</b> · 4가지 모드</p>
+    </header>
+
+    <div class="mode-grid" role="group" aria-label="모드 선택">
+      <button class="mode-btn" data-mode="basic" type="button">
+        <span class="mb-top"><span class="mb-ico" aria-hidden="true">🎯</span><span class="mb-name">기본 5회</span></span>
+        <small>5회 측정 → 평균·중앙값·최고·편차</small>
+        <span class="mb-best" id="bestBasic"></span>
+      </button>
+      <button class="mode-btn" data-mode="speed" type="button">
+        <span class="mb-top"><span class="mb-ico" aria-hidden="true">⚡</span><span class="mb-name">스피드 3회</span></span>
+        <small>짧게 3회 · 릴스·모임 내기용</small>
+        <span class="mb-best" id="bestSpeed"></span>
+      </button>
+      <button class="mode-btn" data-mode="endurance" type="button">
+        <span class="mb-top"><span class="mb-ico" aria-hidden="true">🔥</span><span class="mb-name">지구력 10회</span></span>
+        <small>10회 집중력 · 회차별 변동 확인</small>
+        <span class="mb-best" id="bestEndurance"></span>
+      </button>
+      <button class="mode-btn" data-mode="traffic" type="button">
+        <span class="mb-top"><span class="mb-ico" aria-hidden="true">🚦</span><span class="mb-name">신호등 3색</span></span>
+        <small>초록불만 탭! 노랑·파랑 함정은 1.2초 참기</small>
+        <span class="mb-best" id="bestTraffic"></span>
+      </button>
+    </div>
+
+    <div class="home-card guide-card" aria-label="하는 법">
+      <div class="guide-row"><span class="g-n">1</span><span>측정 판을 <b>탭해서 시작</b>하면 잠시 기다리는 화면이 나와요</span></div>
+      <div class="guide-row"><span class="g-n">2</span><span>화면이 <b>초록색</b>이 되는 순간 최대한 빨리 탭!</span></div>
+      <div class="guide-row"><span class="g-n">3</span><span><b>100ms 미만</b>은 부정 출발 · <b>2000ms 초과</b>는 평균에서 빼고 다시 재요</span></div>
+    </div>
+
+    <p class="home-foot">🤍 Human Benchmark 평균 <b>284ms</b> · 기록은 이 기기에만 저장돼요</p>
+  </section>
+
+  <!-- ===================== 플레이 ===================== -->
+  <section class="screen play" id="screenPlay" hidden>
+    <div class="portal-bar">
+      <a class="portal-exit is-compact" data-tone="cream" href="../../" aria-label="Play.hancum 전체 게임으로" title="전체 게임으로">
+        <svg class="pe-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
+        <span class="pe-full">전체 게임</span><span class="pe-short">전체</span>
+      </a>
+      <div class="top-right">
+        <span class="sample-pill">샘플 체험판</span>
+        <span class="mode-pill" id="modePill">기본 5회</span>
+        <button class="mute-btn" id="btnMutePlay" type="button" aria-label="소리 켜기/끄기" aria-pressed="true" title="소리">🔊</button>
+      </div>
+    </div>
+
+    <div class="hud">
+      <div class="hud-box hud-prog"><small>회차</small><b id="hudProg">1/5</b></div>
+      <div class="hud-box hud-avg"><small>지금 평균</small><b id="hudAvg">—</b></div>
+      <div class="hud-box"><small id="hudThirdLbl">최고</small><b id="hudThird">—</b></div>
+      <button class="hud-home" id="btnQuit" type="button" aria-label="모드 선택으로" title="모드 선택">☰</button>
+    </div>
+
+    <div class="progress-dots" id="progDots" aria-hidden="true"></div>
+
+    <div class="pad is-ready" id="pad" role="button" tabindex="0" aria-label="반응속도 측정 판 — 탭해서 시작">
+      <div class="pad-inner">
+        <div class="pad-ico" id="padIco" aria-hidden="true">👆</div>
+        <div class="pad-title" id="padTitle">탭해서 시작</div>
+        <div class="pad-sub" id="padSub">화면이 초록색이 되면 바로 탭!</div>
+        <div class="pad-big" id="padBig" hidden></div>
+        <div class="pad-trapbar" id="padTrapBar" hidden><i id="padTrapFill"></i></div>
+      </div>
+    </div>
+
+    <div class="feedback" id="feedback" role="status" aria-live="polite">준비됐으면 측정 판을 탭하세요</div>
+    <div class="play-foot">기기·터치 지연이 수십 ms 포함될 수 있어요 · 재미용 기록</div>
+  </section>
+
+  <!-- ===================== 결과 ===================== -->
+  <div class="overlay" id="resultOverlay" hidden>
+    <div class="overlay-card result-card" role="dialog" aria-modal="true" aria-labelledby="resTitle">
+      <div class="res-top"><span class="res-emoji" id="resEmoji" aria-hidden="true">⚡</span><h2 id="resTitle">번개형!</h2></div>
+      <p class="res-sub" id="resSub"></p>
+      <div class="res-big"><b id="resAvg">0</b><span>ms 평균</span></div>
+      <div class="res-grade" id="resGrade"></div>
+      <p class="res-compare" id="resCompare"></p>
+      <div class="res-stats">
+        <div class="rs-box"><small>중앙값</small><b id="resMedian">—</b></div>
+        <div class="rs-box"><small>최고 단발</small><b id="resBestOne">—</b></div>
+        <div class="rs-box"><small id="resThirdLbl">편차</small><b id="resThird">—</b></div>
+      </div>
+      <div class="bars" id="resBars" aria-label="회차별 기록 막대 그래프"></div>
+      <div class="grade-table" id="gradeTable" aria-label="5등급 표"></div>
+      <div class="res-best" id="resBest"></div>
+      <p class="res-note">기기·터치 지연이 수십 ms 포함될 수 있어 의학적 검사가 아닌 재미용 기록입니다.</p>
+      <div class="res-actions">
+        <button class="btn primary" id="btnShare" type="button">📋 도전장 문구 복사</button>
+        <button class="btn ghost" id="btnCard" type="button">🖼️ 결과 카드 PNG</button>
+        <button class="btn ghost" id="btnRetry" type="button">다시 하기</button>
+        <button class="btn link" id="btnHome" type="button">모드 선택</button>
+        <a class="btn link" id="resHomeLink" href="../../">전체 게임</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+</div>
+
+<script src="js/engine.js?v=20261230a"></script>
+<script src="js/game.js?v=20261230a"></script>
+<script src="../../visits.js?v=20261225d" data-game="reaction-test" defer></script>
+<script src="https://api.hancum.com/static/hancum-track.js" defer></script>
+</body>
+</html>
