@@ -8,12 +8,22 @@
      GET  /health                         상태 확인
 
    붙이는 법 (모든 게임 공통, 두 줄 + 버튼 하나)
-     1) <link rel="stylesheet" href="../../ranking.css?v=20261229r1">
-     2) <script src="../../ranking.js?v=20261229r1" data-game="<slug>" defer></script>
+     1) <link rel="stylesheet" href="../../ranking.css?v=20261230r1">
+     2) <script src="../../ranking.js?v=20261230r1" data-game="<slug>" defer></script>
      3) 머리말에 <button type="button" class="pr-btn" data-pr-open>…🏆 랭킹…</button>
 
    게임 결과가 나오면 한 줄:
      PlayRanking.result('watermelon', score, { into: '#overCard' })
+
+   자동 반영 (2026-12-30)
+     · 닉네임(localStorage['playRankingName'])이 이미 저장돼 있으면 result() 즉시
+       사용자가 '등록'을 누르지 않아도 서버 랭킹에 자동 제출한다(신기록·순위·참가자 수 갱신).
+     · 결과 칸은 빨간 '등록' 대신 '랭킹 자동 반영 · N위 · 보기'로 바뀐다.
+       · 같은 닉네임으로 이미 낸 기록보다 낮은 기록 → 제출하지 않고 '내 최고 기록 유지'
+       · 서버 연결 실패 → 조용히 '재시도' 버튼만 보여 준다
+       · 5초 중복 방지 응답 → 5.6초 뒤 한 번 더 조용히 시도
+     · 닉네임이 없는 신규 사용자에게만 최초 1회 '닉네임 + 랭킹 등록' 흐름을 보여 준다.
+     · 랭킹 모달에서는 언제든 '변경'으로 닉네임을 바꿀 수 있다.
 
    기록의 종류(kind)
      · score  : 점수가 높을수록 좋다 (수박·404·맞고·분식·마작·엇박자)
@@ -37,6 +47,9 @@
   var LS_NAME = 'playRankingName';
   var LS_LOCAL = 'playRankingLocal';
   var LS_COUNT = 'playRankingCount';
+  var LS_BEST = 'playRankingBest';       // 게임별 · 현재 닉네임의 서버 반영 최고 기록 캐시
+  var DUP_RETRY_MS = 5600;               // 서버 5초 중복 방지 뒤 한 번 더 조용히
+  var DUP_RETRY_MAX = 2;
 
   /* ------------------------------------------------------------ 20종 목록 */
   var GAMES = [
@@ -89,6 +102,14 @@
     var t = el;
     while (t && t !== document) {
       if (t.getAttribute && t.getAttribute(attr) !== null) return t;
+      t = t.parentNode;
+    }
+    return null;
+  }
+  function closestId(el, id) {
+    var t = el;
+    while (t && t !== document) {
+      if (t.id === id) return t;
       t = t.parentNode;
     }
     return null;
@@ -170,6 +191,34 @@
     return n;
   }
 
+  /* ------------------------------------------------------------ 서버 반영 최고 기록 캐시
+     { [slug]: { name, score, rank, total, at } } — 현재 닉네임과 같을 때만 쓴다 */
+  function readBest(slug) {
+    var name = getName();
+    if (!name) return null;
+    var b = lsJson(LS_BEST)[slug];
+    if (!b || b.name !== name || typeof b.score !== 'number' || !isFinite(b.score)) return null;
+    return b;
+  }
+  function writeBest(slug, name, score, rank, total) {
+    if (!name || !(score > 0)) return;
+    var m = lsJson(LS_BEST);
+    var cur = m[slug];
+    var same = !!(cur && cur.name === name && typeof cur.score === 'number' && isFinite(cur.score));
+    if (!same || score >= cur.score) {
+      m[slug] = {
+        name: name,
+        score: same ? Math.max(cur.score, score) : score,
+        rank: rank || (same ? cur.rank : 0) || 0,
+        total: total || (same ? cur.total : 0) || 0,
+        at: Date.now()
+      };
+    } else if (rank) {
+      cur.rank = rank; cur.total = total || cur.total; cur.at = Date.now();
+    }
+    lsSet(LS_BEST, JSON.stringify(m));
+  }
+
   /* ------------------------------------------------------------ 상태 */
   var SCRIPT = document.currentScript;
   var PAGE_SLUG = null;
@@ -189,8 +238,11 @@
     total: 0,
     seq: 0,
     busy: false,
-    pending: null,      // { slug, raw, score }
-    submitted: {},      // slug -> { score, rank, total, duplicate }
+    editing: false,     // 랭킹 모달에서 닉네임 '변경' 중
+    pending: null,      // { slug, raw, score, at }
+    submitted: {},      // slug -> { score, raw, name, status, auto, rank, total, duplicate, pbScore, kept, err }
+    subSeq: {},         // slug -> 마지막 제출 순번 (늦게 온 응답 무시)
+    autoTimers: {},     // slug -> 중복 방지 재시도 타이머
     msg: { text: '', kind: '' }
   };
 
@@ -245,6 +297,13 @@
     }
     return out;
   }
+  function findMe(list, name) {
+    var low = String(name || '').toLowerCase();
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].name.toLowerCase() === low) return list[i];
+    }
+    return null;
+  }
 
   function loadScores(slug) {
     var g = bySlug(slug);
@@ -295,9 +354,14 @@
           '<b class="pr-rec-v" id="prRecV">—</b>' +
           '<span class="pr-rec-note" id="prRecNote"></span>' +
         '</div>' +
-        '<div class="pr-name-row">' +
+        '<div class="pr-name-row" id="prNameRow">' +
           '<label class="pr-name-k" for="prName">닉네임</label>' +
+          '<div class="pr-name-box" id="prNameBox" hidden>' +
+            '<b class="pr-nick" id="prNick"></b>' +
+            '<button type="button" class="pr-nick-chg" id="prNickChg">변경</button>' +
+          '</div>' +
           '<input class="pr-name" id="prName" type="text" maxlength="16" autocomplete="nickname" autocapitalize="off" spellcheck="false" placeholder="최대 16자 · 자유롭게 정하세요">' +
+          '<button type="button" class="pr-cancel" id="prCancel" hidden>취소</button>' +
           '<button type="button" class="pr-go" id="prGo" hidden>랭킹 등록</button>' +
         '</div>' +
         '<p class="pr-msg" id="prMsg" role="status" aria-live="polite"></p>' +
@@ -341,30 +405,44 @@
       if (closestWith(t, 'data-pr-close')) { closeModal(); return; }
       var tab = closestWith(t, 'data-pr-tab');
       if (tab) { switchGame(tab.getAttribute('data-pr-tab')); return; }
-      if (closestWith(t, 'data-pr-go') || (t && t.id === 'prGo')) { doSubmit(); return; }
+      if (closestId(t, 'prNickChg')) { startEditName(); return; }
+      if (closestId(t, 'prCancel')) { state.editing = false; state.msg = { text: '', kind: '' }; renderSubmit(); return; }
+      if (closestId(t, 'prGo')) { doNameSubmit(); return; }
     });
 
     var nameInput = $('#prName', m);
     nameInput.addEventListener('input', function () {
-      setName(nameInput.value);
-      renderList();
+      /* 입력 중에는 저장하지 않는다 — '등록/저장'을 눌러야 닉네임이 바뀐다 */
     });
     nameInput.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') { e.preventDefault(); if (!nameInput.value.trim()) return; doSubmit(); }
+      if (e.key === 'Enter') { e.preventDefault(); doNameSubmit(); }
     });
 
     return m;
+  }
+
+  function startEditName() {
+    var m = state.modal;
+    if (!m) return;
+    state.editing = true;
+    state.msg = { text: '', kind: '' };
+    var input = $('#prName', m);
+    input.value = getName();
+    renderSubmit();
+    try { input.focus(); } catch (e) { /* 무시 */ }
   }
 
   function openModal(slug) {
     var m = ensureModal();
     var want = (slug && BY_SLUG[slug]) ? slug : (PAGE_SLUG || state.slug || GAMES[0].slug);
     state.open = true;
+    state.editing = false;
+    state.msg = { text: '', kind: '' };
     state.modal.setAttribute('data-pr-mode', IS_GAME ? 'game' : 'portal');
     if (IS_GAME) want = PAGE_SLUG;
     state.slug = want;
     var input = $('#prName', m);
-    if (!input.value) input.value = getName();
+    input.value = getName();
     var fn = $('#prFootNote', m), fl = $('#prFootLink', m);
     if (fn) fn.textContent = IS_GAME ? '로그인 없이 닉네임만으로 올라가요' : '로그인 없이 닉네임만으로 올라가요 · 이름당 최고 기록 하나';
     if (fl) { fl.hidden = !IS_GAME; fl.textContent = '전체 랭킹 →'; }
@@ -380,6 +458,8 @@
     if (!state.modal) return;
     state.modal.hidden = true;
     state.open = false;
+    state.editing = false;
+    state.msg = { text: '', kind: '' };
     document.documentElement.classList.remove('pr-lock');
     if (location.hash === '#ranking') {
       try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* 무시 */ }
@@ -389,7 +469,10 @@
   function switchGame(slug) {
     if (!slug || !BY_SLUG[slug] || slug === state.slug) return;
     state.slug = slug;
+    state.editing = false;
     state.msg = { text: '', kind: '' };
+    var m = state.modal;
+    if (m) { var input = $('#prName', m); if (input) input.value = getName(); }
     renderModal();
     loadScores(slug);
   }
@@ -437,31 +520,75 @@
     var g = bySlug(state.slug) || GAMES[0];
     var p = state.pending && state.pending.slug === state.slug ? state.pending : null;
     var rec = $('#prRec', m), go = $('#prGo', m), msg = $('#prMsg', m);
+    var box = $('#prNameBox', m), input = $('#prName', m), cancel = $('#prCancel', m);
+    var name = getName();
+    var editing = !name || state.editing;
     var sub = state.submitted[state.slug];
-    var done = !!(p && sub && sub.score === p.score);
+    var sp = (p && sub && sub.score === p.score && sub.name === name) ? sub : null;
 
+    /* 닉네임 줄 — 저장된 닉네임이 있으면 [닉네임 · 변경], 없거나 변경 중이면 [입력 · 등록/저장] */
+    box.hidden = editing;
+    input.hidden = !editing;
+    go.hidden = !editing;
+    cancel.hidden = !(editing && !!name);
+    if (!editing) {
+      $('#prNick', m).textContent = name;
+    } else {
+      go.disabled = state.busy;
+      go.textContent = state.busy ? '올리는 중…' : (state.editing ? '저장' : (p ? '랭킹 등록' : '저장'));
+    }
+
+    /* 이번 기록 줄 */
     if (p) {
       rec.hidden = false;
       $('#prRecK', m).textContent = '이번 기록';
       $('#prRecV', m).textContent = fmtVal(g, p.score);
-      $('#prRecNote', m).textContent = g.metric;
-      go.hidden = false;
-      go.disabled = done || state.busy;
-      go.textContent = state.busy ? '올리는 중…' : (done ? '등록 완료' : '랭킹 등록');
+      var note = g.metric;
+      if (sp) {
+        if (sp.status === 'sending') note = '자동 반영 중…';
+        else if (sp.status === 'error') note = '반영 실패';
+        else if (sp.kept) note = '내 최고 기록 유지';
+        else if (sp.rank) note = '자동 반영 · ' + sp.rank + '위';
+        else note = '자동 반영됨';
+      } else if (name) {
+        note = g.metric;
+      }
+      $('#prRecNote', m).textContent = note;
     } else {
       rec.hidden = true;
-      go.hidden = true;
-      go.disabled = false;
-      go.textContent = '랭킹 등록';
+      $('#prRecK', m).textContent = '이번 기록';
+      $('#prRecV', m).textContent = '—';
     }
 
+    /* 안내 문구 */
     var text = state.msg.text || '';
     var kind = state.msg.kind || '';
-    if (!text && done) {
-      text = sub.duplicate
-        ? '같은 기록이 방금 올라갔어요.'
-        : (sub.rank ? ('🎉 ' + sub.rank + '위에 올랐어요! 참가자 ' + fmtNum(sub.total) + '명') : '랭킹에 올렸어요!');
-      kind = sub.duplicate ? 'warn' : 'ok';
+    if (!text) {
+      if (!name && p) {
+        text = '닉네임을 정하면 다음 기록부터 자동으로 랭킹에 반영돼요.';
+        kind = '';
+      } else if (sp) {
+        if (sp.status === 'sending') {
+          text = sp.duplicate ? '잠시 뒤 자동으로 다시 반영할게요…' : '랭킹에 자동으로 반영하는 중…';
+          kind = '';
+        } else if (sp.status === 'error') {
+          text = sp.err || '지금은 랭킹 서버에 연결할 수 없어요. 잠시 뒤 다시 시도해 주세요.';
+          kind = 'warn';
+        } else if (sp.kept) {
+          text = '이미 더 높은 내 최고 기록(' + fmtVal(g, sp.pbScore) + ')이 있어요' + (sp.rank ? ' — ' + sp.rank + '위' : '') + '.';
+          kind = 'ok';
+        } else if (sp.duplicate) {
+          text = sp.rank ? ('🎉 ' + sp.rank + '위에 자동 반영됐어요! 참가자 ' + fmtNum(sp.total) + '명')
+            : '같은 기록이 이미 랭킹에 반영돼 있어요.';
+          kind = 'ok';
+        } else if (sp.rank) {
+          text = '🎉 ' + sp.rank + '위에 자동 반영됐어요! 참가자 ' + fmtNum(sp.total) + '명';
+          kind = 'ok';
+        } else {
+          text = '랭킹에 자동 반영됐어요!';
+          kind = 'ok';
+        }
+      }
     }
     msg.textContent = text;
     msg.className = 'pr-msg' + (kind ? ' is-' + kind : '');
@@ -517,81 +644,155 @@
     }
   }
 
-  /* ------------------------------------------------------------ 등록 */
-  function setMsg(text, kind) {
-    state.msg = { text: text || '', kind: kind || '' };
-    if (state.modal) renderSubmit();
+  /* ------------------------------------------------------------ 자동 반영 · 제출 */
+  function refreshInlines() {
+    var boxes = document.querySelectorAll('.pr-inline[data-pr-inline]');
+    for (var i = 0; i < boxes.length; i++) paintInline(boxes[i]);
+  }
+  function refreshUI(slug) {
+    refreshInlines();
+    if (state.open && state.modal && state.slug === slug) renderModal();
   }
 
-  function doSubmit() {
-    if (state.busy || !state.modal) return;
-    var g = bySlug(state.slug);
-    var p = state.pending;
-    if (!g || !p || p.slug !== state.slug) return;
-    var sub = state.submitted[g.slug];
-    if (sub && sub.score === p.score && !sub.duplicate) return;   // 이미 올렸다
-
-    var input = $('#prName', state.modal);
-    var name = setName(input.value);
-    input.value = name;
-    if (!name) {
-      setMsg('닉네임을 먼저 적어 주세요 (최대 16자).', 'warn');
-      try { input.focus(); } catch (e) { /* 무시 */ }
+  /* 이미 저장된 닉네임이 있으면 등록 버튼 없이 바로 서버로 */
+  function maybeAuto(p) {
+    var g = bySlug(p.slug);
+    var name = getName();
+    if (!g || !name || !(p.score > 0)) return;
+    var sub = state.submitted[p.slug];
+    if (sub && sub.score === p.score && sub.name === name && sub.status !== 'error') return;   // 이미 보냄/보내는 중
+    /* 같은 닉네임으로 이미 서버에 올라간 최고 기록보다 낮으면 제출 생략 — 순위만 새로 읽는다 */
+    var best = readBest(p.slug);
+    if (best && best.score >= p.score) {
+      state.submitted[p.slug] = {
+        score: p.score, raw: p.raw, name: name, status: 'done', auto: true, kept: true,
+        rank: best.rank || 0, total: best.total || 0, duplicate: false,
+        pbScore: best.score, err: '', at: Date.now(), attempt: 0
+      };
+      lookupRank(p.slug, name);
+      refreshUI(p.slug);
       return;
     }
+    sendScore(g, p, 0);
+  }
 
-    state.busy = true;
-    state.msg = { text: '랭킹에 올리는 중…', kind: '' };
-    renderSubmit();
+  function sendScore(g, p, attempt) {
+    var name = getName();
+    if (!name) return;
+    attempt = attempt || 0;
+    if (state.autoTimers[g.slug]) { clearTimeout(state.autoTimers[g.slug]); state.autoTimers[g.slug] = null; }
+    var seq = (state.subSeq[g.slug] = (state.subSeq[g.slug] || 0) + 1);
+    var sub = state.submitted[g.slug] = {
+      score: p.score, raw: p.raw, name: name, status: 'sending', auto: true, kept: false,
+      rank: 0, total: state.total || 0, duplicate: false, pbScore: NaN, err: '',
+      at: Date.now(), attempt: attempt
+    };
+    refreshUI(g.slug);
 
     fetchJson(API + '/scores', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ game_id: g.id, player_name: name, score: p.score })
     }).then(function (res) {
-      state.busy = false;
+      if (state.subSeq[g.slug] !== seq || state.submitted[g.slug] !== sub) return;
       if (res && res.ok === false) {
-        state.msg = { text: '' + (res.detail || res.error || '기록을 올리지 못했어요.'), kind: 'warn' };
-        renderSubmit();
+        sub.status = 'error';
+        sub.err = '' + (res.detail || res.error || '기록을 올리지 못했어요. 잠시 뒤 다시 시도해 주세요.');
+        refreshUI(g.slug);
         return;
       }
       var rank = Number(res && res.rank) || 0;
       var total = Number(res && res.total) || state.total || 0;
       var dup = !!(res && res.duplicate);
-      state.submitted[g.slug] = { score: p.score, rank: rank, total: total, duplicate: dup };
       if (total) state.total = total;
-
       var pb = res && res.personal_best;
-      var pbScore = (typeof pb === 'number') ? pb : (pb && typeof pb === 'object' ? Number(pb.score !== undefined ? pb.score : pb.best) : NaN);
+      var pbScore = (typeof pb === 'number') ? pb
+        : (pb && typeof pb === 'object' ? Number(pb.score !== undefined ? pb.score : pb.best) : NaN);
+      var alreadyHave = isFinite(pbScore) && pbScore > p.score;
 
-      if (dup) {
-        state.msg = { text: '같은 기록을 너무 빨리 다시 올렸어요. 잠시 뒤 다시 시도해 주세요.', kind: 'warn' };
-      } else if (isFinite(pbScore) && pbScore > p.score) {
-        state.msg = { text: '이미 더 높은 내 기록(' + fmtVal(g, pbScore) + ')이 있어요' + (rank ? ' — 그 기록으로 ' + rank + '위' : '') + '.', kind: 'ok' };
+      /* 5초 중복 방지에 걸린 기록 → 잠시 뒤 한 번 더 조용히 시도 */
+      if (dup && !alreadyHave && attempt < DUP_RETRY_MAX) {
+        sub.duplicate = true;
+        sub.status = 'sending';
+        refreshUI(g.slug);
+        state.autoTimers[g.slug] = setTimeout(function () {
+          if (state.subSeq[g.slug] === seq && state.submitted[g.slug] === sub) sendScore(g, p, attempt + 1);
+        }, DUP_RETRY_MS);
+        return;
+      }
+
+      sub.status = 'done';
+      sub.duplicate = dup;
+      sub.rank = rank;
+      sub.total = total;
+      if (isFinite(pbScore) && pbScore > p.score) {
+        sub.kept = true;
+        sub.pbScore = pbScore;
+        writeBest(g.slug, name, pbScore, rank, total);
       } else {
-        state.msg = { text: rank ? ('🎉 ' + rank + '위에 올랐어요! 참가자 ' + fmtNum(total) + '명') : '랭킹에 올렸어요!', kind: 'ok' };
+        sub.pbScore = isFinite(pbScore) ? Math.max(pbScore, p.score) : p.score;
+        writeBest(g.slug, name, sub.pbScore, rank, total);
       }
 
       var top = null;
       if (res && Array.isArray(res.top)) top = res.top;
       else if (res && Array.isArray(res.scores)) top = res.scores;
-
-      if (top) {
+      if (top && state.slug === g.slug) {
         state.entries = normEntries(top);
         state.loading = false;
         state.error = false;
-        renderModal();
-        refreshInlines();
-      } else {
-        renderSubmit();
-        loadScores(g.slug);
-        refreshInlines();
       }
+      refreshUI(g.slug);
+      if (dup && !rank) lookupRank(g.slug, name);
     }, function () {
-      state.busy = false;
-      state.msg = { text: '지금은 랭킹 서버에 연결할 수 없어요. 잠시 뒤 다시 시도해 주세요.', kind: 'warn' };
-      renderSubmit();
+      if (state.subSeq[g.slug] !== seq || state.submitted[g.slug] !== sub) return;
+      sub.status = 'error';
+      sub.err = '';
+      refreshUI(g.slug);
     });
+  }
+
+  /* 높은 기록이 이미 있을 때 — 순위만 서버에서 새로 읽어 온다(제출 없음) */
+  function lookupRank(slug, name) {
+    var g = bySlug(slug);
+    if (!g) return;
+    fetchJson(API + '/scores?game_id=' + encodeURIComponent(g.id) + '&limit=' + LIMIT, { headers: { Accept: 'application/json' } })
+      .then(function (body) {
+        var list = normEntries(pickList(body));
+        var total = Number(body && body.total) || 0;
+        var sub = state.submitted[slug];
+        if (!sub || sub.name !== name || sub.status !== 'done') return;
+        var me = findMe(list, name);
+        if (me) {
+          sub.rank = me.rank;
+          sub.total = total || sub.total;
+          if (me.score > (sub.pbScore || 0)) { sub.pbScore = me.score; sub.kept = sub.score < me.score; }
+        }
+        if (sub.rank) writeBest(slug, name, sub.pbScore || sub.score, sub.rank, total);
+        if (state.open && state.slug === slug) {
+          state.entries = list;
+          state.loading = false;
+          state.error = false;
+          if (total) state.total = total;
+        }
+        refreshUI(slug);
+      }, function () { /* 조용히 무시 — 캐시된 순위 유지 */ });
+  }
+
+  function retrySubmit(slug) {
+    var g = bySlug(slug);
+    if (!g) return;
+    var p = state.pending && state.pending.slug === slug ? state.pending : null;
+    if (!p) {
+      var box = document.querySelector('.pr-inline[data-pr-inline][data-slug="' + slug + '"]');
+      if (!box) return;
+      var sc = Number(box.__prScore || box.getAttribute('data-score'));
+      if (!(sc > 0)) return;
+      p = { slug: slug, raw: rawFromScore(g, sc), score: sc, at: Date.now() };
+      state.pending = p;
+    }
+    if (!getName()) { openModal(slug); return; }
+    sendScore(g, p, 0);
   }
 
   /* ------------------------------------------------------------ 결과 칸 (게임 화면 안) */
@@ -643,29 +844,63 @@
     if (!box) return;
     var slug = box.getAttribute('data-slug');
     var g = bySlug(slug);
+    if (!g) return;
     var btn = box.querySelector('.pr-inline-btn');
-    if (!g || !btn) return;
+    var kEl = box.querySelector('.pr-inline-k');
+    var vEl = box.querySelector('.pr-inline-v');
+    if (!btn || !kEl || !vEl) return;
+
+    var name = getName();
     var sub = state.submitted[slug];
-    var mine = sub && sub.score === box.__prScore;
-    if (mine && !sub.duplicate) {
-      box.classList.add('is-done');
+    var mine = !!(sub && sub.score === box.__prScore && sub.name === name);
+
+    box.classList.remove('is-done', 'is-sending', 'is-error', 'is-auto');
+    btn.disabled = false;
+    btn.removeAttribute('data-pr-retry');
+    btn.setAttribute('data-pr-open', '');
+
+    if (!name || !mine) {
+      /* 아직 닉네임이 없거나 이 기록을 아직 보내지 않은 상태 — 최초 1회 등록 버튼 */
+      kEl.textContent = '랭킹';
+      vEl.textContent = fmtVal(g, box.__prScore);
+      btn.textContent = '등록';
+      btn.setAttribute('aria-label', g.title + ' 랭킹에 ' + fmtVal(g, box.__prScore) + ' 등록하기');
+      return;
+    }
+
+    if (sub.status === 'sending') {
+      box.classList.add('is-sending');
+      kEl.textContent = '랭킹';
+      vEl.textContent = fmtVal(g, box.__prScore);
       btn.disabled = true;
       btn.removeAttribute('data-pr-open');
-      btn.textContent = sub.rank ? ('🎉 ' + sub.rank + '위') : '등록 완료';
-      btn.setAttribute('aria-label', sub.rank ? (sub.rank + '위에 올랐어요') : '랭킹 등록 완료');
-    } else {
-      box.classList.remove('is-done');
-      btn.disabled = false;
-      btn.setAttribute('data-pr-open', '');
-      btn.textContent = '등록';
-      var vEl = box.querySelector('.pr-inline-v');
-      btn.setAttribute('aria-label', g.title + ' 랭킹에 ' + (vEl ? vEl.textContent : '') + ' 등록하기');
+      btn.textContent = '반영 중…';
+      btn.setAttribute('aria-label', '랭킹에 자동 반영하는 중');
+      return;
     }
-  }
 
-  function refreshInlines() {
-    var boxes = document.querySelectorAll('.pr-inline[data-pr-inline]');
-    for (var i = 0; i < boxes.length; i++) paintInline(boxes[i]);
+    if (sub.status === 'error') {
+      box.classList.add('is-error');
+      kEl.textContent = '랭킹 반영 실패';
+      vEl.textContent = fmtVal(g, box.__prScore);
+      btn.removeAttribute('data-pr-open');
+      btn.setAttribute('data-pr-retry', '');
+      btn.textContent = '재시도';
+      btn.setAttribute('aria-label', g.title + ' 랭킹에 다시 올리기');
+      return;
+    }
+
+    /* status === 'done' — 자동 반영 완료: 빨간 등록 버튼 대신 'N위 · 보기' */
+    box.classList.add('is-done', 'is-auto');
+    if (sub.kept) {
+      kEl.textContent = '랭킹 내 최고 기록';
+      vEl.textContent = fmtVal(g, sub.pbScore || box.__prScore);
+    } else {
+      kEl.textContent = '랭킹 자동 반영';
+      vEl.textContent = fmtVal(g, box.__prScore);
+    }
+    btn.textContent = sub.rank ? (sub.rank + '위 · 보기') : '보기';
+    btn.setAttribute('aria-label', (name ? name + ' · ' : '') + (sub.rank ? sub.rank + '위 · ' : '') + g.title + ' 랭킹 보기');
   }
 
   /* ------------------------------------------------------------ 공개 함수 */
@@ -679,11 +914,51 @@
     if (!(score > 0)) return null;                       // 0점은 올리지 않는다
     if (g.kind === 'time' && !(Number(raw) >= 0)) return null;
     state.pending = { slug: slug, raw: raw, score: score, at: Date.now() };
-    state.msg = { text: '', kind: '' };          // 새 판 결과 — 지난 등록 안내는 지운다
+    state.msg = { text: '', kind: '' };          // 새 판 결과 — 지난 안내는 지운다
+    if (state.editing) state.editing = false;
     recordLocal(slug, score);
     if (opts.into || opts.before) mountInline(g, score, opts);
+    if (getName()) maybeAuto(state.pending);      // 저장된 닉네임이 있으면 버튼 없이 자동 제출
+    else refreshInlines();
     if (state.open && state.slug === slug) renderModal();
     return score;
+  }
+
+  /* 랭킹 모달의 닉네임 입력/변경 저장 — 저장된 닉네임이 없으면 최초 등록 흐름 */
+  function doNameSubmit() {
+    if (state.busy || !state.modal) return;
+    var m = state.modal;
+    var input = $('#prName', m);
+    var prev = getName();
+    var name = cleanName(input.value);
+    input.value = name;
+    if (!name) {
+      state.msg = { text: '닉네임을 먼저 적어 주세요 (최대 16자).', kind: 'warn' };
+      renderSubmit();
+      try { input.focus(); } catch (e) { /* 무시 */ }
+      return;
+    }
+    var changed = name !== prev;
+    setName(name);
+    state.editing = false;
+    state.msg = { text: '', kind: '' };
+
+    var p = state.pending && state.pending.slug === state.slug ? state.pending : null;
+    var sent = false;
+    if (p) {
+      var sub = state.submitted[p.slug];
+      var sameDone = sub && sub.score === p.score && sub.name === name && sub.status === 'done';
+      if (!sameDone) { maybeAuto(p); sent = true; }
+    }
+    if (changed && !sent) {
+      state.msg = {
+        text: prev ? ('닉네임을 \'' + name + '\'(으)로 바꿨어요. 다음 기록부터 자동으로 반영돼요.')
+                  : ('닉네임을 \'' + name + '\'(으)로 정했어요. 다음 기록부터 자동으로 반영돼요.'),
+        kind: 'ok'
+      };
+    }
+    refreshInlines();
+    renderModal();
   }
 
   function open(slug) { openModal(slug); }
@@ -696,15 +971,22 @@
     }
   }
 
-  /* [data-pr-open] 버튼 (머리말·결과 칸 어디서든) → 모달 */
+  /* [data-pr-retry] 재시도 버튼 · [data-pr-open] 버튼 (머리말·결과 칸 어디서든) → 모달 */
   document.addEventListener('click', function (e) {
     var t = e.target;
+    var retry = closestWith(t, 'data-pr-retry');
+    if (retry) {
+      e.preventDefault();
+      var box = closestWith(retry, 'data-pr-inline');
+      retrySubmit(box ? box.getAttribute('data-slug') : (PAGE_SLUG || state.slug));
+      return;
+    }
     var btn = closestWith(t, 'data-pr-open');
     if (!btn) return;
     e.preventDefault();
-    var box = closestWith(btn, 'data-slug');
+    var bx = closestWith(btn, 'data-slug');
     var slug = null;
-    if (box && box.getAttribute('data-pr-inline') !== null) slug = box.getAttribute('data-slug');
+    if (bx && bx.getAttribute('data-pr-inline') !== null) slug = bx.getAttribute('data-slug');
     openModal(slug || PAGE_SLUG || null);
   });
 
@@ -734,6 +1016,7 @@
     result: result,
     bump: bump,
     open: open,
+    retry: retrySubmit,
     submitPrompt: function (slug) { openModal(slug); },
     submit: function (slug, raw) {
       var g = bySlug(slug);
@@ -741,6 +1024,7 @@
       var score = scoreFromRaw(g, raw);
       state.pending = { slug: slug, raw: raw, score: score, at: Date.now() };
       recordLocal(slug, score);
+      if (getName()) maybeAuto(state.pending);
       openModal(slug);
     },
     close: closeModal,
