@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!-- 다크 모드 · 삼성 인터넷 자동/강제 다크 반전 방지: 이 화면의 색을 브라우저가 임의로 뒤집지 않게 고정 -->
+<meta name="color-scheme" content="light only">
+<meta name="supported-color-schemes" content="light">
+<meta name="theme-color" content="#f4f1e8">
+<meta name="robots" content="noindex, nofollow">
+<title>숫자 야구 — 0~9 중복 없는 비밀 숫자를 추리! · 4가지 모드 | Play.hancum</title>
+<meta name="description" content="0~9 중복 없는 비밀 숫자를 스트라이크·볼 힌트로 추리하는 숫자 야구. 3자리(9회)·4자리(10회)·오늘의 숫자(날짜 고정)·타임어택 120초 4가지 모드, 숫자 메모(○✕●), 남은 후보 수 자동 표시, 전광판 기록과 이모지 공유까지.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%231d3a2f'/%3E%3Ccircle cx='50' cy='50' r='30' fill='%23fffaf0'/%3E%3Cpath d='M28 30c10 12 10 28 0 40M72 30c-10 12-10 28 0 40' fill='none' stroke='%23d8392b' stroke-width='4'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css?v=20261231a">
+<link rel="stylesheet" href="../../exit.css?v=20261225c">
+</head>
+<body>
+
+<div class="app" id="app" data-screen="home">
+
+  <!-- ===================== 타이틀 (모드 선택) ===================== -->
+  <section class="screen home" id="screenHome">
+    <div class="portal-bar">
+      <a class="portal-exit is-compact" data-tone="cream" href="../../" aria-label="Play.hancum 전체 게임으로" title="전체 게임으로">
+        <svg class="pe-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
+        <span class="pe-full">전체 게임</span><span class="pe-short">전체</span>
+      </a>
+      <div class="top-right">
+        <span class="sample-pill">샘플 체험판</span>
+        <button class="mute-btn" id="btnMuteHome" type="button" aria-label="소리 켜기/끄기" aria-pressed="true" title="소리">🔊</button>
+      </div>
+    </div>
+
+    <header class="home-head">
+      <div class="home-emblem" aria-hidden="true">
+        <span class="he-ball">⚾</span>
+        <span class="he-tiles">
+          <i class="ht ht-s">4</i><i class="ht ht-b">7</i><i class="ht ht-o">2</i>
+        </span>
+        <span class="he-eq">=</span>
+        <span class="he-score">1S 1B</span>
+      </div>
+      <h1>숫자 야구</h1>
+      <p class="home-sub">0~9 중복 없는 비밀 숫자를 <b>추리</b>하라! · 4가지 모드</p>
+    </header>
+
+    <div class="mode-grid" role="group" aria-label="모드 선택">
+      <button class="mode-btn" data-mode="three" type="button">
+        <span class="mb-top"><span class="mb-ico" aria-hidden="true">⚾</span><span class="mb-name">3자리</span></span>
+        <small>0~9 중복 없음 · 9회 도전</small>
+        <span class="mb-best" id="bestThree"></span>
+      </button>
+      <button class="mode-btn" data-mode="four" type="button">
+        <span class="mb-top"><span class="mb-ico" aria-hidden="true">🎯</span><span class="mb-name">4자리</span></span>
+        <small>4자리 · 10회 안에 정답</small>
+        <span class="mb-best" id="bestFour"></span>
+      </button>
+      <button class="mode-btn" data-mode="daily" type="button">
+        <span class="mb-top"><span class="mb-ico" aria-hidden="true">📅</span><span class="mb-name">오늘의 숫자</span></span>
+        <small>날짜 고정 4자리 · 다 같은 문제</small>
+        <span class="mb-best" id="bestDaily"></span>
+      </button>
+      <button class="mode-btn" data-mode="timed" type="button">
+        <span class="mb-top"><span class="mb-ico" aria-hidden="true">⏱️</span><span class="mb-name">타임어택 120초</span></span>
+        <small>120초 동안 판마다 새 숫자</small>
+        <span class="mb-best" id="bestTimed"></span>
+      </button>
+    </div>
+
+    <div class="home-card guide-card" aria-label="하는 법">
+      <div class="guide-row"><span class="g-badge gb-s">S</span><span><b>스트라이크</b> — 숫자도 자리도 맞아요</span></div>
+      <div class="guide-row"><span class="g-badge gb-b">B</span><span><b>볼</b> — 숫자는 있지만 자리가 달라요</span></div>
+      <div class="guide-row"><span class="g-badge gb-o">OUT</span><span><b>아웃</b> — 넣은 숫자가 하나도 없어요</span></div>
+    </div>
+
+    <p class="home-foot">맨 앞자리 <b>0</b>도 가능 · 기록은 이 기기에만 저장돼요</p>
+  </section>
+
+  <!-- ===================== 플레이 ===================== -->
+  <section class="screen play" id="screenPlay" hidden>
+    <div class="portal-bar">
+      <a class="portal-exit is-compact" data-tone="cream" href="../../" aria-label="Play.hancum 전체 게임으로" title="전체 게임으로">
+        <svg class="pe-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
+        <span class="pe-full">전체 게임</span><span class="pe-short">전체</span>
+      </a>
+      <div class="top-right">
+        <span class="sample-pill">샘플 체험판</span>
+        <span class="mode-pill" id="modePill">3자리</span>
+        <button class="mute-btn" id="btnMutePlay" type="button" aria-label="소리 켜기/끄기" aria-pressed="true" title="소리">🔊</button>
+      </div>
+    </div>
+
+    <div class="hud">
+      <div class="hud-box hud-left"><small id="hudLeftLbl">남은 기회</small><b id="hudLeft">9</b></div>
+      <div class="hud-box"><small id="hudTryLbl">시도</small><b id="hudTry">0</b></div>
+      <button class="hud-box hud-cand" id="btnCand" type="button" aria-pressed="true" title="남은 후보 수 보기 / 숨기기"><small>남은 후보</small><b id="hudCand">720</b></button>
+      <button class="hud-home" id="btnQuit" type="button" aria-label="모드 선택으로" title="모드 선택">☰</button>
+    </div>
+
+    <div class="tool-row">
+      <button class="memo-btn" id="btnMemo" type="button" aria-pressed="false"><span class="mm-ico" aria-hidden="true">✏️</span><span>숫자 메모</span><span class="mm-state" id="memoOnOff">OFF</span></button>
+      <span class="tool-hint" id="toolHint">채운 칸 두 번 탭 → 자리 바꾸기</span>
+    </div>
+
+    <div class="board">
+      <div class="history" id="history" aria-live="polite"></div>
+      <div class="input-slots" id="inputSlots" role="group" aria-label="입력한 숫자 자리"></div>
+    </div>
+
+    <div class="keypad" id="keypad" role="group" aria-label="숫자 키패드">
+      <button class="key" data-d="1" type="button"><span class="knum">1</span><span class="kmemo" aria-hidden="true"></span></button>
+      <button class="key" data-d="2" type="button"><span class="knum">2</span><span class="kmemo" aria-hidden="true"></span></button>
+      <button class="key" data-d="3" type="button"><span class="knum">3</span><span class="kmemo" aria-hidden="true"></span></button>
+      <button class="key" data-d="4" type="button"><span class="knum">4</span><span class="kmemo" aria-hidden="true"></span></button>
+      <button class="key" data-d="5" type="button"><span class="knum">5</span><span class="kmemo" aria-hidden="true"></span></button>
+      <button class="key" data-d="6" type="button"><span class="knum">6</span><span class="kmemo" aria-hidden="true"></span></button>
+      <button class="key" data-d="7" type="button"><span class="knum">7</span><span class="kmemo" aria-hidden="true"></span></button>
+      <button class="key" data-d="8" type="button"><span class="knum">8</span><span class="kmemo" aria-hidden="true"></span></button>
+      <button class="key" data-d="9" type="button"><span class="knum">9</span><span class="kmemo" aria-hidden="true"></span></button>
+      <button class="key key-fn" id="btnBack" type="button" aria-label="지우기">⌫</button>
+      <button class="key" data-d="0" type="button"><span class="knum">0</span><span class="kmemo" aria-hidden="true"></span></button>
+      <button class="key key-enter" id="btnEnter" type="button" aria-label="판정하기">ENTER</button>
+    </div>
+
+    <div class="play-foot" id="playFoot">키패드로 숫자를 넣고 <b>ENTER</b>로 판정!</div>
+  </section>
+
+  <!-- ===================== 결과 ===================== -->
+  <div class="overlay" id="resultOverlay" hidden>
+    <div class="overlay-card result-card" role="dialog" aria-modal="true" aria-labelledby="resTitle">
+      <div class="res-top"><span class="res-emoji" id="resEmoji" aria-hidden="true">🏆</span><h2 id="resTitle">천재 추리왕!</h2></div>
+      <p class="res-sub" id="resSub"></p>
+      <div class="res-answer-label" id="resAnswerLabel">정답</div>
+      <div class="res-answer" id="resAnswer"></div>
+      <div class="res-stars" id="resStars" aria-label="별점"></div>
+      <div class="res-stats">
+        <div class="rs-box"><small id="resStatLbl1">시도 횟수</small><b id="resStat1">4</b></div>
+        <div class="rs-box"><small id="resStatLbl2">남은 기회</small><b id="resStat2">5</b></div>
+        <div class="rs-box"><small>별점</small><b id="resStat3">★★★</b></div>
+      </div>
+      <p class="res-note" id="resNote"></p>
+      <div class="res-actions">
+        <button class="btn primary" id="btnShare" type="button">📋 공유 문구 복사</button>
+        <button class="btn ghost" id="btnRetry" type="button">다시 도전</button>
+        <button class="btn ghost" id="btnHome" type="button">모드 선택</button>
+        <a class="btn link" id="resHomeLink" href="../../">전체 게임</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+</div>
+
+<script src="js/engine.js?v=20261231a"></script>
+<script src="js/game.js?v=20261231a"></script>
+<script src="../../visits.js?v=20261225d" data-game="number-baseball" defer></script>
+<script src="https://api.hancum.com/static/hancum-track.js" defer></script>
+</body>
+</html>

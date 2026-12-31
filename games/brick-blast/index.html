@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!-- 다크 모드 · 삼성 인터넷 자동/강제 다크 반전 방지: 이 화면의 색을 브라우저가 임의로 뒤집지 않게 고정 -->
+<meta name="color-scheme" content="light only">
+<meta name="supported-color-schemes" content="light">
+<meta name="theme-color" content="#eef1ff">
+<meta name="robots" content="noindex, nofollow">
+<title>벽돌깨기 — 공은 증식한다! +3 ×3 캡슐 도파민 아케이드 · 4가지 코스 | Play.hancum</title>
+<meta name="description" content="+3 ×3 캡슐로 공을 불려 터뜨리는 도파민형 벽돌깨기. 쉬움·보통(터널·배수 벽)·하드(다중 HP·움직이는 벽)·무한 챌린지(보스 벽) 4가지 코스, 파이어볼·넓은 패들·하단 방패·폭탄 파워업, 콤보 ×12, 점선 조준 가이드까지.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230f1430'/%3E%3Crect x='14' y='20' width='30' height='14' rx='4' fill='%23ff5d8f'/%3E%3Crect x='50' y='20' width='36' height='14' rx='4' fill='%2338bdf8'/%3E%3Crect x='30' y='42' width='40' height='14' rx='4' fill='%23ffd93d'/%3E%3Ccircle cx='50' cy='72' r='7' fill='%23ffffff'/%3E%3Crect x='28' y='84' width='44' height='7' rx='3.5' fill='%238be9fd'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css?v=20261231a">
+<link rel="stylesheet" href="../../exit.css?v=20261225c">
+</head>
+<body>
+
+<div class="app" id="app" data-screen="home">
+
+  <!-- ===================== 타이틀 (코스 선택) ===================== -->
+  <section class="screen home" id="screenHome">
+    <div class="portal-bar">
+      <a class="portal-exit is-compact" data-tone="cream" href="../../" aria-label="Play.hancum 전체 게임으로" title="전체 게임으로">
+        <svg class="pe-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
+        <span class="pe-full">전체 게임</span><span class="pe-short">전체</span>
+      </a>
+      <div class="top-right">
+        <span class="sample-pill">샘플 체험판</span>
+        <button class="mute-btn" id="btnMuteHome" type="button" aria-label="소리 켜기/끄기" aria-pressed="true" title="소리">🔊</button>
+      </div>
+    </div>
+
+    <header class="home-head">
+      <div class="home-emblem" aria-hidden="true">
+        <span class="he-row">
+          <i class="he-brick hb-1"></i><i class="he-brick hb-2"></i><i class="he-brick hb-3"></i>
+        </span>
+        <span class="he-row">
+          <i class="he-brick hb-4"></i><i class="he-cap">+3</i><i class="he-brick hb-5"></i>
+        </span>
+        <span class="he-paddle"></span><span class="he-ball"></span>
+      </div>
+      <h1>벽돌깨기</h1>
+      <p class="home-sub">공은 <b>증식</b>한다! +3 ×3 캡슐로 불려 터뜨려라 · 4가지 코스</p>
+    </header>
+
+    <div class="mode-grid" role="group" aria-label="코스 선택">
+      <button class="mode-btn" data-mode="easy" type="button">
+        <span class="mb-top"><span class="mb-ico" aria-hidden="true">🧱</span><span class="mb-name">쉬움</span></span>
+        <small>클래식 벽 · 기본 공 속도</small>
+        <span class="mb-best" id="bestEasy"></span>
+      </button>
+      <button class="mode-btn" data-mode="normal" type="button">
+        <span class="mb-top"><span class="mb-ico" aria-hidden="true">🚇</span><span class="mb-name">보통</span></span>
+        <small>터널 · 배수 벽 · 캡슐이 자주</small>
+        <span class="mb-best" id="bestNormal"></span>
+      </button>
+      <button class="mode-btn" data-mode="hard" type="button">
+        <span class="mb-top"><span class="mb-ico" aria-hidden="true">💀</span><span class="mb-name">하드</span></span>
+        <small>다중 HP · 움직이는 벽</small>
+        <span class="mb-best" id="bestHard"></span>
+      </button>
+      <button class="mode-btn" data-mode="endless" type="button">
+        <span class="mb-top"><span class="mb-ico" aria-hidden="true">♾️</span><span class="mb-name">무한 챌린지</span></span>
+        <small>스테이지마다 보스 벽 · 끝없이</small>
+        <span class="mb-best" id="bestEndless"></span>
+      </button>
+    </div>
+
+    <div class="home-card legend-card" aria-label="캡슐 종류">
+      <div class="lg-title">떨어지는 캡슐을 패들로 받아라!</div>
+      <div class="lg-grid">
+        <span class="lg-chip"><b class="lg-ico c-plus">+3</b>공 +3</span>
+        <span class="lg-chip"><b class="lg-ico c-times">×3</b>공 ×3</span>
+        <span class="lg-chip"><b class="lg-ico c-fire">🔥</b>파이어볼</span>
+        <span class="lg-chip"><b class="lg-ico c-wide">↔</b>넓은 패들</span>
+        <span class="lg-chip"><b class="lg-ico c-shield">🛡</b>하단 방패</span>
+        <span class="lg-chip"><b class="lg-ico c-bomb">💣</b>폭탄</span>
+      </div>
+    </div>
+
+    <div class="home-card guide-card" aria-label="하는 법">
+      <div class="guide-row"><span class="g-n">1</span><span><b>드래그</b>로 패들을 움직이고 <b>탭</b>해서 공을 발사!</span></div>
+      <div class="guide-row"><span class="g-n">2</span><span>벽돌을 연달아 부수면 <b>콤보 ×12</b> · 공은 최대 120개!</span></div>
+      <div class="guide-row"><span class="g-n">3</span><span>공을 모두 놓치면 <b>목숨 −1</b> · 목숨 3개로 도전!</span></div>
+    </div>
+
+    <p class="home-foot">기록은 이 기기에만 저장돼요 · <b>점선 조준 가이드</b>가 발사 방향을 보여 줘요</p>
+  </section>
+
+  <!-- ===================== 플레이 ===================== -->
+  <section class="screen play" id="screenPlay" hidden>
+    <div class="portal-bar">
+      <a class="portal-exit is-compact" data-tone="cream" href="../../" aria-label="Play.hancum 전체 게임으로" title="전체 게임으로">
+        <svg class="pe-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
+        <span class="pe-full">전체 게임</span><span class="pe-short">전체</span>
+      </a>
+      <div class="top-right">
+        <span class="sample-pill">샘플 체험판</span>
+        <span class="mode-pill" id="modePill">쉬움</span>
+        <button class="mute-btn" id="btnMutePlay" type="button" aria-label="소리 켜기/끄기" aria-pressed="true" title="소리">🔊</button>
+      </div>
+    </div>
+
+    <div class="hud">
+      <div class="hud-box hud-score"><small>점수</small><b id="hudScore">0</b></div>
+      <div class="hud-box"><small>스테이지</small><b id="hudStage">1/5</b></div>
+      <div class="hud-box hud-combo" id="hudComboBox"><small>콤보</small><b id="hudCombo">×1</b></div>
+      <div class="hud-box hud-lives" id="hudLivesBox"><small>목숨</small><b id="hudLives">❤❤❤</b></div>
+      <button class="hud-home" id="btnQuit" type="button" aria-label="코스 선택으로" title="코스 선택">☰</button>
+    </div>
+
+    <div class="stage-wrap" id="stageWrap">
+      <canvas id="game" width="720" height="1200" aria-label="벽돌깨기 플레이 화면 — 드래그로 패들 이동, 탭해서 발사"></canvas>
+    </div>
+
+    <div class="chip-row" id="chipRow" aria-hidden="true">
+      <span class="chip">+3</span><span class="chip">×3</span><span class="chip">🔥</span><span class="chip">↔</span><span class="chip">🛡</span><span class="chip">💣</span>
+      <span class="chip-hint">드래그 이동 · 탭 발사</span>
+    </div>
+  </section>
+
+  <!-- ===================== 결과 ===================== -->
+  <div class="overlay" id="resultOverlay" hidden>
+    <div class="overlay-card result-card" role="dialog" aria-modal="true" aria-labelledby="resTitle">
+      <div class="res-top"><span class="res-emoji" id="resEmoji" aria-hidden="true">🏆</span><h2 id="resTitle">ALL CLEAR!</h2></div>
+      <p class="res-sub" id="resSub"></p>
+      <div class="res-score-label">점수</div>
+      <div class="res-score" id="resScore">0</div>
+      <div class="res-stars" id="resStars" aria-label="별점">★★★</div>
+      <div class="res-stats res-stats-4">
+        <div class="rs-box"><small>스테이지</small><b id="resStat1">5/5</b></div>
+        <div class="rs-box"><small>부순 벽돌</small><b id="resStat2">0개</b></div>
+        <div class="rs-box"><small>최대 콤보</small><b id="resStat3">×1</b></div>
+        <div class="rs-box"><small>최대 공</small><b id="resStat4">1개</b></div>
+      </div>
+      <p class="res-note" id="resNote"></p>
+      <div class="res-actions">
+        <button class="btn primary" id="btnShare" type="button">📋 공유 문구 복사</button>
+        <button class="btn ghost" id="btnRetry" type="button">다시 도전</button>
+        <button class="btn ghost" id="btnHome" type="button">코스 선택</button>
+        <a class="btn link" id="resHomeLink" href="../../">전체 게임</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+</div>
+
+<script src="js/engine.js?v=20261231a"></script>
+<script src="js/game.js?v=20261231a"></script>
+<script src="../../visits.js?v=20261225d" data-game="brick-blast" defer></script>
+<script src="https://api.hancum.com/static/hancum-track.js" defer></script>
+</body>
+</html>
