@@ -471,6 +471,12 @@
     els.winDetail.innerHTML = '🏆 <b>' + E.fmt(g.target) + '</b> 달성!<br>점수 <b>' + E.fmt(g.score) + '</b> · 최고 타일 <b>' + E.fmt(E.maxTile(g.board)) + '</b> · ' + g.moves + '수';
     showOverlay('winOverlay');
     updateHud();
+    // 🏆 랭킹 (ranking.js) — 2048 · 한 판 점수
+    try {
+      if (window.PlayRanking && g.score > 0) {
+        PlayRanking.result('game-2048', g.score, { into: document.querySelector('#winOverlay .win-card') });
+      }
+    } catch (e) { /* 랭킹 실패는 게임을 막지 않는다 */ }
   }
 
   function showOverOverlay(g) {
@@ -481,6 +487,12 @@
     els.overDetail.innerHTML = '점수 <b>' + E.fmt(g.score) + '</b> · 최고 타일 <b>' + E.fmt(E.maxTile(g.board)) + '</b><br>이 모드 최고 <b>' + E.fmt(bestFor(g.mode)) + '</b>점';
     showOverlay('overOverlay');
     updateHud();
+    // 🏆 랭킹 (ranking.js) — 2048 · 한 판 점수
+    try {
+      if (window.PlayRanking && g.score > 0) {
+        PlayRanking.result('game-2048', g.score, { into: document.querySelector('#overOverlay .result-card') });
+      }
+    } catch (e) { /* 랭킹 실패는 게임을 막지 않는다 */ }
   }
 
   /* ------------------------------------------------------------ 공유 복사 */

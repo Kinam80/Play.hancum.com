@@ -665,6 +665,13 @@
     hide(countdownOverlay); hide(suspendedOverlay); hide(practiceGuide);
     renderResult();
     showScreen('result');
+
+    // 🏆 랭킹 (ranking.js) — jegi · 한 판 점수
+    try {
+      if (window.PlayRanking && res.score > 0) {
+        PlayRanking.result('jegi', res.score, { before: document.querySelector('#screenResult .res-grid') });
+      }
+    } catch (e) { /* 랭킹 실패는 게임을 막지 않는다 */ }
   }
 
   function goHome() {

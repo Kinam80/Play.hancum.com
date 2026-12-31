@@ -3438,6 +3438,284 @@
     }
   }
 
+  /* 🎫 골목 제기왕 — 크림 바탕에 제기와 신발, 점선 궤적 (방문 배지가 덮는 아래 18%는 비운다) */
+  function paintJegiThumb(canvas) {
+    var g = thumbCtx(canvas);
+    if (!g) return;
+    var ctx = g.ctx, W = g.W, H = g.H, TAU = Math.PI * 2;
+    var bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#fdf7e6'); bg.addColorStop(1, '#f0d9ae');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    // 점선 궤적
+    ctx.save();
+    ctx.strokeStyle = 'rgba(47,107,79,.55)';
+    ctx.lineWidth = Math.max(1.2, W * 0.022);
+    ctx.lineCap = 'round';
+    ctx.setLineDash([W * 0.02, W * 0.055]);
+    ctx.beginPath();
+    ctx.moveTo(W * 0.40, H * 0.60);
+    ctx.quadraticCurveTo(W * 0.15, H * 0.42, W * 0.25, H * 0.16);
+    ctx.stroke();
+    ctx.restore();
+    // 신발 (아래)
+    ctx.save();
+    ctx.shadowColor = 'rgba(80,50,15,.25)'; ctx.shadowBlur = W * 0.03; ctx.shadowOffsetY = W * 0.015;
+    roundRect(ctx, W * 0.24, H * 0.69, W * 0.56, H * 0.075, W * 0.045);
+    ctx.fillStyle = '#fff8e6'; ctx.fill();
+    ctx.restore();
+    roundRect(ctx, W * 0.24, H * 0.69, W * 0.56, H * 0.075, W * 0.045);
+    ctx.strokeStyle = '#2a2118'; ctx.lineWidth = Math.max(1.2, W * 0.026); ctx.stroke();
+    roundRect(ctx, W * 0.23, H * 0.745, W * 0.58, H * 0.045, W * 0.022);
+    ctx.fillStyle = '#2a2118'; ctx.fill();
+    // 제기 깃 (세 갈래)
+    var cx = W * 0.54, cy = H * 0.40, uw = Math.max(1.6, W * 0.062);
+    [[0.30, 0.07, '#D2452F'], [0.54, 0.02, '#E2A93B'], [0.78, 0.07, '#2F6B4F']].forEach(function (f) {
+      ctx.strokeStyle = '#2a2118'; ctx.lineWidth = uw;
+      ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(W * f[0], H * f[1]); ctx.stroke();
+      ctx.strokeStyle = f[2]; ctx.lineWidth = uw * 0.52;
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(W * f[0], H * f[1]); ctx.stroke();
+    });
+    // 제기 동전
+    ctx.beginPath(); ctx.arc(cx, cy + H * 0.05, W * 0.11, 0, TAU);
+    var cg = ctx.createRadialGradient(cx - W * 0.04, cy + H * 0.01, W * 0.02, cx, cy + H * 0.05, W * 0.125);
+    cg.addColorStop(0, '#ffe08a'); cg.addColorStop(1, '#d99b22');
+    ctx.fillStyle = cg; ctx.fill();
+    ctx.strokeStyle = '#2a2118'; ctx.lineWidth = Math.max(1.4, W * 0.03); ctx.stroke();
+    ctx.fillStyle = '#2a2118';
+    roundRect(ctx, cx - W * 0.032, cy + H * 0.018, W * 0.064, W * 0.064, W * 0.012); ctx.fill();
+  }
+
+  /* 🔢 2048 — 입체 크림 타일 2 · 8 · 32 · 2048 */
+  function paint2048Thumb(canvas) {
+    var g = thumbCtx(canvas);
+    if (!g) return;
+    var ctx = g.ctx, W = g.W, H = g.H;
+    var bg = ctx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, '#fbf4e4'); bg.addColorStop(1, '#eeddc0');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    var gap = W * 0.038;
+    var cell = W * 0.35;
+    var x0 = (W - (cell * 2 + gap)) / 2;
+    var y0 = H * 0.045;
+    var tiles = [
+      ['2', '#f2dfb8', '#7b6548'], ['8', '#f6b88a', '#6b3410'],
+      ['32', '#ef7f62', '#ffffff'], ['2048', '#e3a52c', '#54380c']
+    ];
+    for (var i = 0; i < 4; i++) {
+      var x = x0 + (i % 2) * (cell + gap), y = y0 + Math.floor(i / 2) * (cell + gap);
+      ctx.save();
+      ctx.shadowColor = 'rgba(120,80,30,.22)'; ctx.shadowBlur = W * 0.03; ctx.shadowOffsetY = W * 0.015;
+      roundRect(ctx, x, y, cell, cell, cell * 0.22);
+      ctx.fillStyle = tiles[i][1]; ctx.fill();
+      ctx.restore();
+      roundRect(ctx, x, y, cell, cell, cell * 0.22);
+      ctx.strokeStyle = 'rgba(120,80,30,.18)'; ctx.lineWidth = Math.max(0.8, W * 0.012); ctx.stroke();
+      var label = tiles[i][0];
+      var fs = cell * (label.length >= 4 ? 0.34 : (label.length === 2 ? 0.46 : 0.56));
+      thumbText(ctx, label, x + cell / 2, y + cell / 2 + cell * 0.03, fs, tiles[i][2], 900);
+    }
+  }
+
+  /* 🔤 한글 워들 — 자모 6칸 타일과 실시간 두 글자 */
+  function paintWordleThumb(canvas) {
+    var g = thumbCtx(canvas);
+    if (!g) return;
+    var ctx = g.ctx, W = g.W, H = g.H;
+    var bg = ctx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, '#fbf8ec'); bg.addColorStop(1, '#e9e2c8');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    var jamo = ['ㅎ', 'ㅏ', 'ㄱ', 'ㅅ', 'ㅐ', 'ㅇ'];
+    var col = ['#43a36b', '#43a36b', '#e8b13c', '#43a36b', '#43a36b', '#9a9d8c'];
+    var pad = W * 0.075, gap = W * 0.025;
+    var tw = (W - pad * 2 - gap * 5) / 6, th = tw * 1.32;
+    var y = H * 0.13;
+    for (var i = 0; i < 6; i++) {
+      var x = pad + i * (tw + gap);
+      ctx.save();
+      ctx.shadowColor = 'rgba(70,60,30,.22)'; ctx.shadowBlur = W * 0.022; ctx.shadowOffsetY = W * 0.012;
+      roundRect(ctx, x, y, tw, th, tw * 0.22);
+      ctx.fillStyle = col[i]; ctx.fill();
+      ctx.restore();
+      thumbText(ctx, jamo[i], x + tw / 2, y + th / 2 + th * 0.03, tw * 0.58, '#ffffff', 900);
+    }
+    // 아래: 완성된 두 글자 낱말
+    var wy = H * 0.46;
+    ctx.save();
+    ctx.shadowColor = 'rgba(70,60,30,.18)'; ctx.shadowBlur = W * 0.03; ctx.shadowOffsetY = W * 0.012;
+    roundRect(ctx, W * 0.22, wy, W * 0.56, H * 0.19, W * 0.07);
+    ctx.fillStyle = '#fffdf5'; ctx.fill();
+    ctx.restore();
+    roundRect(ctx, W * 0.22, wy, W * 0.56, H * 0.19, W * 0.07);
+    ctx.strokeStyle = '#cbbf9c'; ctx.lineWidth = Math.max(1, W * 0.016); ctx.stroke();
+    thumbText(ctx, '학생', W * 0.5, wy + H * 0.10, W * 0.14, '#2b2016', 900);
+  }
+
+  /* 📚 초성퀴즈 — ㄱ·ㅂ 초성 타일 두 장과 낱말 카드 */
+  function paintChosungThumb(canvas) {
+    var g = thumbCtx(canvas);
+    if (!g) return;
+    var ctx = g.ctx, W = g.W, H = g.H;
+    var bg = ctx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, '#f7faff'); bg.addColorStop(1, '#dce8fa');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    function tile(cx, cy, size, fill, ink, ch) {
+      ctx.save();
+      ctx.shadowColor = 'rgba(40,60,110,.28)'; ctx.shadowBlur = W * 0.035; ctx.shadowOffsetY = W * 0.018;
+      roundRect(ctx, cx - size / 2, cy - size / 2, size, size, size * 0.24);
+      ctx.fillStyle = fill; ctx.fill();
+      ctx.restore();
+      roundRect(ctx, cx - size / 2, cy - size / 2, size, size, size * 0.24);
+      ctx.strokeStyle = 'rgba(255,255,255,.65)'; ctx.lineWidth = Math.max(1, W * 0.016); ctx.stroke();
+      thumbText(ctx, ch, cx, cy + size * 0.03, size * 0.58, ink, 900);
+    }
+    tile(W * 0.32, H * 0.23, W * 0.33, '#5b8def', '#ffffff', 'ㄱ');
+    tile(W * 0.68, H * 0.23, W * 0.33, '#f4a259', '#ffffff', 'ㅂ');
+    // 화살표
+    ctx.strokeStyle = '#6b7c99'; ctx.lineWidth = Math.max(1.5, W * 0.03); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(W * 0.42, H * 0.49); ctx.lineTo(W * 0.58, H * 0.49);
+    ctx.moveTo(W * 0.52, H * 0.445); ctx.lineTo(W * 0.58, H * 0.49); ctx.lineTo(W * 0.52, H * 0.535); ctx.stroke();
+    // 낱말 카드
+    ctx.save();
+    ctx.shadowColor = 'rgba(40,60,110,.18)'; ctx.shadowBlur = W * 0.03; ctx.shadowOffsetY = W * 0.012;
+    roundRect(ctx, W * 0.22, H * 0.60, W * 0.56, H * 0.17, W * 0.07);
+    ctx.fillStyle = '#fffdf8'; ctx.fill();
+    ctx.restore();
+    roundRect(ctx, W * 0.22, H * 0.60, W * 0.56, H * 0.17, W * 0.07);
+    ctx.strokeStyle = '#b9cbe8'; ctx.lineWidth = Math.max(1, W * 0.016); ctx.stroke();
+    thumbText(ctx, '김밥', W * 0.5, H * 0.685, W * 0.125, '#1f3355', 900);
+  }
+
+  /* ⚡ 반응속도 테스트 — 신호등 세 불빛과 184ms */
+  function paintReactionThumb(canvas) {
+    var g = thumbCtx(canvas);
+    if (!g) return;
+    var ctx = g.ctx, W = g.W, H = g.H, TAU = Math.PI * 2;
+    var bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#f2f6ff'); bg.addColorStop(1, '#d5e1f8');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    // 신호등 판
+    ctx.save();
+    ctx.shadowColor = 'rgba(20,35,70,.35)'; ctx.shadowBlur = W * 0.04; ctx.shadowOffsetY = W * 0.02;
+    roundRect(ctx, W * 0.31, H * 0.045, W * 0.38, H * 0.53, W * 0.10);
+    ctx.fillStyle = '#263650'; ctx.fill();
+    ctx.restore();
+    var lights = [['#f2b705', false], ['#e2533f', false], ['#30c06a', true]];
+    for (var i = 0; i < 3; i++) {
+      var cy = H * (0.14 + i * 0.155), r = W * 0.090;
+      ctx.save();
+      if (lights[i][1]) { ctx.shadowColor = 'rgba(48,192,106,.95)'; ctx.shadowBlur = W * 0.14; }
+      ctx.beginPath(); ctx.arc(W * 0.5, cy, r, 0, TAU);
+      ctx.fillStyle = lights[i][0]; ctx.fill();
+      ctx.restore();
+      if (lights[i][1]) {
+        ctx.beginPath(); ctx.arc(W * 0.5, cy, r * 0.45, 0, TAU);
+        ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fill();
+      }
+    }
+    // 184ms 알약
+    ctx.save();
+    ctx.shadowColor = 'rgba(20,35,70,.22)'; ctx.shadowBlur = W * 0.03; ctx.shadowOffsetY = W * 0.014;
+    roundRect(ctx, W * 0.18, H * 0.615, W * 0.64, H * 0.17, H * 0.085);
+    ctx.fillStyle = '#fffdf8'; ctx.fill();
+    ctx.restore();
+    roundRect(ctx, W * 0.18, H * 0.615, W * 0.64, H * 0.17, H * 0.085);
+    ctx.strokeStyle = '#a9c1ea'; ctx.lineWidth = Math.max(1, W * 0.016); ctx.stroke();
+    thumbText(ctx, '184ms', W * 0.5, H * 0.70, W * 0.135, '#1d3a6e', 900);
+  }
+
+  /* ⚾ 숫자 야구 — 야구공과 4·7·2 판정 타일 */
+  function paintNumberBaseballThumb(canvas) {
+    var g = thumbCtx(canvas);
+    if (!g) return;
+    var ctx = g.ctx, W = g.W, H = g.H, TAU = Math.PI * 2;
+    var bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#f7f4e9'); bg.addColorStop(1, '#cfe0c6');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    // 야구공
+    var bx = W * 0.5, by = H * 0.27, br = W * 0.19;
+    ctx.save();
+    ctx.shadowColor = 'rgba(40,60,35,.3)'; ctx.shadowBlur = W * 0.04; ctx.shadowOffsetY = W * 0.02;
+    ctx.beginPath(); ctx.arc(bx, by, br, 0, TAU);
+    var bg2 = ctx.createRadialGradient(bx - br * 0.35, by - br * 0.4, br * 0.1, bx, by, br);
+    bg2.addColorStop(0, '#ffffff'); bg2.addColorStop(1, '#f1e9d6');
+    ctx.fillStyle = bg2; ctx.fill();
+    ctx.restore();
+    ctx.beginPath(); ctx.arc(bx, by, br, 0, TAU);
+    ctx.strokeStyle = '#c8b88f'; ctx.lineWidth = Math.max(1, W * 0.016); ctx.stroke();
+    ctx.save();
+    ctx.strokeStyle = '#d8392b'; ctx.lineWidth = Math.max(1.3, W * 0.024); ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(bx - br * 1.02, by, br * 0.95, -0.62, 0.62); ctx.stroke();
+    ctx.beginPath(); ctx.arc(bx + br * 1.02, by, br * 0.95, Math.PI - 0.62, Math.PI + 0.62); ctx.stroke();
+    ctx.restore();
+    // 판정 타일 4 · 7 · 2
+    var digits = [['4', '#3fb36f', '#ffffff'], ['7', '#ffe27a', '#6a4a00'], ['2', '#cfd6d1', '#67736c']];
+    var tw = W * 0.185, gap = W * 0.045;
+    var totalW = tw * 3 + gap * 2;
+    var x0 = (W - totalW) / 2, ty = H * 0.54;
+    for (var i = 0; i < 3; i++) {
+      var x = x0 + i * (tw + gap);
+      ctx.save();
+      ctx.shadowColor = 'rgba(40,60,35,.25)'; ctx.shadowBlur = W * 0.028; ctx.shadowOffsetY = W * 0.014;
+      roundRect(ctx, x, ty, tw, tw, tw * 0.24);
+      ctx.fillStyle = digits[i][1]; ctx.fill();
+      ctx.restore();
+      roundRect(ctx, x, ty, tw, tw, tw * 0.24);
+      ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = Math.max(0.8, W * 0.012); ctx.stroke();
+      thumbText(ctx, digits[i][0], x + tw / 2, ty + tw / 2 + tw * 0.04, tw * 0.62, digits[i][2], 900);
+    }
+  }
+
+  /* 🧱 벽돌깨기 도파민형 — 어두운 남색 바탕에 네온 벽돌과 공·패들 */
+  function paintBrickBlastThumb(canvas) {
+    var g = thumbCtx(canvas);
+    if (!g) return;
+    var ctx = g.ctx, W = g.W, H = g.H, TAU = Math.PI * 2;
+    var bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#0d1230'); bg.addColorStop(1, '#232c63');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    var rows = [
+      ['#ff5d8f', '#38bdf8', '#ffd93d'],
+      ['#38bdf8', '#ffd93d', '#34d399'],
+      ['#ffd93d', '#8b5cf6', '#ff5d8f']
+    ];
+    var pad = W * 0.075, gap = W * 0.03;
+    var bw = (W - pad * 2 - gap * 2) / 3, bh = H * 0.10;
+    for (var r = 0; r < 3; r++) {
+      for (var c = 0; c < 3; c++) {
+        if (r === 2 && c === 1) continue; // 깨진 자리
+        var x = pad + c * (bw + gap), y = H * 0.065 + r * (bh + gap);
+        ctx.save();
+        ctx.shadowColor = rows[r][c]; ctx.shadowBlur = W * 0.05;
+        roundRect(ctx, x, y, bw, bh, bh * 0.28);
+        ctx.fillStyle = rows[r][c]; ctx.fill();
+        ctx.restore();
+        roundRect(ctx, x + bw * 0.1, y + bh * 0.16, bw * 0.8, bh * 0.22, bh * 0.11);
+        ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fill();
+      }
+    }
+    // 공 + 궤적
+    var bx = W * 0.58, by = H * 0.53;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,255,255,.4)'; ctx.lineWidth = Math.max(1.2, W * 0.022); ctx.lineCap = 'round';
+    ctx.setLineDash([W * 0.015, W * 0.04]);
+    ctx.beginPath(); ctx.moveTo(W * 0.28, H * 0.70); ctx.lineTo(bx, by); ctx.stroke();
+    ctx.restore();
+    ctx.save();
+    ctx.shadowColor = 'rgba(255,255,255,.9)'; ctx.shadowBlur = W * 0.10;
+    ctx.beginPath(); ctx.arc(bx, by, W * 0.062, 0, TAU);
+    ctx.fillStyle = '#ffffff'; ctx.fill();
+    ctx.restore();
+    // 패들
+    ctx.save();
+    ctx.shadowColor = 'rgba(139,233,253,.8)'; ctx.shadowBlur = W * 0.06;
+    roundRect(ctx, W * 0.22, H * 0.645, W * 0.56, H * 0.07, H * 0.035);
+    var pg = ctx.createLinearGradient(0, H * 0.645, 0, H * 0.715);
+    pg.addColorStop(0, '#c8f6ff'); pg.addColorStop(1, '#54c7e8');
+    ctx.fillStyle = pg; ctx.fill();
+    ctx.restore();
+  }
+
   function tileBadge(game, p) {
     return (game.preview && game.preview.kind === 'runebreak') ? runeBadge()
       : (game.preview && game.preview.kind === 'merge-kingdom') ? mergeBadge()
@@ -3682,6 +3960,13 @@
       else if (item.game.preview && item.game.preview.kind === 'minesweeper') paintMinesweeperThumb(item.canvas);
       else if (item.game.preview && item.game.preview.kind === 'mahjong-solitaire') paintMahjongThumb(item.canvas);
       else if (item.game.preview && item.game.preview.kind === 'color-stroop') paintColorStroopThumb(item.canvas);
+      else if (item.game.preview && item.game.preview.kind === 'jegi') paintJegiThumb(item.canvas);
+      else if (item.game.preview && item.game.preview.kind === 'game-2048') paint2048Thumb(item.canvas);
+      else if (item.game.preview && item.game.preview.kind === 'k-wordle') paintWordleThumb(item.canvas);
+      else if (item.game.preview && item.game.preview.kind === 'chosung-quiz') paintChosungThumb(item.canvas);
+      else if (item.game.preview && item.game.preview.kind === 'reaction-test') paintReactionThumb(item.canvas);
+      else if (item.game.preview && item.game.preview.kind === 'number-baseball') paintNumberBaseballThumb(item.canvas);
+      else if (item.game.preview && item.game.preview.kind === 'brick-blast') paintBrickBlastThumb(item.canvas);
       else paintStitchThumb(item.canvas, item.game.preview, animate);
     } else {
       paintSoonThumb(item.canvas);

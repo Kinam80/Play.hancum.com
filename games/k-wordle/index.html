@@ -7,12 +7,24 @@
 <meta name="color-scheme" content="light only">
 <meta name="supported-color-schemes" content="light">
 <meta name="theme-color" content="#f4f1e2">
-<meta name="robots" content="noindex, nofollow">
+<meta name="robots" content="index, follow">
 <title>한글 워들 — 자모 6칸 두 글자 낱말 추리 | Play.hancum</title>
 <meta name="description" content="두 글자 한국어 낱말을 자모 6칸으로 풀어 6번의 기회 안에 맞히는 한글 워들. 입력하는 자모가 두 글자 한글로 실시간 조합되고, 오늘의 단어·쉬움(힌트)·연습 무제한·어려움 4가지 모드와 색약 고대비까지.">
+<link rel="canonical" href="https://play.hancum.com/games/k-wordle/">
+<meta property="og:title" content="한글 워들 — 자모 6칸 두 글자 낱말 추리">
+<meta property="og:description" content="두 글자 한국어 낱말을 자모 6칸으로 풀어 6번의 기회 안에 맞히는 한글 워들. 입력하는 자모가 두 글자 한글로 실시간 조합되고, 오늘의 단어·쉬움(힌트)·연습 무제한·어려움 4가지 모드와 색약 고대비까지.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://play.hancum.com/games/k-wordle/">
+<meta property="og:site_name" content="Play.hancum">
+<meta property="og:locale" content="ko_KR">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="한글 워들 — 자모 6칸 두 글자 낱말 추리">
+<meta name="twitter:description" content="두 글자 한국어 낱말을 자모 6칸으로 풀어 6번의 기회 안에 맞히는 한글 워들. 입력하는 자모가 두 글자 한글로 실시간 조합되고, 오늘의 단어·쉬움(힌트)·연습 무제한·어려움 4가지 모드와 색약 고대비까지.">
+<meta name="twitter:url" content="https://play.hancum.com/games/k-wordle/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23f4f1e2'/%3E%3Crect x='8' y='26' width='26' height='46' rx='7' fill='%2343a36b'/%3E%3Crect x='37' y='26' width='26' height='46' rx='7' fill='%23e8b13c'/%3E%3Crect x='66' y='26' width='26' height='46' rx='7' fill='%239a9d8c'/%3E%3Ctext x='21' y='58' font-size='22' font-weight='800' fill='%23fff' text-anchor='middle' font-family='sans-serif'%3E%E3%85%8E%3C/text%3E%3Ctext x='50' y='58' font-size='22' font-weight='800' fill='%23fff' text-anchor='middle' font-family='sans-serif'%3E%E3%85%8F%3C/text%3E%3Ctext x='79' y='58' font-size='22' font-weight='800' fill='%23fff' text-anchor='middle' font-family='sans-serif'%3E%E3%85%92%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="styles.css?v=20261229a">
+<link rel="stylesheet" href="styles.css?v=20270101a">
 <link rel="stylesheet" href="../../exit.css?v=20261225c">
+<link rel="stylesheet" href="../../ranking.css?v=20270101r1">
 </head>
 <body>
 
@@ -26,7 +38,7 @@
         <span class="pe-full">전체 게임</span><span class="pe-short">전체</span>
       </a>
       <div class="top-right">
-        <span class="sample-pill">샘플 체험판</span>
+        <button type="button" class="pr-btn" data-pr-open aria-label="랭킹 보기" title="랭킹 · 명예의 전당"><span class="pr-btn-ico" aria-hidden="true">🏆</span><span class="pr-btn-label">랭킹</span></button>
         <button class="mute-btn" id="btnMuteHome" type="button" aria-label="소리 켜기/끄기" aria-pressed="true" title="소리">🔊</button>
       </div>
     </div>
@@ -93,7 +105,7 @@
         <span class="pe-full">전체 게임</span><span class="pe-short">전체</span>
       </a>
       <div class="top-right">
-        <span class="sample-pill">샘플 체험판</span>
+        <button type="button" class="pr-btn" data-pr-open aria-label="랭킹 보기" title="랭킹 · 명예의 전당"><span class="pr-btn-ico" aria-hidden="true">🏆</span><span class="pr-btn-label">랭킹</span></button>
         <button class="mute-btn" id="btnMutePlay" type="button" aria-label="소리 켜기/끄기" aria-pressed="true" title="소리">🔊</button>
       </div>
     </div>
@@ -139,10 +151,11 @@
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </div>
 
-<script src="js/words.js?v=20261229a"></script>
-<script src="js/engine.js?v=20261229a"></script>
-<script src="js/game.js?v=20261229a"></script>
+<script src="js/words.js?v=20270101a"></script>
+<script src="js/engine.js?v=20270101a"></script>
+<script src="js/game.js?v=20270101a"></script>
 <script src="../../visits.js?v=20261225d" data-game="k-wordle" defer></script>
+<script src="../../ranking.js?v=20270101r1" data-game="k-wordle" defer></script>
 <script src="https://api.hancum.com/static/hancum-track.js" defer></script>
 </body>
 </html>

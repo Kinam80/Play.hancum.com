@@ -349,15 +349,16 @@ b { font-weight: 800; }
 .btn.link { background: transparent; color: var(--ink-soft); font-size: 12px; height: 34px; text-decoration: underline; text-underline-offset: 3px; }
 
 /* ---------------- 토스트 ---------------- */
+/* 안내 토스트 — 키패드(0 버튼) 위를 덮지 않게 버튼 영역 밖인 결과 줄 위(상단)에 띄운다 */
 .toast {
-  position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 20px); transform: translateX(-50%);
+  position: absolute; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 146px); transform: translateX(-50%);
   z-index: 80; background: rgba(22, 40, 29, .92); color: #fff;
   font-size: 12px; font-weight: 800; padding: 9px 15px; border-radius: 99px;
   box-shadow: 0 6px 18px rgba(0, 0, 0, .28);
   white-space: nowrap; pointer-events: none;
   animation: toastIn .18s ease;
 }
-@keyframes toastIn { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes toastIn { from { opacity: 0; transform: translate(-50%, -8px); } to { opacity: 1; transform: translate(-50%, 0); } }
 
 /* ---------------- 낮은 화면 보호 ---------------- */
 @media (max-height: 700px) {

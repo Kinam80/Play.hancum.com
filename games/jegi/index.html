@@ -7,9 +7,10 @@
 <meta name="color-scheme" content="light only">
 <meta name="supported-color-schemes" content="light">
 <meta name="theme-color" content="#f6efdd">
-<meta name="robots" content="noindex, nofollow">
+<meta name="robots" content="index, follow">
 <title>골목 제기왕 — 60초 제기차기 | Play.hancum</title>
 <meta name="description" content="제기가 신발 위로 내려오면 탭! 60초 안에 몇 개 찰 수 있나. 골목 제기왕(제기차기)은 로그인 없이 바로 즐기는 1버튼 타이밍 아케이드 — 한 판 60초 · 헐랭이 · 오늘의 제기 3모드, 결과 카드 PNG와 도전장 공유까지.">
+<link rel="canonical" href="https://play.hancum.com/games/jegi/">
 <meta property="og:title" content="골목 제기왕 — 60초 제기차기 | Play.hancum">
 <meta property="og:description" content="제기가 신발 위로 내려오면 탭! 60초 안에 몇 개 찰 수 있나. 로그인 없이 바로 한 판.">
 <meta property="og:type" content="website">
@@ -24,8 +25,9 @@
 <meta name="twitter:description" content="제기가 신발 위로 내려오면 탭! 60초 제기차기 · 로그인 없이 바로 한 판.">
 <meta name="twitter:image" content="https://play.hancum.com/games/jegi/assets/og-jegi.png">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=20261230a">
+<link rel="stylesheet" href="style.css?v=20270101a">
 <link rel="stylesheet" href="../../exit.css?v=20261225c">
+<link rel="stylesheet" href="../../ranking.css?v=20270101r1">
 </head>
 <body>
 
@@ -39,7 +41,7 @@
         <span class="pe-full">전체 게임</span><span class="pe-short">전체</span>
       </a>
       <div class="top-right">
-        <span class="sample-pill">샘플 체험판</span>
+        <button type="button" class="pr-btn" data-pr-open aria-label="랭킹 보기" title="랭킹 · 명예의 전당"><span class="pr-btn-ico" aria-hidden="true">🏆</span><span class="pr-btn-label">랭킹</span></button>
         <button class="icon-btn mute-btn" id="btnMuteHome" type="button" aria-label="소리 켜기/끄기" aria-pressed="true" title="소리">🔊</button>
         <span class="ver-badge">v1.0</span>
       </div>
@@ -147,7 +149,7 @@
         <span class="pe-full">전체 게임</span><span class="pe-short">전체</span>
       </a>
       <div class="top-right">
-        <span class="sample-pill">샘플 체험판</span>
+        <button type="button" class="pr-btn" data-pr-open aria-label="랭킹 보기" title="랭킹 · 명예의 전당"><span class="pr-btn-ico" aria-hidden="true">🏆</span><span class="pr-btn-label">랭킹</span></button>
         <button class="icon-btn mute-btn" id="btnMuteResult" type="button" aria-label="소리 켜기/끄기" aria-pressed="true" title="소리">🔊</button>
       </div>
     </div>
@@ -196,12 +198,13 @@
 
 </div>
 
-<script src="js/storage.js?v=20261230a"></script>
-<script src="js/audio.js?v=20261230a"></script>
-<script src="js/game.js?v=20261230a"></script>
-<script src="js/share.js?v=20261230a"></script>
-<script src="js/main.js?v=20261230a"></script>
+<script src="js/storage.js?v=20270101a"></script>
+<script src="js/audio.js?v=20270101a"></script>
+<script src="js/game.js?v=20270101a"></script>
+<script src="js/share.js?v=20270101a"></script>
+<script src="js/main.js?v=20270101a"></script>
 <script src="../../visits.js?v=20261225d" data-game="jegi" defer></script>
+<script src="../../ranking.js?v=20270101r1" data-game="jegi" defer></script>
 <script src="https://api.hancum.com/static/hancum-track.js" defer></script>
 </body>
 </html>

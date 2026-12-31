@@ -534,6 +534,13 @@
     $('btnRetry').textContent = mode === 'daily' ? '한 번 더 풀기' : '다시 하기';
     resultOverlay.hidden = false;
     if (rate >= 50) AudioFX.win(); else AudioFX.lose();
+
+    // 🏆 랭킹 (ranking.js) — chosung-quiz · 한 판 점수
+    try {
+      if (window.PlayRanking && S.score > 0) {
+        PlayRanking.result('chosung-quiz', S.score, { into: document.querySelector('#resultOverlay .result-card') });
+      }
+    } catch (e) { /* 랭킹 실패는 게임을 막지 않는다 */ }
   }
 
   function copyShare() {

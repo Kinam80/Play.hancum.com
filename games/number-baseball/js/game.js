@@ -368,6 +368,22 @@
     renderResult(rec, t, stars, newBest);
     resultOverlay.hidden = false;
     if (status === 'won') AudioFX.win(); else if (status === 'timeup') AudioFX.timeUp(); else AudioFX.fail();
+
+    // 🏆 랭킹 (ranking.js) — number-baseball · 정답을 맞힌 판 수(누적)
+    prSubmit(rec, S.mode === 'timed' ? (S.solvedCount || 0) : (status === 'won' ? 1 : 0));
+  }
+
+  /* 누적 정답 수 — 같은 결과 객체로는 한 번만 오른다 */
+  function prSubmit(rec, wins) {
+    try {
+      if (!window.PlayRanking || !(wins > 0)) return;
+      if (rec.__prSolved == null) {
+        var total = 0;
+        for (var i = 0; i < wins; i++) total = PlayRanking.bump('number-baseball');
+        rec.__prSolved = total;
+      }
+      PlayRanking.result('number-baseball', rec.__prSolved, { into: document.querySelector('#resultOverlay .result-card') });
+    } catch (e) { /* 랭킹 실패는 게임을 막지 않는다 */ }
   }
 
   function renderResult(rec, t, stars, newBest) {

@@ -256,6 +256,13 @@
     resNote.textContent = newBest ? '🎉 최고 점수 경신!' : ('최고 점수 ' + fmtScore(G.store.best[G.mode]) + '점');
     resultOverlay.hidden = false;
     updateHud();
+
+    // 🏆 랭킹 (ranking.js) — brick-blast · 한 판 점수
+    try {
+      if (window.PlayRanking && st.score > 0) {
+        PlayRanking.result('brick-blast', st.score, { into: document.querySelector('#resultOverlay .result-card') });
+      }
+    } catch (e) { /* 랭킹 실패는 게임을 막지 않는다 */ }
   }
 
   function fallbackCopy(txt) {

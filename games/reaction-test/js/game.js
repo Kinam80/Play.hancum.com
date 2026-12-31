@@ -410,6 +410,13 @@
     renderResult(res);
     resultOverlay.hidden = false;
     AudioFX.finish();
+
+    // 🏆 랭킹 (ranking.js) — reaction-test · 평균 반응속도 ms (빠를수록 좋다)
+    try {
+      if (window.PlayRanking && res.avg != null && isFinite(res.avg) && res.avg > 0) {
+        PlayRanking.result('reaction-test', Math.round(res.avg), { into: document.querySelector('#resultOverlay .result-card') });
+      }
+    } catch (e) { /* 랭킹 실패는 게임을 막지 않는다 */ }
   }
 
   function renderResult(res) {

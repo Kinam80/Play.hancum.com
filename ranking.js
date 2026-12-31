@@ -8,8 +8,8 @@
      GET  /health                         상태 확인
 
    붙이는 법 (모든 게임 공통, 두 줄 + 버튼 하나)
-     1) <link rel="stylesheet" href="../../ranking.css?v=20261230r1">
-     2) <script src="../../ranking.js?v=20261230r1" data-game="<slug>" defer></script>
+     1) <link rel="stylesheet" href="../../ranking.css?v=20270101r1">
+     2) <script src="../../ranking.js?v=20270101r1" data-game="<slug>" defer></script>
      3) 머리말에 <button type="button" class="pr-btn" data-pr-open>…🏆 랭킹…</button>
 
    게임 결과가 나오면 한 줄:
@@ -32,6 +32,10 @@
                 서버는 높은 점수부터 정렬하므로 점수로 뒤집어 올린다.
                 score = Math.max(1, 100000000 - Math.round(seconds))
                 보여 줄 때는 다시 MM:SS 로 되돌린다.
+     · tries  : 정답까지 걸린 시도 수 — 적을수록 좋다(한글 워들).
+                score = Math.max(1, 1000 - 시도수) · 보여 줄 때는 'N번'
+     · ms     : 평균 반응속도(밀리초) — 빠를수록 좋다(반응속도 테스트).
+                score = Math.max(1, 1000000 - ms) · 보여 줄 때는 'Nms'
 
    · 게임 플레이는 절대 막지 않는다 — 서버가 안 되면 내 기기 최고 기록만 보여 준다.
    · 닉네임은 localStorage['playRankingName'] 에 기억한다(최대 16자, 자유).
@@ -42,6 +46,8 @@
 
   var API = 'https://api.hancum.com/api/arcade';
   var TIME_BASE = 100000000;
+  var TRIES_BASE = 1000;
+  var MS_BASE = 1000000;
   var LIMIT = 10;
   var MAX_NAME = 16;
   var LS_NAME = 'playRankingName';
@@ -51,7 +57,7 @@
   var DUP_RETRY_MS = 5600;               // 서버 5초 중복 방지 뒤 한 번 더 조용히
   var DUP_RETRY_MAX = 2;
 
-  /* ------------------------------------------------------------ 20종 목록 */
+  /* ------------------------------------------------------------ 27종 목록 */
   var GAMES = [
     { slug: 'cross-stitch', id: 'play-cross-stitch', emoji: '🧵', title: '숫자 십자수', short: '십자수', metric: '완성한 도안 수', kind: 'count', unit: '도안', href: '/games/cross-stitch/' },
     { slug: 'gem-stitch', id: 'play-gem-stitch', emoji: '💎', title: '보석 십자수', short: '보석', metric: '완성한 도안 수', kind: 'count', unit: '도안', href: '/games/gem-stitch/' },
@@ -72,7 +78,14 @@
     { slug: 'sudoku', id: 'play-sudoku', emoji: '🧩', title: '스도쿠', short: '스도쿠', metric: '최단 완성 시간', kind: 'time', unit: '', href: '/games/sudoku/' },
     { slug: 'minesweeper', id: 'play-minesweeper', emoji: '💣', title: '지뢰찾기', short: '지뢰', metric: '최단 완성 시간', kind: 'time', unit: '', href: '/games/minesweeper/' },
     { slug: 'mahjong-solitaire', id: 'play-mahjong-solitaire', emoji: '🀄', title: '1인 마작 짝맞추기', short: '마작', metric: '최고 점수', kind: 'score', unit: '점', href: '/games/mahjong-solitaire/' },
-    { slug: 'color-stroop', id: 'play-color-stroop', emoji: '🧠', title: '색깔·글자 엇박자', short: '엇박자', metric: '최고 점수', kind: 'score', unit: '점', href: '/games/color-stroop/' }
+    { slug: 'color-stroop', id: 'play-color-stroop', emoji: '🧠', title: '색깔·글자 엇박자', short: '엇박자', metric: '최고 점수', kind: 'score', unit: '점', href: '/games/color-stroop/' },
+    { slug: 'jegi', id: 'play-jegi', emoji: '🎫', title: '골목 제기왕', short: '제기', metric: '한 판 최고 점수', kind: 'score', unit: '점', href: '/games/jegi/' },
+    { slug: 'game-2048', id: 'play-game-2048', emoji: '🔢', title: '2048', short: '2048', metric: '한 판 최고 점수', kind: 'score', unit: '점', href: '/games/game-2048/' },
+    { slug: 'k-wordle', id: 'play-k-wordle', emoji: '🔤', title: '한글 워들', short: '워들', metric: '정답까지 걸린 시도', kind: 'tries', unit: '', href: '/games/k-wordle/' },
+    { slug: 'chosung-quiz', id: 'play-chosung-quiz', emoji: '📚', title: '초성퀴즈', short: '초성', metric: '한 판 최고 점수', kind: 'score', unit: '점', href: '/games/chosung-quiz/' },
+    { slug: 'reaction-test', id: 'play-reaction-test', emoji: '⚡', title: '반응속도 테스트', short: '반응속도', metric: '평균 반응속도', kind: 'ms', unit: '', href: '/games/reaction-test/' },
+    { slug: 'number-baseball', id: 'play-number-baseball', emoji: '⚾', title: '숫자 야구', short: '숫자야구', metric: '정답을 맞힌 판 수', kind: 'count', unit: '판', href: '/games/number-baseball/' },
+    { slug: 'brick-blast', id: 'play-brick-blast', emoji: '🧱', title: '벽돌깨기', short: '벽돌', metric: '한 판 최고 점수', kind: 'score', unit: '점', href: '/games/brick-blast/' }
   ];
   var BY_SLUG = {};
   for (var gi = 0; gi < GAMES.length; gi++) BY_SLUG[GAMES[gi].slug] = GAMES[gi];
@@ -131,6 +144,14 @@
       var sec = Math.max(0, Math.round(n));
       return Math.max(1, TIME_BASE - sec);
     }
+    if (g.kind === 'tries') {
+      var tr = Math.max(1, Math.round(n));
+      return Math.max(1, TRIES_BASE - tr);
+    }
+    if (g.kind === 'ms') {
+      var ms = Math.max(1, Math.round(n));
+      return Math.max(1, MS_BASE - ms);
+    }
     n = Math.round(n);
     if (n < 0) n = 0;
     if (n > 1000000000) n = 1000000000;
@@ -138,8 +159,10 @@
   }
   /* 서버 점수 → 게임 원래 값 (시간 게임이면 걸린 초) */
   function rawFromScore(g, score) {
-    if (g.kind !== 'time') return score;
-    return TIME_BASE - score;
+    if (g.kind === 'time') return TIME_BASE - score;
+    if (g.kind === 'tries') return TRIES_BASE - score;
+    if (g.kind === 'ms') return MS_BASE - score;
+    return score;
   }
   /* 사람이 읽는 기록 문구 */
   function fmtVal(g, score) {
@@ -149,6 +172,16 @@
       var sec = TIME_BASE - v;
       if (sec < 0) sec = 0;
       return mmss(sec);
+    }
+    if (g.kind === 'tries') {
+      var tr = TRIES_BASE - v;
+      if (tr < 0) tr = 0;
+      return tr + '번';
+    }
+    if (g.kind === 'ms') {
+      var ms = MS_BASE - v;
+      if (ms < 0) ms = 0;
+      return fmtNum(ms) + 'ms';
     }
     return (g.prefix || '') + fmtNum(v) + (g.unit || '');
   }
@@ -509,6 +542,8 @@
     var txt = g.metric;
     if (!state.loading && !state.error && state.total > 0) txt += ' · 참가자 ' + fmtNum(state.total) + '명';
     if (g.kind === 'time') txt += ' · 짧을수록 좋아요';
+    else if (g.kind === 'tries') txt += ' · 적을수록 좋아요';
+    else if (g.kind === 'ms') txt += ' · 빠를수록 좋아요';
     $('#prMetric', m).textContent = txt;
   }
 
@@ -913,6 +948,7 @@
     var score = scoreFromRaw(g, raw);
     if (!(score > 0)) return null;                       // 0점은 올리지 않는다
     if (g.kind === 'time' && !(Number(raw) >= 0)) return null;
+    if ((g.kind === 'tries' || g.kind === 'ms') && !(Number(raw) > 0)) return null;
     state.pending = { slug: slug, raw: raw, score: score, at: Date.now() };
     state.msg = { text: '', kind: '' };          // 새 판 결과 — 지난 안내는 지운다
     if (state.editing) state.editing = false;

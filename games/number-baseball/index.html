@@ -7,12 +7,24 @@
 <meta name="color-scheme" content="light only">
 <meta name="supported-color-schemes" content="light">
 <meta name="theme-color" content="#f4f1e8">
-<meta name="robots" content="noindex, nofollow">
+<meta name="robots" content="index, follow">
 <title>숫자 야구 — 0~9 중복 없는 비밀 숫자를 추리! · 4가지 모드 | Play.hancum</title>
 <meta name="description" content="0~9 중복 없는 비밀 숫자를 스트라이크·볼 힌트로 추리하는 숫자 야구. 3자리(9회)·4자리(10회)·오늘의 숫자(날짜 고정)·타임어택 120초 4가지 모드, 숫자 메모(○✕●), 남은 후보 수 자동 표시, 전광판 기록과 이모지 공유까지.">
+<link rel="canonical" href="https://play.hancum.com/games/number-baseball/">
+<meta property="og:title" content="숫자 야구 — 0~9 중복 없는 비밀 숫자를 추리! · 4가지 모드">
+<meta property="og:description" content="0~9 중복 없는 비밀 숫자를 스트라이크·볼 힌트로 추리하는 숫자 야구. 3자리(9회)·4자리(10회)·오늘의 숫자(날짜 고정)·타임어택 120초 4가지 모드, 숫자 메모(○✕●), 남은 후보 수 자동 표시, 전광판 기록과 이모지 공유까지.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://play.hancum.com/games/number-baseball/">
+<meta property="og:site_name" content="Play.hancum">
+<meta property="og:locale" content="ko_KR">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="숫자 야구 — 0~9 중복 없는 비밀 숫자를 추리! · 4가지 모드">
+<meta name="twitter:description" content="0~9 중복 없는 비밀 숫자를 스트라이크·볼 힌트로 추리하는 숫자 야구. 3자리(9회)·4자리(10회)·오늘의 숫자(날짜 고정)·타임어택 120초 4가지 모드, 숫자 메모(○✕●), 남은 후보 수 자동 표시, 전광판 기록과 이모지 공유까지.">
+<meta name="twitter:url" content="https://play.hancum.com/games/number-baseball/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%231d3a2f'/%3E%3Ccircle cx='50' cy='50' r='30' fill='%23fffaf0'/%3E%3Cpath d='M28 30c10 12 10 28 0 40M72 30c-10 12-10 28 0 40' fill='none' stroke='%23d8392b' stroke-width='4'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="styles.css?v=20261231a">
+<link rel="stylesheet" href="styles.css?v=20270101a">
 <link rel="stylesheet" href="../../exit.css?v=20261225c">
+<link rel="stylesheet" href="../../ranking.css?v=20270101r1">
 </head>
 <body>
 
@@ -26,7 +38,7 @@
         <span class="pe-full">전체 게임</span><span class="pe-short">전체</span>
       </a>
       <div class="top-right">
-        <span class="sample-pill">샘플 체험판</span>
+        <button type="button" class="pr-btn" data-pr-open aria-label="랭킹 보기" title="랭킹 · 명예의 전당"><span class="pr-btn-ico" aria-hidden="true">🏆</span><span class="pr-btn-label">랭킹</span></button>
         <button class="mute-btn" id="btnMuteHome" type="button" aria-label="소리 켜기/끄기" aria-pressed="true" title="소리">🔊</button>
       </div>
     </div>
@@ -84,7 +96,7 @@
         <span class="pe-full">전체 게임</span><span class="pe-short">전체</span>
       </a>
       <div class="top-right">
-        <span class="sample-pill">샘플 체험판</span>
+        <button type="button" class="pr-btn" data-pr-open aria-label="랭킹 보기" title="랭킹 · 명예의 전당"><span class="pr-btn-ico" aria-hidden="true">🏆</span><span class="pr-btn-label">랭킹</span></button>
         <span class="mode-pill" id="modePill">3자리</span>
         <button class="mute-btn" id="btnMutePlay" type="button" aria-label="소리 켜기/끄기" aria-pressed="true" title="소리">🔊</button>
       </div>
@@ -151,9 +163,10 @@
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </div>
 
-<script src="js/engine.js?v=20261231a"></script>
-<script src="js/game.js?v=20261231a"></script>
+<script src="js/engine.js?v=20270101a"></script>
+<script src="js/game.js?v=20270101a"></script>
 <script src="../../visits.js?v=20261225d" data-game="number-baseball" defer></script>
+<script src="../../ranking.js?v=20270101r1" data-game="number-baseball" defer></script>
 <script src="https://api.hancum.com/static/hancum-track.js" defer></script>
 </body>
 </html>

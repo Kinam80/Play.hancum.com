@@ -313,5 +313,103 @@ const GAMES = [
     href: './games/color-stroop/',
     cta: '바로 플레이',
     preview: { kind: 'color-stroop' }
+  },
+
+  {
+    id: 'jegi',
+    status: 'live',
+    emoji: '🎫',
+    title: '골목 제기왕',
+    subtitle: 'JEGI KING',
+    desc: '제기가 신발 위로 내려오면 탭! 60초 안에 몇 개를 찰 수 있을까요. 한 판 60초·헐랭이·오늘의 제기 3가지 모드에 PERFECT 판정·콤보 배수·바람, 결과 카드 PNG와 도전장 공유까지. 로그인 없이 바로 즐기는 1버튼 타이밍 아케이드.',
+    categories: ['아케이드'],
+    meta: ['3가지 모드', '60초 제기차기', '도전장 공유'],
+    href: './games/jegi/',
+    cta: '바로 플레이',
+    preview: { kind: 'jegi' }
+  },
+
+  {
+    id: 'game-2048',
+    status: 'live',
+    emoji: '🔢',
+    title: '2048',
+    subtitle: '2048',
+    desc: '따뜻한 크림빛 입체 타일을 밀고 합치는 2048. 클래식 4×4·오늘의 도전·3×3 스피드·5×5 빅보드 4가지 모드, 되돌리기 3회, 자동 저장, 기록 공유까지.',
+    categories: ['퍼즐', '두뇌'],
+    meta: ['4가지 모드', '4×4~5×5', '자동 저장'],
+    href: './games/game-2048/',
+    cta: '바로 플레이',
+    preview: { kind: 'game-2048' }
+  },
+
+  {
+    id: 'k-wordle',
+    status: 'live',
+    emoji: '🔤',
+    title: '한글 워들',
+    subtitle: 'K-WORDLE',
+    desc: '두 글자 한국어 낱말을 자모 6칸으로 풀어 6번의 기회 안에 맞히는 한글 워들. 입력하는 자모가 두 글자 한글로 실시간 조합되고, 오늘의 단어·쉬움(힌트)·연습·어려움 4가지 모드와 색약 고대비까지.',
+    categories: ['퍼즐', '두뇌'],
+    meta: ['자모 6칸', '낱말 274개', '4가지 모드'],
+    href: './games/k-wordle/',
+    cta: '바로 플레이',
+    preview: { kind: 'k-wordle' }
+  },
+
+  {
+    id: 'chosung-quiz',
+    status: 'live',
+    emoji: '📚',
+    title: '초성퀴즈',
+    subtitle: 'CHOSUNG QUIZ',
+    desc: '초성만 보고 낱말을 맞히는 초성퀴즈. 오늘의 5문제(매일 같은 문제·연속 일수), 쉬움, 30초 보통, 20초 어려움 4가지 모드와 430개가 넘는 한국어 단어, 단계별 힌트까지.',
+    categories: ['두뇌'],
+    meta: ['단어 431개', '4가지 모드', '단계별 힌트'],
+    href: './games/chosung-quiz/',
+    cta: '바로 플레이',
+    preview: { kind: 'chosung-quiz' }
+  },
+
+  {
+    id: 'reaction-test',
+    status: 'live',
+    emoji: '⚡',
+    title: '반응속도 테스트',
+    subtitle: 'REACTION TEST',
+    desc: '초록불이 되는 순간 최대한 빨리 탭하는 반응속도 테스트. 기본 5회·스피드 3회·지구력 10회·신호등 3색 함정 모드, Human Benchmark 평균 284ms 비교, 회차별 막대 그래프와 결과 카드 PNG 저장까지.',
+    categories: ['아케이드'],
+    meta: ['4가지 모드', 'ms 측정', '결과 카드 PNG'],
+    href: './games/reaction-test/',
+    cta: '바로 플레이',
+    preview: { kind: 'reaction-test' }
+  },
+
+  {
+    id: 'number-baseball',
+    status: 'live',
+    emoji: '⚾',
+    title: '숫자 야구',
+    subtitle: 'NUMBER BASEBALL',
+    desc: '0~9 중복 없는 비밀 숫자를 스트라이크·볼 힌트로 추리하는 숫자 야구. 3자리(9회)·4자리(10회)·오늘의 숫자(날짜 고정)·타임어택 120초 4가지 모드, 숫자 메모(○✕●), 남은 후보 수 자동 표시, 전광판 기록과 이모지 공유까지.',
+    categories: ['두뇌', '퍼즐'],
+    meta: ['4가지 모드', '숫자 메모', '남은 후보 수'],
+    href: './games/number-baseball/',
+    cta: '바로 플레이',
+    preview: { kind: 'number-baseball' }
+  },
+
+  {
+    id: 'brick-blast',
+    status: 'live',
+    emoji: '🧱',
+    title: '벽돌깨기',
+    subtitle: 'BRICK BLAST',
+    desc: '+3 ×3 캡슐로 공을 불려 터뜨리는 도파민형 벽돌깨기. 쉬움·보통(터널·배수 벽)·하드(다중 HP·움직이는 벽)·무한 챌린지(보스 벽) 4가지 코스, 파이어볼·넓은 패들·하단 방패·폭탄 파워업, 콤보 ×12, 점선 조준 가이드까지.',
+    categories: ['아케이드'],
+    meta: ['4가지 코스', '공 최대 120개', '콤보 ×12'],
+    href: './games/brick-blast/',
+    cta: '바로 플레이',
+    preview: { kind: 'brick-blast' }
   }
 ];

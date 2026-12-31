@@ -7,12 +7,24 @@
 <meta name="color-scheme" content="light only">
 <meta name="supported-color-schemes" content="light">
 <meta name="theme-color" content="#f7efe0">
-<meta name="robots" content="noindex, nofollow">
+<meta name="robots" content="index, follow">
 <title>2048 — 합쳐서 2048! · 4가지 모드 | Play.hancum</title>
 <meta name="description" content="따뜻한 크림빛 입체 타일을 밀고 합치는 2048. 클래식 4×4·오늘의 도전·3×3 스피드·5×5 빅보드 4가지 모드, 되돌리기, 자동 저장, 기록 공유까지.">
+<link rel="canonical" href="https://play.hancum.com/games/game-2048/">
+<meta property="og:title" content="2048 — 합쳐서 2048! · 4가지 모드">
+<meta property="og:description" content="따뜻한 크림빛 입체 타일을 밀고 합치는 2048. 클래식 4×4·오늘의 도전·3×3 스피드·5×5 빅보드 4가지 모드, 되돌리기, 자동 저장, 기록 공유까지.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://play.hancum.com/games/game-2048/">
+<meta property="og:site_name" content="Play.hancum">
+<meta property="og:locale" content="ko_KR">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="2048 — 합쳐서 2048! · 4가지 모드">
+<meta name="twitter:description" content="따뜻한 크림빛 입체 타일을 밀고 합치는 2048. 클래식 4×4·오늘의 도전·3×3 스피드·5×5 빅보드 4가지 모드, 되돌리기, 자동 저장, 기록 공유까지.">
+<meta name="twitter:url" content="https://play.hancum.com/games/game-2048/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23f7efe0'/%3E%3Crect x='10' y='10' width='38' height='38' rx='9' fill='%23f2dfb8'/%3E%3Crect x='52' y='10' width='38' height='38' rx='9' fill='%23f6b88a'/%3E%3Crect x='10' y='52' width='38' height='38' rx='9' fill='%23ef7f62'/%3E%3Crect x='52' y='52' width='38' height='38' rx='9' fill='%23e3a52c'/%3E%3Ctext x='29' y='37' font-size='20' font-weight='800' fill='%237b6548' text-anchor='middle' font-family='sans-serif'%3E2%3C/text%3E%3Ctext x='71' y='37' font-size='20' font-weight='800' fill='%236b3410' text-anchor='middle' font-family='sans-serif'%3E8%3C/text%3E%3Ctext x='29' y='79' font-size='20' font-weight='800' fill='%23fff' text-anchor='middle' font-family='sans-serif'%3E32%3C/text%3E%3Ctext x='71' y='79' font-size='18' font-weight='800' fill='%2354380c' text-anchor='middle' font-family='sans-serif'%3E512%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="styles.css?v=20261229a">
+<link rel="stylesheet" href="styles.css?v=20270101a">
 <link rel="stylesheet" href="../../exit.css?v=20261225c">
+<link rel="stylesheet" href="../../ranking.css?v=20270101r1">
 </head>
 <body>
 
@@ -26,7 +38,7 @@
         <span class="pe-full">전체 게임</span><span class="pe-short">전체</span>
       </a>
       <div class="top-right">
-        <span class="sample-pill">샘플 체험판</span>
+        <button type="button" class="pr-btn" data-pr-open aria-label="랭킹 보기" title="랭킹 · 명예의 전당"><span class="pr-btn-ico" aria-hidden="true">🏆</span><span class="pr-btn-label">랭킹</span></button>
         <button class="mute-btn" id="btnMuteHome" type="button" aria-label="소리 켜기/끄기" aria-pressed="true" title="소리">🔊</button>
       </div>
     </div>
@@ -86,7 +98,7 @@
         <span class="pe-full">전체 게임</span><span class="pe-short">전체</span>
       </a>
       <div class="top-right">
-        <span class="sample-pill">샘플 체험판</span>
+        <button type="button" class="pr-btn" data-pr-open aria-label="랭킹 보기" title="랭킹 · 명예의 전당"><span class="pr-btn-ico" aria-hidden="true">🏆</span><span class="pr-btn-label">랭킹</span></button>
         <span class="mode-pill" id="modePill">클래식 4×4</span>
       </div>
     </div>
@@ -169,9 +181,10 @@
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </div>
 
-<script src="js/engine.js?v=20261229a"></script>
-<script src="js/game.js?v=20261229a"></script>
+<script src="js/engine.js?v=20270101a"></script>
+<script src="js/game.js?v=20270101a"></script>
 <script src="../../visits.js?v=20261225d" data-game="2048" defer></script>
+<script src="../../ranking.js?v=20270101r1" data-game="game-2048" defer></script>
 <script src="https://api.hancum.com/static/hancum-track.js" defer></script>
 </body>
 </html>

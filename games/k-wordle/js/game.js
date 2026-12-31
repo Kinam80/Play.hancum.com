@@ -479,6 +479,13 @@
     els.btnRetry.hidden = state.mode === 'daily';
     showOverlay('resultOverlay');
     updateHud();
+
+    // 🏆 랭킹 (ranking.js) — k-wordle · 정답까지 걸린 시도 (적을수록 좋다)
+    try {
+      if (window.PlayRanking && state.won && tries > 0) {
+        PlayRanking.result('k-wordle', tries, { into: document.querySelector('#resultOverlay .result-card') });
+      }
+    } catch (e) { /* 랭킹 실패는 게임을 막지 않는다 */ }
   }
 
   function copyFallback(txt) {
