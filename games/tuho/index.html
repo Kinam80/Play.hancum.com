@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!-- 다크 모드 · 삼성 인터넷 자동/강제 다크 반전 방지: 이 화면의 색을 브라우저가 임의로 뒤집지 않게 고정 -->
+<meta name="color-scheme" content="light only">
+<meta name="supported-color-schemes" content="light">
+<meta name="theme-color" content="#f6efdd">
+<meta name="robots" content="index, follow">
+<title>한 발 투호 — 화살 열 발, 항아리에 쏙 | Play.hancum</title>
+<meta name="description" content="화살을 뒤로 당겼다 놓아 세 항아리에 넣는 10발 승부. 가까움 1점·가운데 2점·먼 항아리 3점, 귀에 걸리면 보너스! 로그인 없이 바로 한 판.">
+<link rel="canonical" href="https://play.hancum.com/games/tuho/">
+<meta property="og:title" content="한 발 투호 — 화살 열 발, 항아리에 쏙 | Play.hancum">
+<meta property="og:description" content="화살을 뒤로 당겼다 놓아 세 항아리에 넣는 10발 승부. 가까움 1점·가운데 2점·먼 항아리 3점, 귀에 걸리면 보너스! 로그인 없이 바로 한 판.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://play.hancum.com/games/tuho/">
+<meta property="og:site_name" content="Play.hancum">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:image" content="https://play.hancum.com/games/tuho/assets/og-tuho.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="한 발 투호 — 화살 열 발, 항아리에 쏙">
+<meta name="twitter:description" content="화살을 뒤로 당겼다 놓아 세 항아리에 넣는 10발 승부 · 로그인 없이 바로 한 판.">
+<meta name="twitter:image" content="https://play.hancum.com/games/tuho/assets/og-tuho.png">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css?v=20270101a">
+<link rel="stylesheet" href="../../exit.css?v=20261225c">
+<link rel="stylesheet" href="../../ranking.css?v=20270101r1">
+</head>
+<body>
+
+<div class="app" id="app" data-screen="home">
+
+  <!-- ===================== 홈 화면 ===================== -->
+  <section class="screen home" id="screenHome">
+    <div class="portal-bar">
+      <a class="portal-exit is-compact" data-tone="cream" href="../../" aria-label="Play.hancum 전체 게임으로" title="전체 게임으로">
+        <svg class="pe-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
+        <span class="pe-full">전체 게임</span><span class="pe-short">전체</span>
+      </a>
+      <div class="top-right">
+        <button type="button" class="pr-btn" data-pr-open aria-label="랭킹 보기" title="랭킹 · 명예의 전당"><span class="pr-btn-ico" aria-hidden="true">🏆</span><span class="pr-btn-label">랭킹</span></button>
+        <button class="icon-btn mute-btn" id="btnMuteHome" type="button" aria-label="소리 켜기/끄기" aria-pressed="true" title="소리">🔊</button>
+        <span class="ver-badge">v1.0</span>
+      </div>
+    </div>
+
+    <header class="home-head">
+      <div class="home-emblem" aria-hidden="true">
+        <svg viewBox="0 0 140 56" class="he-svg">
+          <path d="M14 50 Q44 8 86 20" fill="none" stroke="#2F6B4F" stroke-width="3" stroke-dasharray="2 7" stroke-linecap="round"/>
+          <g transform="translate(104 30)">
+            <path d="M-18 -2 Q-14 12 -18 22 L18 22 Q14 12 18 -2 Z" fill="#8A4E2B" stroke="#2A2118" stroke-width="3" stroke-linejoin="round"/>
+            <ellipse cx="0" cy="-2" rx="18" ry="5.5" fill="#C98A4B" stroke="#2A2118" stroke-width="3"/>
+            <ellipse cx="0" cy="-2" rx="12.5" ry="3" fill="#2A1810"/>
+            <circle cx="0" cy="12" r="3.2" fill="#FFF8E6" stroke="#2A2118" stroke-width="1.5"/>
+            <circle cx="-21" cy="2" r="6" fill="none" stroke="#C98A4B" stroke-width="3.4"/>
+            <circle cx="21" cy="2" r="6" fill="none" stroke="#C98A4B" stroke-width="3.4"/>
+          </g>
+          <g transform="translate(30 46) rotate(-38)">
+            <path d="M0 0 L64 0" stroke="#2A2118" stroke-width="5.5" stroke-linecap="round"/>
+            <path d="M60 -4 L72 0 L60 4 Z" fill="#E2A93B" stroke="#2A2118" stroke-width="1.6" stroke-linejoin="round"/>
+            <path d="M2 0 L10 -7 M2 0 L10 7 M9 0 L17 -7 M9 0 L17 7" stroke="#D2452F" stroke-width="3.6" stroke-linecap="round"/>
+            <path d="M6 0 L14 -6 M6 0 L14 6" stroke="#2F6B4F" stroke-width="2.6" stroke-linecap="round"/>
+          </g>
+        </svg>
+      </div>
+      <h1 class="home-logo">한 발 투호</h1>
+      <p class="home-sub">투호 한 판 · <b>화살 열 발</b></p>
+      <div class="streak-badge" id="streakBadge" hidden></div>
+    </header>
+
+    <div class="incoming-banner" id="incomingBanner" hidden>
+      <span class="ib-text" id="incomingText"></span>
+      <button class="ib-btn" id="btnIncomingGo" type="button">던져보기</button>
+    </div>
+
+    <div class="mode-grid" role="group" aria-label="모드 선택">
+      <button class="mode-card" id="modeBasic" data-mode="basic" type="button">
+        <span class="mc-top"><span class="mc-ico" aria-hidden="true">🏹</span><span class="mc-name">한 판</span></span>
+        <small>10발 · 자유 바람</small>
+        <span class="mc-best" id="bestBasic">최고 —</span>
+      </button>
+      <button class="mode-card" id="modeDaily" data-mode="daily" type="button">
+        <span class="mc-top"><span class="mc-ico" aria-hidden="true">📅</span><span class="mc-name">오늘의 투호</span></span>
+        <small><span id="dailyDate"></span> · 모두 같은 바람</small>
+        <span class="mc-best" id="bestDaily">오늘 최고 —</span>
+      </button>
+      <button class="mode-card" id="modeWind" data-mode="windday" type="button">
+        <span class="mc-top"><span class="mc-ico" aria-hidden="true">🌪</span><span class="mc-name">바람의 날</span></span>
+        <small>3발 · 강풍 ±3단계</small>
+        <span class="mc-best" id="bestWind">최고 —</span>
+      </button>
+      <button class="mode-card" id="modePractice" data-mode="practice" type="button">
+        <span class="mc-top"><span class="mc-ico" aria-hidden="true">🌿</span><span class="mc-name">연습 무풍</span></span>
+        <small>10발 · 바람 없음</small>
+        <span class="mc-best" id="bestPractice">최고 —</span>
+      </button>
+    </div>
+
+    <button class="cta-btn" id="btnHomeChallenge" type="button">🎫 친구에게 도전장 보내기</button>
+
+    <div class="rank-preview">
+      <div class="rp-head">이 브라우저 기록 <span class="rp-note">(로컬)</span></div>
+      <ol class="rp-list" id="homeRankList"></ol>
+    </div>
+
+    <label class="nick-row">내 이름(선택)
+      <input class="nick-input" id="nickInput" type="text" maxlength="8" autocomplete="off" spellcheck="false" placeholder="최대 8자">
+    </label>
+    <p class="foot-note">이 기록은 이 기기에만 · 이름은 공유에만</p>
+
+    <div class="ad-wrap" id="adHomeWrap">
+      <div class="ad-label" aria-hidden="true">광고</div>
+      <div class="ad-slot" id="ad-home-bottom" role="complementary" aria-label="광고"></div>
+    </div>
+  </section>
+
+  <!-- ===================== 플레이 화면 ===================== -->
+  <section class="screen play" id="screenPlay" hidden>
+    <canvas id="gameCanvas" width="390" height="844" role="img" aria-label="한 발 투호 플레이 화면 — 화살을 누르고 뒤로 당겼다 놓으세요"></canvas>
+
+    <div class="hud" id="hud">
+      <div class="hud-row1">
+        <div class="hud-score">점수 <b id="hudScore">0</b></div>
+        <div class="hud-arrows"><span id="hudArrows">화살 1/10</span><span class="hud-pips" id="hudPips" aria-hidden="true"></span></div>
+        <div class="hud-wind" id="hudWind">바람 무풍</div>
+      </div>
+      <div class="hud-row2">
+        <div class="hud-streak" id="hudStreak">연속 0</div>
+        <div class="hud-target" id="hudTarget" hidden>목표 0</div>
+        <button class="icon-btn mute-btn hud-mute" id="btnMutePlay" type="button" aria-label="소리 켜기/끄기" aria-pressed="true" title="소리">🔊</button>
+      </div>
+    </div>
+
+    <div class="countdown" id="countdownOverlay" hidden><span id="countdownText">3</span></div>
+    <div class="suspended-overlay" id="suspendedOverlay" hidden><div>잠깐 멈춤</div><small>돌아오면 이어서!</small></div>
+    <div class="sr-live" id="ariaLive" aria-live="polite"></div>
+  </section>
+
+  <!-- ===================== 결과 화면 ===================== -->
+  <section class="screen result" id="screenResult" hidden>
+    <div class="portal-bar">
+      <a class="portal-exit is-compact" data-tone="cream" href="../../" aria-label="Play.hancum 전체 게임으로" title="전체 게임으로">
+        <svg class="pe-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
+        <span class="pe-full">전체 게임</span><span class="pe-short">전체</span>
+      </a>
+      <div class="top-right">
+        <button type="button" class="pr-btn" data-pr-open aria-label="랭킹 보기" title="랭킹 · 명예의 전당"><span class="pr-btn-ico" aria-hidden="true">🏆</span><span class="pr-btn-label">랭킹</span></button>
+        <button class="icon-btn mute-btn" id="btnMuteResult" type="button" aria-label="소리 켜기/끄기" aria-pressed="true" title="소리">🔊</button>
+      </div>
+    </div>
+
+    <div class="res-body">
+      <div class="res-topline">
+        <span class="res-badge" id="resBadge" hidden>🎉 새 최고!</span>
+        <span class="res-mode" id="resMode"></span>
+      </div>
+      <div class="res-compare" id="resCompare" hidden></div>
+      <div class="res-stamp"><span class="res-stamp-in" id="resGrade">투호 입문</span></div>
+      <div class="res-score"><b id="resScore">0</b><span>점</span></div>
+      <div class="res-summary" id="resSummary">투호 10발 0점 · 명중 0/10</div>
+      <div class="res-stats" id="resStats"></div>
+      <p class="res-meme" id="resMeme"></p>
+
+      <div class="res-grid">
+        <button class="rbtn primary" id="btnShare" type="button">공유하기</button>
+        <button class="rbtn" id="btnSaveCard" type="button">결과 카드 저장</button>
+        <button class="rbtn" id="btnRetry" type="button">다시 하기</button>
+        <button class="rbtn" id="btnMakeChallenge" type="button">도전장 만들기</button>
+      </div>
+      <div class="res-share-caption" id="shareCaption"></div>
+      <button class="home-btn" id="btnResultHome" type="button">홈으로</button>
+
+      <div class="res-rank">
+        <div class="rp-head" id="resRankHead">이 브라우저 기록</div>
+        <ol class="rp-list" id="resRankList"></ol>
+      </div>
+
+      <div class="ad-wrap res-ad" id="adResultWrap">
+        <div class="ad-label" aria-hidden="true">광고</div>
+        <div class="ad-slot" id="ad-result-bottom" role="complementary" aria-label="광고" hidden></div>
+      </div>
+      <p class="res-foot" id="resFootNote">서버 랭킹은 🏆 랭킹 버튼 · 이 기록은 이 기기에만</p>
+    </div>
+  </section>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <div class="modal" id="challengeModal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <h2 id="modalTitle">도전장 링크</h2>
+      <p class="modal-desc" id="challengeDesc"></p>
+      <textarea class="modal-link" id="challengeLink" readonly rows="4" aria-label="도전장 링크"></textarea>
+      <div class="modal-btns">
+        <button class="rbtn primary" id="btnCopyChallenge" type="button">문구·링크 복사</button>
+        <button class="rbtn" id="btnCloseModal" type="button">닫기</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script src="js/storage.js?v=20270101a"></script>
+<script src="js/audio.js?v=20270101a"></script>
+<script src="js/game.js?v=20270101a"></script>
+<script src="js/share.js?v=20270101a"></script>
+<script src="js/main.js?v=20270101a"></script>
+<script src="../../visits.js?v=20261225d" data-game="tuho" defer></script>
+<script src="../../ranking.js?v=20270101r1" data-game="tuho" defer></script>
+<script src="https://api.hancum.com/static/hancum-track.js" defer></script>
+</body>
+</html>

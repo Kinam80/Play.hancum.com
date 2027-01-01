@@ -57,7 +57,7 @@
   var DUP_RETRY_MS = 5600;               // 서버 5초 중복 방지 뒤 한 번 더 조용히
   var DUP_RETRY_MAX = 2;
 
-  /* ------------------------------------------------------------ 27종 목록 */
+  /* ------------------------------------------------------------ 28종 목록 */
   var GAMES = [
     { slug: 'cross-stitch', id: 'play-cross-stitch', emoji: '🧵', title: '숫자 십자수', short: '십자수', metric: '완성한 도안 수', kind: 'count', unit: '도안', href: '/games/cross-stitch/' },
     { slug: 'gem-stitch', id: 'play-gem-stitch', emoji: '💎', title: '보석 십자수', short: '보석', metric: '완성한 도안 수', kind: 'count', unit: '도안', href: '/games/gem-stitch/' },
@@ -85,7 +85,8 @@
     { slug: 'chosung-quiz', id: 'play-chosung-quiz', emoji: '📚', title: '초성퀴즈', short: '초성', metric: '한 판 최고 점수', kind: 'score', unit: '점', href: '/games/chosung-quiz/' },
     { slug: 'reaction-test', id: 'play-reaction-test', emoji: '⚡', title: '반응속도 테스트', short: '반응속도', metric: '평균 반응속도', kind: 'ms', unit: '', href: '/games/reaction-test/' },
     { slug: 'number-baseball', id: 'play-number-baseball', emoji: '⚾', title: '숫자 야구', short: '숫자야구', metric: '정답을 맞힌 판 수', kind: 'count', unit: '판', href: '/games/number-baseball/' },
-    { slug: 'brick-blast', id: 'play-brick-blast', emoji: '🧱', title: '벽돌깨기', short: '벽돌', metric: '한 판 최고 점수', kind: 'score', unit: '점', href: '/games/brick-blast/' }
+    { slug: 'brick-blast', id: 'play-brick-blast', emoji: '🧱', title: '벽돌깨기', short: '벽돌', metric: '한 판 최고 점수', kind: 'score', unit: '점', href: '/games/brick-blast/' },
+    { slug: 'tuho', id: 'play-tuho', emoji: '🏹', title: '한 발 투호', short: '투호', metric: '한 판 최고 점수', kind: 'score', unit: '점', href: '/games/tuho/' }
   ];
   var BY_SLUG = {};
   for (var gi = 0; gi < GAMES.length; gi++) BY_SLUG[GAMES[gi].slug] = GAMES[gi];

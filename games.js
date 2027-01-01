@@ -411,5 +411,19 @@ const GAMES = [
     href: './games/brick-blast/',
     cta: '바로 플레이',
     preview: { kind: 'brick-blast' }
+  },
+
+  {
+    id: 'tuho',
+    status: 'live',
+    emoji: '🏹',
+    title: '한 발 투호',
+    subtitle: 'TUHO',
+    desc: '화살을 뒤로 당겼다 놓아 세 항아리에 넣는 전통놀이 투호. 가까움 1점·가운데 2점·먼 항아리 3점, 먼 항아리 귀 고리에 걸리면 8점! 열 발의 승부와 연속 보너스, 바람을 읽는 재미까지 — 한 판·오늘의 투호·바람의 날·연습 무풍 4가지 모드, 결과 카드 PNG와 도전장 공유.',
+    categories: ['아케이드'],
+    meta: ['4가지 모드', '10발 투호', '귀 고리 8점'],
+    href: './games/tuho/',
+    cta: '바로 플레이',
+    preview: { kind: 'tuho' }
   }
 ];

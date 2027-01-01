@@ -3716,6 +3716,88 @@
     ctx.restore();
   }
 
+  /* 🏹 한 발 투호 — 한지 마당 위 세 항아리(1·2·3점)와 궤적·화살 */
+  function paintTuhoThumb(canvas) {
+    var g = thumbCtx(canvas);
+    if (!g) return;
+    var ctx = g.ctx, W = g.W, H = g.H, TAU = Math.PI * 2;
+    var bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#fbf4e2'); bg.addColorStop(0.55, '#f1e3c6'); bg.addColorStop(1, '#d8c39c');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    // 담장 띠
+    ctx.fillStyle = 'rgba(47,107,79,.16)'; ctx.fillRect(0, H * 0.40, W, H * 0.035);
+    ctx.fillStyle = 'rgba(46,33,24,.22)'; ctx.fillRect(0, H * 0.435, W, Math.max(1, W * 0.012));
+    // 궤적 점선
+    ctx.save();
+    ctx.fillStyle = 'rgba(47,107,79,.85)';
+    for (var i = 0; i < 9; i++) {
+      var t = i / 8;
+      var px = W * (0.10 + t * 0.52);
+      var py = H * (0.86 - Math.sin(t * Math.PI * 0.62) * 0.40 - t * 0.08);
+      ctx.beginPath(); ctx.arc(px, py, Math.max(1.2, W * (i === 8 ? 0.026 : 0.014)), 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+    // 항아리 그리기 (뒤 → 앞)
+    function jar(cx, rimY, k, dots, ears) {
+      var rx = W * 0.088 * k, ry = rx * 0.32, h = rx * 2.5, belly = rx * 1.52, foot = rx * 1.02;
+      ctx.save();
+      ctx.fillStyle = 'rgba(42,33,24,.18)';
+      ctx.beginPath(); ctx.ellipse(cx, rimY + h + W * 0.012, belly, W * 0.022, 0, 0, TAU); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(cx - rx, rimY);
+      ctx.bezierCurveTo(cx - belly * 1.08, rimY + h * 0.4, cx - belly * 0.9, rimY + h * 0.82, cx - foot, rimY + h);
+      ctx.lineTo(cx + foot, rimY + h);
+      ctx.bezierCurveTo(cx + belly * 0.9, rimY + h * 0.82, cx + belly * 1.08, rimY + h * 0.4, cx + rx, rimY);
+      ctx.closePath();
+      var jg = ctx.createLinearGradient(cx - belly, 0, cx + belly, 0);
+      jg.addColorStop(0, '#5c3320'); jg.addColorStop(0.45, '#a6653a'); jg.addColorStop(1, '#4f2a17');
+      ctx.fillStyle = jg; ctx.fill();
+      ctx.lineJoin = 'round'; ctx.strokeStyle = '#2a2118'; ctx.lineWidth = Math.max(1.4, W * 0.024 * k); ctx.stroke();
+      // 점 문양
+      for (var d = 0; d < dots; d++) {
+        var ox = cx + (d - (dots - 1) / 2) * rx * 0.5;
+        ctx.beginPath(); ctx.arc(ox, rimY + h * 0.56, Math.max(1.1, rx * 0.16), 0, TAU);
+        ctx.fillStyle = '#fff8e6'; ctx.fill();
+        ctx.lineWidth = Math.max(0.8, rx * 0.06); ctx.strokeStyle = '#2a2118'; ctx.stroke();
+      }
+      // 입구
+      ctx.beginPath(); ctx.ellipse(cx, rimY, rx * 1.12, ry * 1.22, 0, 0, TAU);
+      ctx.fillStyle = '#c98a4b'; ctx.fill();
+      ctx.lineWidth = Math.max(1, W * 0.016 * k); ctx.strokeStyle = '#2a2118'; ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(cx, rimY, rx * 0.82, ry * 0.82, 0, 0, TAU);
+      ctx.fillStyle = '#2a1810'; ctx.fill();
+      // 귀 고리
+      if (ears) {
+        [-1, 1].forEach(function (sd) {
+          var ex = cx + sd * rx * 1.42, ey = rimY + h * 0.16, ro = rx * 0.52, ri = rx * 0.32;
+          ctx.beginPath(); ctx.arc(ex, ey, ro, 0, TAU); ctx.fillStyle = '#c98a4b'; ctx.fill();
+          ctx.lineWidth = Math.max(1, W * 0.018 * k); ctx.strokeStyle = '#2a2118'; ctx.stroke();
+          ctx.beginPath(); ctx.arc(ex, ey, ri, 0, TAU); ctx.fillStyle = '#2a1810'; ctx.fill();
+        });
+      }
+      ctx.restore();
+    }
+    jar(W * 0.70, H * 0.34, 0.78, 3, true);
+    jar(W * 0.47, H * 0.50, 0.96, 2, false);
+    jar(W * 0.27, H * 0.64, 1.15, 1, false);
+    // 날아가는 화살
+    ctx.save();
+    ctx.translate(W * 0.80, H * 0.17);
+    ctx.rotate(0.66);
+    ctx.strokeStyle = '#2a2118'; ctx.lineWidth = Math.max(1.8, W * 0.045); ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-W * 0.28, 0); ctx.lineTo(-W * 0.05, 0); ctx.stroke();
+    ctx.strokeStyle = '#e2a93b'; ctx.lineWidth = Math.max(0.8, W * 0.016);
+    ctx.beginPath(); ctx.moveTo(-W * 0.27, 0); ctx.lineTo(-W * 0.06, 0); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-W * 0.04, 0); ctx.lineTo(-W * 0.11, -W * 0.045); ctx.lineTo(-W * 0.11, W * 0.045); ctx.closePath();
+    ctx.fillStyle = '#c98a4b'; ctx.fill(); ctx.strokeStyle = '#2a2118'; ctx.lineWidth = Math.max(0.8, W * 0.014); ctx.lineJoin = 'round'; ctx.stroke();
+    [[0, '#D2452F'], [W * 0.05, '#2F6B4F'], [W * 0.10, '#E2A93B']].forEach(function (f) {
+      ctx.strokeStyle = f[1]; ctx.lineWidth = Math.max(1.6, W * 0.032); ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-W * 0.27 + f[0], 0); ctx.lineTo(-W * 0.33 + f[0], -W * 0.075); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-W * 0.27 + f[0], 0); ctx.lineTo(-W * 0.33 + f[0], W * 0.075); ctx.stroke();
+    });
+    ctx.restore();
+  }
+
   function tileBadge(game, p) {
     return (game.preview && game.preview.kind === 'runebreak') ? runeBadge()
       : (game.preview && game.preview.kind === 'merge-kingdom') ? mergeBadge()
@@ -3967,6 +4049,7 @@
       else if (item.game.preview && item.game.preview.kind === 'reaction-test') paintReactionThumb(item.canvas);
       else if (item.game.preview && item.game.preview.kind === 'number-baseball') paintNumberBaseballThumb(item.canvas);
       else if (item.game.preview && item.game.preview.kind === 'brick-blast') paintBrickBlastThumb(item.canvas);
+      else if (item.game.preview && item.game.preview.kind === 'tuho') paintTuhoThumb(item.canvas);
       else paintStitchThumb(item.canvas, item.game.preview, animate);
     } else {
       paintSoonThumb(item.canvas);
