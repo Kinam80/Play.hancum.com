@@ -1011,6 +1011,8 @@
     }
 
     fillHomeRank();
+    // 도전장 보내기는 한 판이라도 뽑아 본 뒤에만 보인다 — 첫 방문자에게는 '뽑기 시작'에 집중
+    if (btnHomeChallenge) btnHomeChallenge.hidden = !((st.plays > 0) || !!bB || !!bD);
     if (document.activeElement !== nickInput) nickInput.value = settings.nickname || '';
     syncMuteButtons();
   }

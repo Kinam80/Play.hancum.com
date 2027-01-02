@@ -1,0 +1,148 @@
+/* =====================================================================
+   Play.hancum — 게임 페이지 '다음 게임' 추천 (next-games.css)
+   ---------------------------------------------------------------------
+   · 게임 머리말의 [🏆 랭킹] 버튼 옆에 [🎮 다음 게임] 버튼을 하나 끼워 넣고,
+     누르면 같은 장르 2종 + 인기 1종을 큰 카드 3장으로 보여 줍니다.
+   · 게임 화면(390×844 한 화면, 스크롤 0)을 건드리지 않도록 덮개(고정 레이어)로만 뜹니다.
+   · 모든 게임 페이지 공용 — next-games.js 와 함께 한 쌍입니다.
+   ===================================================================== */
+
+.ng-btn {
+  -webkit-appearance: none; appearance: none;
+  flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  height: 30px; padding: 0 11px 0 8px; border-radius: 99px;
+  border: 1px solid rgba(201, 150, 44, .55);
+  background: linear-gradient(180deg, #fffdf4, #f9ecce);
+  color: #7a5312;
+  font-family: inherit; font-size: 11.5px; font-weight: 850; line-height: 1;
+  letter-spacing: -.2px; white-space: nowrap;
+  cursor: pointer; box-shadow: 0 2px 8px rgba(140, 100, 40, .16);
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  transition: transform .14s ease, box-shadow .16s ease;
+}
+.ng-btn-ico { display: block; font-size: 13px; line-height: 1; }
+.ng-btn-label { display: block; }
+.ng-btn:hover { transform: translateY(-1px); box-shadow: 0 5px 14px rgba(140, 100, 40, .22); }
+.ng-btn:active { transform: scale(.96); }
+.ng-btn:focus-visible { outline: 2px solid #c2453f; outline-offset: 2px; }
+/* 좁은 머리말에서는 글자를 빼고 아이콘만 */
+.ng-btn.is-compact { width: 32px; height: 32px; padding: 0; border-radius: 50%; gap: 0; }
+.ng-btn.is-compact .ng-btn-label { display: none; }
+/* 머리말에 자리가 없을 때(다른 게임이 [data-pr-open] 을 안 쓸 때) — 오른쪽 위에 떠 있는 버튼 */
+.ng-fab {
+  position: fixed; right: 12px; top: calc(env(safe-area-inset-top, 0px) + 56px); z-index: 2147480000;
+  height: 36px; padding: 0 12px; border-radius: 99px;
+  box-shadow: 0 6px 18px rgba(40, 25, 10, .3);
+}
+/* 머리말이 너무 빡빡한 게임(맞고) — 홈 본문 끝에 놓이는 '다음 게임' 블록 */
+.ng-inline { display: flex; justify-content: center; padding: 14px 0 10px; }
+.ng-inline .ng-btn {
+  height: 42px; padding: 0 18px 0 14px; border-radius: 14px; gap: 6px;
+  font-size: 13px; box-shadow: 0 4px 12px rgba(140, 100, 40, .22);
+}
+.ng-inline .ng-btn-ico { font-size: 15px; }
+
+/* ------------------------------- 덮개 ------------------------------- */
+html.ng-lock, html.ng-lock body { overflow: hidden !important; }
+
+.ng-sheet {
+  position: fixed; inset: 0; z-index: 2147480500;
+  display: flex; align-items: flex-end; justify-content: center;
+  color-scheme: light only; -webkit-forced-color-adjust: none; forced-color-adjust: none;
+  font-family: 'Pretendard', 'Pretendard Variable', -apple-system, BlinkMacSystemFont,
+    'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', system-ui, sans-serif;
+  color: #2b2016;
+}
+.ng-sheet[hidden] { display: none !important; }
+.ng-back {
+  position: absolute; inset: 0; background: rgba(24, 17, 10, .58);
+  -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
+}
+.ng-panel {
+  position: relative; width: 100%; max-width: 520px;
+  max-height: 92dvh; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  border-radius: 24px 24px 0 0;
+  background: #fbf6ea;
+  box-shadow: 0 -12px 40px rgba(20, 12, 4, .35);
+  animation: ngUp .24s cubic-bezier(.2, .8, .3, 1) both;
+}
+@keyframes ngUp { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+.ng-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.ng-kicker {
+  margin: 0; display: inline-flex; align-items: center; gap: 6px;
+  font-size: 11px; font-weight: 900; letter-spacing: .06em; color: #c2453f;
+}
+.ng-kicker::before { content: ''; width: 16px; height: 2px; border-radius: 2px; background: currentColor; opacity: .5; }
+.ng-title { margin: 4px 0 0; font-size: 19px; font-weight: 900; letter-spacing: -.04em; line-height: 1.25; color: #2b2016; }
+.ng-close {
+  flex: none; width: 34px; height: 34px; border-radius: 50%;
+  background: #fffdf8; border: 1px solid #e2d4bb; color: #6f5d49;
+  font-size: 15px; font-weight: 800; line-height: 1; cursor: pointer;
+}
+.ng-close:active { transform: scale(.94); }
+
+.ng-list { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; gap: 9px; }
+.ng-card {
+  display: flex; align-items: center; gap: 11px;
+  padding: 10px 11px; border-radius: 18px;
+  background: #fffdf8; border: 1px solid #e7dcc7;
+  box-shadow: 0 4px 12px rgba(90, 68, 48, .08);
+  color: inherit; text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform .16s ease, box-shadow .16s ease;
+}
+.ng-card:active { transform: scale(.985); }
+@media (hover: hover) {
+  .ng-card:hover { box-shadow: 0 8px 18px rgba(90, 68, 48, .14); }
+}
+.ng-thumb {
+  flex: none; width: 58px; height: 58px; border-radius: 16px;
+  display: grid; place-items: center; font-size: 30px; line-height: 1;
+  box-shadow: inset 0 0 0 1px rgba(120, 95, 70, .10);
+}
+.ng-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ng-tag {
+  align-self: flex-start; display: inline-block; padding: 1px 6px; border-radius: 99px;
+  font-size: 9.5px; font-weight: 850; letter-spacing: .02em; line-height: 1.5;
+  background: rgba(63, 124, 70, .12); color: #2e6a3a;
+}
+.ng-tag.is-hot { background: rgba(194, 69, 63, .12); color: #a5352f; }
+.ng-name {
+  font-size: 15.5px; font-weight: 900; letter-spacing: -.03em; line-height: 1.25; color: #2b2016;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.ng-hook {
+  font-size: 11.5px; font-weight: 650; letter-spacing: -.01em; line-height: 1.35; color: #6f5d49;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  word-break: keep-all;
+}
+.ng-go {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  height: 34px; padding: 0 11px; border-radius: 12px;
+  background: linear-gradient(180deg, #d4574f, #b23a34); color: #fff6ec;
+  font-size: 11.5px; font-weight: 850; letter-spacing: -.02em; white-space: nowrap;
+  box-shadow: 0 4px 10px rgba(178, 59, 54, .26);
+}
+.ng-all {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  margin-top: 12px; height: 44px; border-radius: 14px;
+  background: #2b2016; color: #fff6ec; text-decoration: none;
+  font-size: 13.5px; font-weight: 850; letter-spacing: -.02em;
+}
+.ng-all span { opacity: .8; }
+.ng-note { margin: 10px 0 0; text-align: center; font-size: 10.5px; font-weight: 650; color: #9d8b74; }
+
+@media (min-width: 720px) {
+  .ng-sheet { align-items: center; }
+  .ng-panel { border-radius: 24px; padding: 20px 20px 18px; box-shadow: 0 20px 60px rgba(20, 12, 4, .4); }
+  .ng-title { font-size: 22px; }
+  .ng-thumb { width: 66px; height: 66px; font-size: 34px; }
+  .ng-name { font-size: 16.5px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ng-panel { animation: none; }
+  .ng-btn, .ng-card, .ng-close { transition: none; }
+}

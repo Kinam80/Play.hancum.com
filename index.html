@@ -23,7 +23,7 @@
 <!-- 네이버 서치어드바이저 사이트 소유 확인 -->
 <meta name="naver-site-verification" content="674ebb0541891f3a2a007b6c7a7ee712818a76ed" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23c2453f'/%3E%3Cpath d='M38 30 L72 50 L38 70 Z' fill='%23fff6ec'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="portal.css?v=20270101a">
+<link rel="stylesheet" href="portal.css?v=20270102b">
 <link rel="stylesheet" href="invite.css?v=20261220a">
 <link rel="stylesheet" href="ranking.css?v=20270101r1">
 <!-- Google AdSense: 사이트 소유권 확인 + 심사용 로더 (광고 슬롯은 아래 .ad-inner 주석 참고) -->
@@ -47,29 +47,38 @@
       <button type="button" class="pr-btn pr-portal" data-pr-open aria-label="29종 게임 랭킹 · 명예의 전당" title="랭킹 · 명예의 전당">
         <span class="pr-btn-ico" aria-hidden="true">🏆</span><span class="pr-btn-label">랭킹</span>
       </button>
-      <!-- 버전 배지: 배포가 새로 올라오면 이 숫자만 바꾸면 됩니다 -->
-      <span class="ver-badge" id="verBadge" title="지금 열린 화면의 버전 · v2027.01.02-01">
+      <!-- 버전 배지: 평소에는 숨김 — 주소에 ?dev=1 을 붙인 점검 화면에서만 보입니다.
+           배포가 새로 올라오면 이 숫자만 바꾸면 됩니다. -->
+      <span class="ver-badge" id="verBadge" title="지금 열린 화면의 버전 · v2027.01.02-02">
         <span class="ver-dot" aria-hidden="true"></span>
-        <span class="ver-k">ver</span><b>2027.01.02-01</b>
+        <span class="ver-k">ver</span><b>2027.01.02-02</b>
       </span>
-      <button type="button" class="invite-btn is-icon is-mini is-round top-invite" data-invite="portal" data-tone="warm" aria-label="친구에게 초대하기" title="친구에게 초대하기">
-        <span class="invite-ico" aria-hidden="true">💌</span>
-        <span class="invite-label">친구에게 초대하기</span>
-      </button>
     </div>
   </div>
 </header>
 
 <main>
-  <!-- ============================== 1줄 요약 히어로 ============================== -->
-  <section class="hero wrap" aria-labelledby="heroTitle">
-    <div class="hero-main">
-      <h1 class="hero-title" id="heroTitle">로그인 없이, <span class="hl">바로 한 판.</span></h1>
-      <p class="hero-sub">설치·가입 없이 즐기는 무료 웹게임 <span id="heroCount">29</span>종 · 진행 자동 저장</p>
-    </div>
+  <!-- ============================== 오늘의 한 판 (히어로) ==============================
+       첫 화면에서 바로 누를 게임 1종을 큰 카드로 보여 줍니다.
+       어느 게임을 보여 줄지는 portal.js 가 정합니다 — 날짜마다 한 바퀴씩 돌고(games.js FEATURED),
+       카드를 누르면 그 게임으로 바로 들어갑니다. -->
+  <div class="hero-row wrap">
+    <section class="hero" aria-labelledby="heroTitle">
+      <a class="today" id="todayCard" href="./matgo/?utm_source=portal&amp;utm_medium=hero&amp;utm_campaign=today-pick">
+        <span class="today-thumb">
+          <canvas id="todayThumb" role="img" aria-label="오늘의 한 판 미리보기"></canvas>
+        </span>
+        <span class="today-body">
+          <span class="today-eyebrow"><i class="today-dot" aria-hidden="true"></i>오늘의 한 판<b class="today-new" id="todayNew" hidden>NEW</b></span>
+          <h1 class="today-title" id="heroTitle"><span class="sr-only">오늘의 한 판 — </span><span id="todayName">치매예방 한판 맞고</span></h1>
+          <span class="today-hook" id="todayHook">큰 글씨 화투로 AI와 한 판 맞고</span>
+          <span class="today-cta">▶ 바로 플레이</span>
+        </span>
+      </a>
+    </section>
 
     <!-- 방문자 수 (한국 시간 자정에 오늘 방문자가 새로 시작) + 친구에게 초대하기 -->
-    <div class="hero-actions">
+    <div class="hero-foot">
       <p class="visit-pill" id="visitorStats" aria-label="방문자 수">
         <svg class="visit-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.6 19.4v-1.8a3.6 3.6 0 0 0-3.6-3.6H6.6A3.6 3.6 0 0 0 3 17.6v1.8"/><circle cx="9.3" cy="7.6" r="3.3"/><path d="M21 19.4v-1.8a3.6 3.6 0 0 0-2.7-3.5"/><path d="M15.4 4.5a3.3 3.3 0 0 1 0 6.3"/></svg>
         <span class="visit-item"><span class="visit-k">오늘</span><b id="visitToday">—</b><span class="visit-u">명</span></span>
@@ -81,7 +90,7 @@
         <span class="invite-label">친구에게 초대하기</span>
       </button>
     </div>
-  </section>
+  </div>
 
   <!-- ============================== 게임 아이콘 그리드 ============================== -->
   <section class="wrap catalog" id="games" aria-labelledby="catalogTitle">
@@ -158,9 +167,9 @@
   <div class="noscript">게임 카드를 보려면 자바스크립트를 켜 주세요. 게임은 <a href="./games/cross-stitch/">십자수</a> · <a href="./games/gem-stitch/">보석 십자수</a> · <a href="./games/runebreak/">룬브레이크</a> · <a href="./games/merge-kingdom/">머지 킹덤</a> · <a href="./games/water-sort/">컬러 워터 소트</a> · <a href="./games/arrow-puzzle/">화살표 퍼즐</a> · <a href="./games/watermelon/">수박 합치기</a> · <a href="./games/tangle-untie/">꼬인 실 풀기</a> · <a href="./games/car-out/">주차장 탈출</a> · <a href="./games/screw-jam/">나사 풀기</a> · <a href="./matgo/">치매예방 한판 맞고</a> · <a href="./games/bus-404/">404번 막차</a> · <a href="./games/chess/">체스</a> · <a href="./games/janggi/">장기</a> · <a href="./games/omok/">오목</a> · <a href="./games/bunsik-tycoon/">골목 분식 푸드트럭</a> · <a href="./games/sudoku/">스도쿠</a> · <a href="./games/minesweeper/">지뢰찾기</a> · <a href="./games/mahjong-solitaire/">1인 마작 짝맞추기</a> · <a href="./games/color-stroop/">색깔·글자 엇박자</a> · <a href="./games/jegi/">골목 제기왕</a> · <a href="./games/game-2048/">2048</a> · <a href="./games/k-wordle/">한글 워들</a> · <a href="./games/chosung-quiz/">초성퀴즈</a> · <a href="./games/reaction-test/">반응속도 테스트</a> · <a href="./games/number-baseball/">숫자 야구</a> · <a href="./games/brick-blast/">벽돌깨기</a> · <a href="./games/tuho/">한 발 투호</a> · <a href="./games/ppopgi/">문방구 뽑기방</a>에서 바로 즐길 수 있습니다.</div>
 </noscript>
 
-<script src="games.js?v=20270102a" defer></script>
+<script src="games.js?v=20270102b" defer></script>
 <script src="visits.js?v=20261215c" defer></script>
-<script src="portal.js?v=20270102a" defer></script>
+<script src="portal.js?v=20270102b" defer></script>
 <script src="invite.js?v=20261225d" defer></script>
 <script src="ranking.js?v=20270101r1" defer></script>
 <script src="https://api.hancum.com/static/hancum-track.js" defer></script>

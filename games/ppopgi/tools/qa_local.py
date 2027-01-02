@@ -257,8 +257,8 @@ with sync_playwright() as p:
       lang: document.documentElement.lang,
       externalImgs: document.querySelectorAll('img').length,
     })""")
-    check("문방구 뽑기방" in page_info["title"] and "동전 5개, 진열장 5칸" in page_info["title"], "title: 문방구 뽑기방 — 동전 5개, 진열장 5칸 | Play.hancum", page_info["title"])
-    check("집게를 상품 위에 맞추고" in (page_info["desc"] or "") and "150점 만점" in (page_info["desc"] or ""), "description 기획서 문구 포함", page_info["desc"])
+    check(page_info["title"] == "문방구 뽑기방 — 90년대 인형뽑기 게임 (무료) | Play.hancum", "title: 문방구 뽑기방 — 90년대 인형뽑기 게임 (무료) | Play.hancum", page_info["title"])
+    check("인형뽑기 기계를 그대로 옮긴" in (page_info["desc"] or "") and "150점" in (page_info["desc"] or "") and "인형뽑기" in (page_info["desc"] or ""), "description — 인형뽑기 게임 검색어 포함", page_info["desc"])
     check(page_info["canonical"] == "https://play.hancum.com/games/ppopgi/", "canonical /games/ppopgi/", page_info["canonical"])
     check(page_info["ogImage"] == "https://play.hancum.com/games/ppopgi/assets/og-ppopgi.png" and page_info["twCard"] == "summary_large_image", "OG 이미지 · twitter summary_large_image", page_info)
     check(page_info["robots"] == "index, follow" and page_info["lang"] == "ko", "색인 허용(index, follow) · lang=ko", [page_info["robots"], page_info["lang"]])
@@ -286,7 +286,7 @@ with sync_playwright() as p:
       scrollW: document.documentElement.scrollWidth, innerW: window.innerWidth,
       screenScroll: document.getElementById('screenHome').scrollHeight - document.getElementById('screenHome').clientHeight
     })""")
-    check(home["logo"] == "문방구 뽑기방" and home["sub"] == "동전 5개 · 진열장 5칸", "홈 로고 · 부제", [home["logo"], home["sub"]])
+    check("문방구 뽑기방" in home["logo"] and "인형뽑기 게임" in home["logo"] and home["sub"] == "동전 5개 · 진열장 5칸", "홈 로고(인형뽑기 게임 병기) · 부제", [home["logo"], home["sub"]])
     check("한 판" in home["basic"] and "동전 5개 · 자유 진열" in home["basic"] and "최고 —" in home["basic"], "모드 카드 ① 한 판 — 동전 5개 · 자유 진열 · 최고 —", home["basic"])
     check("오늘의 뽑기방" in home["daily"] and "모두 같은 진열" in home["daily"] and "오늘 최고 —" in home["daily"], "모드 카드 ② 오늘의 뽑기방 — 모두 같은 진열 · 오늘 최고 —", home["daily"])
     check(home["dailyDate"] == "1.2 (토)", "오늘의 뽑기방 날짜 '1.2 (토)'", home["dailyDate"])
@@ -745,7 +745,8 @@ with sync_playwright() as p:
     portal = pg.evaluate("""() => ({
       tiles: document.querySelectorAll('a.game-tile').length,
       ppopgi: (() => { const a = document.querySelector('a.game-tile[data-id="ppopgi"]'); if (!a) return null; const r = a.getBoundingClientRect(); return { href: a.getAttribute('href'), name: (a.querySelector('.tile-name') || {}).textContent, visible: r.width > 40 && r.height > 40 }; })(),
-      heroCount: document.getElementById('heroCount').textContent,
+      today: (() => { const a = document.getElementById('todayCard'); return a ? { name: (document.getElementById('todayName') || {}).textContent || '', href: a.getAttribute('href') || '', kicker: (document.querySelector('.today-eyebrow') || {}).innerText.replace(/\\s+/g, ' ').trim() } : null; })(),
+      ppopgiNew: !!document.querySelector('a.game-tile[data-id="ppopgi"] .tile-badge.is-new'),
       gameCount: document.getElementById('gameCount').textContent,
       ver: document.getElementById('verBadge').innerText.replace(/\\s+/g,' ').trim(),
       verTitle: document.getElementById('verBadge').getAttribute('title'),
@@ -754,8 +755,10 @@ with sync_playwright() as p:
     })""")
     check(portal["tiles"] == 29, "대문 게임 타일 29개", portal["tiles"])
     check(portal["ppopgi"] and portal["ppopgi"]["href"] == "./games/ppopgi/" and portal["ppopgi"]["name"] == "문방구 뽑기방" and portal["ppopgi"]["visible"], "문방구 뽑기방 타일 · href ./games/ppopgi/ · 이름 표시", portal["ppopgi"])
-    check(portal["heroCount"] == "29" and portal["gameCount"] == "29개 플레이 가능" and portal["rankAria"] == "29종 게임 랭킹 · 명예의 전당", "heroCount 29 · '29개 플레이 가능' · 29종 랭킹 라벨", [portal["heroCount"], portal["gameCount"], portal["rankAria"]])
-    check("2027.01.02-01" in portal["ver"] and "v2027.01.02-01" in (portal["verTitle"] or ""), "#verBadge 2027.01.02-01", [portal["ver"], portal["verTitle"]])
+    check(portal["today"] and "오늘의 한 판" in portal["today"]["kicker"] and portal["today"]["name"] and "utm_source=portal" in portal["today"]["href"], "대문 히어로 '오늘의 한 판' 카드(게임 이름 · UTM 링크)", portal["today"])
+    check(portal["ppopgiNew"], "대문 ppopgi 타일 NEW 배지", portal["ppopgiNew"])
+    check(portal["gameCount"] == "29개 플레이 가능" and portal["rankAria"] == "29종 게임 랭킹 · 명예의 전당", "'29개 플레이 가능' · 29종 랭킹 라벨", [portal["gameCount"], portal["rankAria"]])
+    check("2027.01.02-02" in portal["ver"] and "v2027.01.02-02" in (portal["verTitle"] or ""), "#verBadge 2027.01.02-02", [portal["ver"], portal["verTitle"]])
     check(portal["tilesWithCanvas"] == 29, "타일 캔버스 29개 모두 그려짐(전용 썸네일 포함)", portal["tilesWithCanvas"])
     # 대문 대표 컷: 상단(verBadge · 29개) + 하단(문방구 뽑기방 타일)
     shot(pg, "portal_29.png")

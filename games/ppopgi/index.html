@@ -8,11 +8,11 @@
 <meta name="supported-color-schemes" content="light">
 <meta name="theme-color" content="#FFF8E6">
 <meta name="robots" content="index, follow">
-<title>문방구 뽑기방 — 동전 5개, 진열장 5칸 | Play.hancum</title>
-<meta name="description" content="집게를 상품 위에 맞추고, 잡히면 박자에 맞춰 꽉! 동전 5개로 구슬 10점부터 태엽 로봇 50점까지, 150점 만점에 도전. 로그인 없이 바로 한 판.">
+<title>문방구 뽑기방 — 90년대 인형뽑기 게임 (무료) | Play.hancum</title>
+<meta name="description" content="1990년대 문방구 인형뽑기 기계를 그대로 옮긴 무료 뽑기방 게임. 동전 5개로 집게를 맞추고 박자에 맞춰 꽉! 최고 150점에 도전하며 오늘의 뽑기방과 친구 도전장도 있습니다.">
 <link rel="canonical" href="https://play.hancum.com/games/ppopgi/">
-<meta property="og:title" content="문방구 뽑기방 — 동전 5개, 진열장 5칸 | Play.hancum">
-<meta property="og:description" content="집게를 상품 위에 맞추고, 잡히면 박자에 맞춰 꽉! 동전 5개로 구슬 10점부터 태엽 로봇 50점까지, 150점 만점에 도전. 로그인 없이 바로 한 판.">
+<meta property="og:title" content="문방구 뽑기방 — 90년대 인형뽑기 게임 (무료) | Play.hancum">
+<meta property="og:description" content="1990년대 문방구 인형뽑기 기계를 그대로 옮긴 무료 뽑기방 게임. 동전 5개로 집게를 맞추고 박자에 맞춰 꽉! 최고 150점에 도전하며 오늘의 뽑기방과 친구 도전장도 있습니다.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://play.hancum.com/games/ppopgi/">
 <meta property="og:site_name" content="Play.hancum">
@@ -21,13 +21,14 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="문방구 뽑기방 — 동전 5개, 진열장 5칸">
-<meta name="twitter:description" content="집게를 상품 위에 맞추고, 잡히면 박자에 맞춰 꽉! 동전 5개로 150점 만점에 도전 · 로그인 없이 바로 한 판.">
+<meta name="twitter:title" content="문방구 뽑기방 — 90년대 인형뽑기 게임 (무료)">
+<meta name="twitter:description" content="1990년대 문방구 인형뽑기 기계를 그대로 옮긴 무료 뽑기방 게임. 동전 5개로 집게를 맞추고 박자에 맞춰 꽉! 최고 150점에 도전 · 로그인 없이 바로 한 판.">
 <meta name="twitter:image" content="https://play.hancum.com/games/ppopgi/assets/og-ppopgi.png">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=20270102a">
+<link rel="stylesheet" href="style.css?v=20270102b">
 <link rel="stylesheet" href="../../exit.css?v=20261225c">
 <link rel="stylesheet" href="../../ranking.css?v=20270101r1">
+<link rel="stylesheet" href="../../next-games.css?v=20270102a">
 </head>
 <body>
 
@@ -69,8 +70,9 @@
           <circle cx="32" cy="36" r="2.4" fill="#FFF8E6"/>
         </svg>
       </div>
-      <h1 class="home-logo">문방구 뽑기방</h1>
+      <h1 class="home-logo">문방구 뽑기방<span class="home-logo-kw">인형뽑기 게임</span></h1>
       <p class="home-sub">동전 5개 · 진열장 5칸</p>
+      <p class="home-tagline">인형뽑기 게임을 찾았다면 — 90년대 문방구 뽑기방</p>
       <div class="streak-badge" id="streakBadge" hidden></div>
     </header>
 
@@ -84,15 +86,18 @@
         <span class="mc-top"><span class="mc-ico" aria-hidden="true">🕹️</span><span class="mc-name">한 판</span></span>
         <small>동전 5개 · 자유 진열</small>
         <span class="mc-best" id="bestBasic">최고 —</span>
+        <span class="mc-go" aria-hidden="true">뽑기 시작 ▶</span>
       </button>
       <button class="mode-card" id="modeDaily" data-mode="daily" type="button">
         <span class="mc-top"><span class="mc-ico" aria-hidden="true">📅</span><span class="mc-name">오늘의 뽑기방</span></span>
         <small><span id="dailyDate"></span> · 모두 같은 진열</small>
         <span class="mc-best" id="bestDaily">오늘 최고 —</span>
+        <span class="mc-go" aria-hidden="true">뽑기 시작 ▶</span>
       </button>
     </div>
 
-    <button class="cta-btn" id="btnHomeChallenge" type="button">🎫 친구에게 도전장 보내기</button>
+    <!-- 도전장 보내기는 한 판 뽑아 본 뒤에만 보입니다 (renderHome) -->
+    <button class="cta-btn" id="btnHomeChallenge" type="button" hidden>🎫 친구에게 도전장 보내기</button>
 
     <div class="rank-preview">
       <div class="rp-head">이 브라우저 기록 <span class="rp-note">(로컬)</span></div>
@@ -208,9 +213,10 @@
 <script src="js/audio.js?v=20270102a"></script>
 <script src="js/game.js?v=20270102a"></script>
 <script src="js/share.js?v=20270102a"></script>
-<script src="js/main.js?v=20270102a"></script>
+<script src="js/main.js?v=20270102b"></script>
 <script src="../../visits.js?v=20261225d" data-game="ppopgi" defer></script>
 <script src="../../ranking.js?v=20270101r1" data-game="ppopgi" defer></script>
+<script src="../../next-games.js?v=20270102a" data-next="ppopgi" defer></script>
 <script src="https://api.hancum.com/static/hancum-track.js" defer></script>
 </body>
 </html>

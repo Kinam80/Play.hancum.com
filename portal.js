@@ -13,6 +13,11 @@
   var activeCat = '전체';
   var firstRender = true;
 
+  /* 주소에 ?dev=1 을 붙인 점검 화면에서만 버전 배지(#verBadge)를 보여 준다 — 평소 방문자에게는 숨김 */
+  try {
+    if (/[?&]dev=1(?:&|#|$)/.test(String(location.search || ''))) document.documentElement.classList.add('is-dev');
+  } catch (e) {}
+
   /* ------------------------------------------------------------ 도우미 */
   function $(sel, root) { return (root || document).querySelector(sel); }
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
@@ -126,6 +131,34 @@
     if (p.done) return '완성 ' + p.done + '개';
     if (p.active) return '진행 중 · ' + p.active + '개 도안';
     return '';
+  }
+
+  /* ------------------------------------------------------------ 대문 순서 · 신작 · 오늘의 한 판 */
+  // 한국 시간(KST)으로 오늘이 며칠째인지 — 날짜마다 같은 게임이 나오게 하는 씨앗
+  function kstDayNumber() {
+    return Math.floor((Date.now() + 9 * 3600 * 1000) / 86400000);
+  }
+
+  // 게임 목록 순서: games.js FEATURED 에 적힌 게임이 그 순서대로 먼저, 나머지는 등록순 그대로.
+  function orderedLive() {
+    var feat = (typeof FEATURED !== 'undefined' && FEATURED) ? FEATURED : [];
+    var live = GAMES.filter(function (g) { return g.status === 'live'; });
+    var head = [], tail = [];
+    live.forEach(function (g) {
+      if (feat.indexOf(g.id) >= 0) head.push(g); else tail.push(g);
+    });
+    head.sort(function (a, b) { return feat.indexOf(a.id) - feat.indexOf(b.id); });
+    return head.concat(tail);
+  }
+
+  // 등록 7일 안(한국 날짜 기준)이면 신작 — 카드에 NEW 배지
+  function isNewGame(g) {
+    if (!g || !g.released) return false;
+    var p = String(g.released).split('-');
+    if (p.length !== 3) return false;
+    var rel = Math.round(Date.UTC(+p[0], +p[1] - 1, +p[2]) / 86400000);
+    var diff = kstDayNumber() - rel;
+    return diff >= 0 && diff < 7;
   }
 
   /* ------------------------------------------------------------ 캔버스: 천 */
@@ -3887,6 +3920,10 @@
   function gameTile(game) {
     var p = readProgress(game);
     var badge = tileBadge(game, p);
+    // 진행 배지가 없고 신작이면 왼쪽 위에 NEW
+    var badgeHtml = badge
+      ? '<span class="tile-badge" title="' + esc(badge) + '"><i class="pulse" aria-hidden="true"></i>' + esc(badge) + '</span>'
+      : (isNewGame(game) ? '<span class="tile-badge is-new" title="새로 나온 게임">NEW</span>' : '');
     var a = document.createElement('a');
     a.className = 'game-tile';
     a.href = game.href;
@@ -3894,18 +3931,20 @@
     a.title = game.title + (game.meta && game.meta.length ? ' · ' + game.meta.join(' · ') : '');
 
     // 게임별 누적 접속 수 (visits.js 가 읽어 옵니다 · 값이 오면 아이콘 위에 작게 나타납니다)
+    // 0이면 '접속 0회' 대신 '첫 도전' 배지로 바뀝니다(paintVisits).
     var visits =
       '<p class="card-visits" data-visits="' + esc(game.id) + '" aria-label="누적 접속 수">' +
         '<svg class="cv-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.2 12S6 5.6 12 5.6 21.8 12 21.8 12 18 18.4 12 18.4 2.2 12 2.2 12Z"/><circle cx="12" cy="12" r="2.7"/></svg>' +
         '<span class="cv-k">접속</span>' +
         '<b class="cv-n">—</b>' +
         '<span class="cv-u">회</span>' +
+        '<b class="cv-first">첫 도전</b>' +
       '</p>';
 
     a.innerHTML =
       '<div class="tile-icon">' +
         '<canvas role="img" aria-label="' + esc(game.title) + ' 미리보기"></canvas>' +
-        (badge ? '<span class="tile-badge" title="' + esc(badge) + '"><i class="pulse" aria-hidden="true"></i>' + esc(badge) + '</span>' : '') +
+        badgeHtml +
         visits +
       '</div>' +
       '<span class="tile-name">' + esc(game.title) + '</span>';
@@ -3930,7 +3969,7 @@
   function renderGuide() {
     var guide = $('#gameGuide');
     if (!guide || typeof GAMES === 'undefined') return;
-    guide.innerHTML = GAMES.map(function (g) {
+    guide.innerHTML = orderedLive().map(function (g) {
       return '<div class="guide-item">' +
         '<h3><span aria-hidden="true">' + esc(g.emoji || '') + '</span>' + esc(g.title) +
           (g.subtitle ? '<small>' + esc(g.subtitle) + '</small>' : '') + '</h3>' +
@@ -3940,17 +3979,11 @@
   }
 
   /* ------------------------------------------------------------ 필터 */
+  // 분류 탭 6개 — 390px에서도 잘리지 않게 '아케이드'까지 한 줄에(아주 좁으면 줄바꿈)
+  var CATS = ['전체', '퍼즐', '두뇌', '보드·카드', '아케이드', '힐링'];
   function buildFilters() {
-    var cats = ['전체'];
-    GAMES.forEach(function (g) {
-      if (g.status !== 'live') return;
-      g.categories.forEach(function (c) {
-        if (cats.indexOf(c) < 0) cats.push(c);
-      });
-    });
-
     filtersBox.innerHTML = '';
-    cats.forEach(function (c) {
+    CATS.forEach(function (c) {
       var b = document.createElement('button');
       b.type = 'button';
       b.className = 'filter-btn';
@@ -4051,9 +4084,17 @@
       var v = visitMap[slug];
       if (v === null || v === undefined) {
         num.textContent = '—';
-        node.classList.remove('is-live');
+        node.classList.remove('is-live', 'is-zero');
         continue;
       }
+      if (v === 0) {
+        // '접속 0회' 대신 '첫 도전' — 아직 아무도 안 열어 본 게임에 도전 동기를 준다
+        num.textContent = '';
+        node.classList.add('is-live', 'is-zero');
+        node.setAttribute('aria-label', '아직 접속 기록이 없어요 — 첫 도전');
+        continue;
+      }
+      node.classList.remove('is-zero');
       num.textContent = fmt(v);
       node.classList.add('is-live');
       node.setAttribute('aria-label', '누적 접속 ' + fmt(v) + '회');
@@ -4128,13 +4169,36 @@
     }
   }
 
+  /* ------------------------------------------------------------ 오늘의 한 판 (히어로 카드) */
+  // games.js FEATURED(인기 8종 + 신작)를 날짜마다 한 바퀴씩 돌아가며 고른다. 같은 날이면 누가 봐도 같은 게임.
+  function renderToday() {
+    var card = $('#todayCard');
+    if (!card || typeof GAMES === 'undefined') return;
+    var all = orderedLive();
+    if (!all.length) return;
+    var feat = (typeof FEATURED !== 'undefined' && FEATURED) ? FEATURED : [];
+    var pool = all.filter(function (g) { return feat.indexOf(g.id) >= 0; });
+    if (!pool.length) pool = all;
+    var g = pool[kstDayNumber() % pool.length];
+
+    var nameEl = $('#todayName'), hookEl = $('#todayHook'), newEl = $('#todayNew');
+    if (nameEl) nameEl.textContent = g.title;
+    if (hookEl) hookEl.textContent = g.hook || (g.meta && g.meta.length ? g.meta.join(' · ') : g.title);
+    if (newEl) newEl.hidden = !isNewGame(g);
+    card.href = g.href + (g.href.indexOf('?') >= 0 ? '&' : '?') + 'utm_source=portal&utm_medium=hero&utm_campaign=today-pick';
+    card.setAttribute('data-today', g.id);
+    card.title = '오늘의 한 판 · ' + g.title;
+    var cv = $('#todayThumb');
+    if (cv) paintCard({ canvas: cv, game: g, kind: 'stitch' }, false);
+  }
+
   function render(animate) {
     if (!grid) return;
 
     grid.innerHTML = '';
     cardEls = [];
 
-    GAMES.forEach(function (g) {
+    orderedLive().forEach(function (g) {
       var item = g.status === 'live' ? gameTile(g) : soonTile(g);
       grid.appendChild(item.el);
       cardEls.push(item);
@@ -4197,6 +4261,7 @@
 
     buildFilters();
     renderGuide();
+    renderToday();
     render(true);
 
     // 게임별 누적 접속 수는 카드가 그려진 뒤에 읽어 온다(첫 그림을 막지 않게)
@@ -4206,6 +4271,7 @@
     window.addEventListener('resize', function () {
       if (resizeTimer) clearTimeout(resizeTimer);
       resizeTimer = setTimeout(function () {
+        renderToday();
         GAMES.forEach(function (g) {
           var item = cardEls.filter(function (it) { return it.game.id === g.id; })[0];
           if (item && !item.el.hidden) paintCard(item, false);
