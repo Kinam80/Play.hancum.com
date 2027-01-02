@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!-- 다크 모드 · 삼성 인터넷 자동/강제 다크 반전 방지: 이 화면의 색을 브라우저가 임의로 뒤집지 않게 고정 -->
+<meta name="color-scheme" content="light only">
+<meta name="supported-color-schemes" content="light">
+<meta name="theme-color" content="#FFF8E6">
+<meta name="robots" content="index, follow">
+<title>문방구 뽑기방 — 동전 5개, 진열장 5칸 | Play.hancum</title>
+<meta name="description" content="집게를 상품 위에 맞추고, 잡히면 박자에 맞춰 꽉! 동전 5개로 구슬 10점부터 태엽 로봇 50점까지, 150점 만점에 도전. 로그인 없이 바로 한 판.">
+<link rel="canonical" href="https://play.hancum.com/games/ppopgi/">
+<meta property="og:title" content="문방구 뽑기방 — 동전 5개, 진열장 5칸 | Play.hancum">
+<meta property="og:description" content="집게를 상품 위에 맞추고, 잡히면 박자에 맞춰 꽉! 동전 5개로 구슬 10점부터 태엽 로봇 50점까지, 150점 만점에 도전. 로그인 없이 바로 한 판.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://play.hancum.com/games/ppopgi/">
+<meta property="og:site_name" content="Play.hancum">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:image" content="https://play.hancum.com/games/ppopgi/assets/og-ppopgi.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="문방구 뽑기방 — 동전 5개, 진열장 5칸">
+<meta name="twitter:description" content="집게를 상품 위에 맞추고, 잡히면 박자에 맞춰 꽉! 동전 5개로 150점 만점에 도전 · 로그인 없이 바로 한 판.">
+<meta name="twitter:image" content="https://play.hancum.com/games/ppopgi/assets/og-ppopgi.png">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css?v=20270102a">
+<link rel="stylesheet" href="../../exit.css?v=20261225c">
+<link rel="stylesheet" href="../../ranking.css?v=20270101r1">
+</head>
+<body>
+
+<div class="app" id="app" data-screen="home">
+
+  <!-- ===================== 홈 화면 ===================== -->
+  <section class="screen home" id="screenHome">
+    <div class="portal-bar">
+      <a class="portal-exit is-compact" data-tone="cream" href="../../" aria-label="Play.hancum 전체 게임으로" title="전체 게임으로">
+        <svg class="pe-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
+        <span class="pe-full">전체 게임</span><span class="pe-short">전체</span>
+      </a>
+      <div class="top-right">
+        <button type="button" class="pr-btn" data-pr-open aria-label="랭킹 보기" title="랭킹 · 명예의 전당"><span class="pr-btn-ico" aria-hidden="true">🏆</span><span class="pr-btn-label">랭킹</span></button>
+        <button class="icon-btn mute-btn" id="btnMuteHome" type="button" aria-label="소리 켜기/끄기" aria-pressed="true" title="소리">🔊</button>
+        <span class="ver-badge">v1.0</span>
+      </div>
+    </div>
+
+    <header class="home-head">
+      <div class="home-emblem" aria-hidden="true">
+        <svg viewBox="0 0 140 56" class="he-svg">
+          <rect x="6" y="4" width="128" height="12" rx="4" fill="#2F8F83" stroke="#2A2118" stroke-width="2.5"/>
+          <path d="M16 22 H124" stroke="#2A2118" stroke-width="3" stroke-linecap="round"/>
+          <rect x="56" y="18" width="26" height="9" rx="3" fill="#E2A93B" stroke="#2A2118" stroke-width="2.4"/>
+          <path d="M69 27 V36 M60 36 Q56 44 61 50 M78 36 Q82 44 77 50 M69 36 V47" fill="none" stroke="#2A2118" stroke-width="2.6" stroke-linecap="round"/>
+          <g transform="translate(69 40)">
+            <circle cx="-7" cy="-8" r="4.4" fill="#B9793F" stroke="#2A2118" stroke-width="2"/>
+            <circle cx="7" cy="-8" r="4.4" fill="#B9793F" stroke="#2A2118" stroke-width="2"/>
+            <circle cx="0" cy="0" r="9.5" fill="#C98A4B" stroke="#2A2118" stroke-width="2.4"/>
+            <circle cx="-3.4" cy="-2" r="1.4" fill="#2A2118"/><circle cx="3.4" cy="-2" r="1.4" fill="#2A2118"/>
+            <ellipse cx="0" cy="3" rx="3.4" ry="2.6" fill="#F2DDB8" stroke="#2A2118" stroke-width="1.4"/>
+          </g>
+          <circle cx="104" cy="34" r="9" fill="#FFF8E6" stroke="#2A2118" stroke-width="2.4"/>
+          <circle cx="101" cy="36" r="4" fill="#2F8F83" stroke="#2A2118" stroke-width="1.4"/>
+          <circle cx="107" cy="32" r="4" fill="#D2452F" stroke="#2A2118" stroke-width="1.4"/>
+          <circle cx="105" cy="38" r="3.4" fill="#E2A93B" stroke="#2A2118" stroke-width="1.4"/>
+          <circle cx="32" cy="36" r="7" fill="#E2A93B" stroke="#2A2118" stroke-width="2.2"/>
+          <circle cx="32" cy="36" r="2.4" fill="#FFF8E6"/>
+        </svg>
+      </div>
+      <h1 class="home-logo">문방구 뽑기방</h1>
+      <p class="home-sub">동전 5개 · 진열장 5칸</p>
+      <div class="streak-badge" id="streakBadge" hidden></div>
+    </header>
+
+    <div class="incoming-banner" id="incomingBanner" hidden>
+      <span class="ib-text" id="incomingText"></span>
+      <button class="ib-btn" id="btnIncomingGo" type="button">뽑아보기</button>
+    </div>
+
+    <div class="mode-grid" role="group" aria-label="모드 선택">
+      <button class="mode-card" id="modeBasic" data-mode="basic" type="button">
+        <span class="mc-top"><span class="mc-ico" aria-hidden="true">🕹️</span><span class="mc-name">한 판</span></span>
+        <small>동전 5개 · 자유 진열</small>
+        <span class="mc-best" id="bestBasic">최고 —</span>
+      </button>
+      <button class="mode-card" id="modeDaily" data-mode="daily" type="button">
+        <span class="mc-top"><span class="mc-ico" aria-hidden="true">📅</span><span class="mc-name">오늘의 뽑기방</span></span>
+        <small><span id="dailyDate"></span> · 모두 같은 진열</small>
+        <span class="mc-best" id="bestDaily">오늘 최고 —</span>
+      </button>
+    </div>
+
+    <button class="cta-btn" id="btnHomeChallenge" type="button">🎫 친구에게 도전장 보내기</button>
+
+    <div class="rank-preview">
+      <div class="rp-head">이 브라우저 기록 <span class="rp-note">(로컬)</span></div>
+      <ol class="rp-list" id="homeRankList"></ol>
+    </div>
+
+    <label class="nick-row">내 이름(선택)
+      <input class="nick-input" id="nickInput" type="text" maxlength="8" autocomplete="off" spellcheck="false" placeholder="최대 8자">
+    </label>
+    <p class="foot-note">이 기록은 이 기기에만 · 이름은 공유에만</p>
+
+    <div class="ad-wrap" id="adHomeWrap">
+      <div class="ad-label" aria-hidden="true">광고</div>
+      <div class="ad-slot" id="ad-home-bottom" role="complementary" aria-label="광고"></div>
+    </div>
+  </section>
+
+  <!-- ===================== 플레이 화면 ===================== -->
+  <section class="screen play" id="screenPlay" hidden>
+    <canvas id="gameCanvas" width="390" height="844" role="img" aria-label="문방구 뽑기방 플레이 화면 — 유리를 좌우로 끌어 집게를 상품 위에 맞추고 [집기], 잡히면 박자에 맞춰 [꽉!]"></canvas>
+
+    <div class="hud" id="hud">
+      <div class="hud-row1">
+        <div class="hud-score">점수 <b id="hudScore">0</b></div>
+        <div class="hud-coins"><span id="hudCoins">동전 5/5</span><span class="hud-pips" id="hudPips" aria-hidden="true">●●●●●</span></div>
+        <div class="hud-left" id="hudLeft">남은 상품 5</div>
+      </div>
+      <div class="hud-row2">
+        <div class="hud-grip" id="hudGrip"><span id="hudGripText">정렬 0%</span><div class="grip-bar" id="hudGripBar"><i></i></div></div>
+        <div class="hud-pity" id="hudPity">아쉬움 0/3</div>
+        <div class="hud-right2">
+          <span class="hud-target" id="hudTarget" hidden>목표 0점</span>
+          <button class="icon-btn mute-btn hud-mute" id="btnMutePlay" type="button" aria-label="소리 켜기/끄기" aria-pressed="true" title="소리" tabindex="4">🔊</button>
+        </div>
+      </div>
+      <div class="hud-status" id="hudStatus">유리를 끌어 집게를 옮기고 [집기]</div>
+    </div>
+
+    <button class="deck-btn deck-left" id="btnLeft" type="button" aria-label="집게 왼쪽으로 미세 이동" title="집게 왼쪽" tabindex="1">◀</button>
+    <button class="deck-btn deck-right" id="btnRight" type="button" aria-label="집게 오른쪽으로 미세 이동" title="집게 오른쪽" tabindex="3">▶</button>
+    <button class="grab-btn" id="btnGrab" type="button" aria-label="집기" tabindex="2">집기</button>
+    <p class="play-hint" id="playHint">집게를 상품 위에 맞추고 [집기] — 잡히면 박자에 맞춰 [꽉!]</p>
+
+    <div class="countdown" id="countdownOverlay" hidden><span id="countdownText">3</span></div>
+    <div class="suspended-overlay" id="suspendedOverlay" hidden><div>잠깐 멈춤</div><small>돌아오면 이어서!</small></div>
+    <div class="sr-live" id="ariaLive" aria-live="polite"></div>
+  </section>
+
+  <!-- ===================== 결과 화면 ===================== -->
+  <section class="screen result" id="screenResult" hidden>
+    <div class="portal-bar">
+      <a class="portal-exit is-compact" data-tone="cream" href="../../" aria-label="Play.hancum 전체 게임으로" title="전체 게임으로">
+        <svg class="pe-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5"/><path d="M9.5 21v-6h5v6"/></svg>
+        <span class="pe-full">전체 게임</span><span class="pe-short">전체</span>
+      </a>
+      <div class="top-right">
+        <button type="button" class="pr-btn" data-pr-open aria-label="랭킹 보기" title="랭킹 · 명예의 전당"><span class="pr-btn-ico" aria-hidden="true">🏆</span><span class="pr-btn-label">랭킹</span></button>
+        <button class="icon-btn mute-btn" id="btnMuteResult" type="button" aria-label="소리 켜기/끄기" aria-pressed="true" title="소리">🔊</button>
+      </div>
+    </div>
+
+    <div class="res-body">
+      <div class="res-topline">
+        <span class="res-badge" id="resBadge" hidden>🎉 새 최고!</span>
+        <span class="res-mode" id="resMode"></span>
+      </div>
+      <div class="res-compare" id="resCompare" hidden></div>
+      <div class="res-stamp"><span class="res-stamp-in" id="resGrade">뽑기 새내기</span></div>
+      <div class="res-score"><b id="resScore">0</b><span>점</span></div>
+      <div class="res-summary" id="resSummary">뽑기 0점 · 0/5개</div>
+      <div class="res-stats" id="resStats"></div>
+      <p class="res-meme" id="resMeme"></p>
+
+      <div class="res-grid">
+        <button class="rbtn primary" id="btnShare" type="button">공유하기</button>
+        <button class="rbtn" id="btnSaveCard" type="button">결과 카드 저장</button>
+        <button class="rbtn" id="btnRetry" type="button">다시 하기</button>
+        <button class="rbtn" id="btnMakeChallenge" type="button">도전장 만들기</button>
+      </div>
+      <div class="res-share-caption" id="shareCaption"></div>
+      <button class="home-btn" id="btnResultHome" type="button">홈으로</button>
+
+      <div class="ad-wrap res-ad" id="adResultWrap">
+        <div class="ad-label" aria-hidden="true">광고</div>
+        <div class="ad-slot" id="ad-result-bottom" role="complementary" aria-label="광고" hidden></div>
+      </div>
+
+      <div class="res-rank">
+        <div class="rp-head" id="resRankHead">이 브라우저 기록</div>
+        <ol class="rp-list" id="resRankList"></ol>
+      </div>
+      <p class="res-foot" id="resFootNote">서버 랭킹은 🏆 랭킹 버튼 · 이 기록은 이 기기에만</p>
+    </div>
+  </section>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <div class="modal" id="challengeModal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="challengeTitle">
+      <h2 id="challengeTitle">도전장 링크</h2>
+      <p class="modal-desc" id="challengeDesc"></p>
+      <textarea class="modal-link" id="challengeLink" readonly rows="4" aria-label="도전장 링크"></textarea>
+      <div class="modal-btns">
+        <button class="rbtn primary" id="btnCopyChallenge" type="button">문구·링크 복사</button>
+        <button class="rbtn" id="btnCloseModal" type="button">닫기</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script src="js/storage.js?v=20270102a"></script>
+<script src="js/audio.js?v=20270102a"></script>
+<script src="js/game.js?v=20270102a"></script>
+<script src="js/share.js?v=20270102a"></script>
+<script src="js/main.js?v=20270102a"></script>
+<script src="../../visits.js?v=20261225d" data-game="ppopgi" defer></script>
+<script src="../../ranking.js?v=20270101r1" data-game="ppopgi" defer></script>
+<script src="https://api.hancum.com/static/hancum-track.js" defer></script>
+</body>
+</html>

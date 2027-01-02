@@ -425,5 +425,19 @@ const GAMES = [
     href: './games/tuho/',
     cta: '바로 플레이',
     preview: { kind: 'tuho' }
+  },
+
+  {
+    id: 'ppopgi',
+    status: 'live',
+    emoji: '🕹️',
+    title: '문방구 뽑기방',
+    subtitle: 'PPOPGI',
+    desc: '1990년대 동네 문방구 앞 인형뽑기 기계. 동전 5개로 진열장 5칸을 비워라 — 유리를 좌우로 끌어 집게를 상품 위에 맞추고 [집기], 잡히면 세 번의 박자(0.28·0.66·1.04초)에 맞춰 [꽉!]. 구슬 10점부터 태엽 로봇 50점까지 150점 만점, 3연속 실패하면 다음 시도는 힘센 집게. 한 판·오늘의 뽑기방 2모드, 결과 카드 PNG와 도전장 공유.',
+    categories: ['아케이드'],
+    meta: ['동전 5개', '박자 꽉!', '150점 만점'],
+    href: './games/ppopgi/',
+    cta: '바로 플레이',
+    preview: { kind: 'ppopgi' }
   }
 ];

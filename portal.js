@@ -3798,6 +3798,77 @@
     ctx.restore();
   }
 
+  /* 🕹️ 문방구 뽑기방 — 크림·청록 간판 아래 유리 진열장, 집게와 다섯 상품 */
+  function paintPpopgiThumb(canvas) {
+    var g = thumbCtx(canvas);
+    if (!g) return;
+    var ctx = g.ctx, W = g.W, H = g.H, TAU = Math.PI * 2;
+    var bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#fff8e6'); bg.addColorStop(0.6, '#f6e7c4'); bg.addColorStop(1, '#e8cf9c');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    // 간판
+    var sx = W * 0.08, sw = W * 0.84, sy = H * 0.06, sh = H * 0.14;
+    ctx.fillStyle = '#2f8f83'; roundRect(ctx, sx, sy, sw, sh, W * 0.025); ctx.fill();
+    ctx.strokeStyle = '#2a2118'; ctx.lineWidth = Math.max(1.2, W * 0.014); ctx.stroke();
+    ctx.fillStyle = '#fff8e6'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = '800 ' + Math.max(7, Math.round(W * 0.085)) + 'px sans-serif';
+    ctx.fillText('문방구 뽑기방', W / 2, sy + sh * 0.54, sw * 0.86);
+    for (var i = 0; i < 6; i++) {
+      ctx.beginPath(); ctx.arc(sx + sw * (0.1 + i * 0.16), sy + sh * 0.14, Math.max(1.2, W * 0.012), 0, TAU);
+      ctx.fillStyle = i % 2 ? '#ffe27a' : '#fff1b8'; ctx.fill();
+    }
+    // 유리 진열장
+    var gx = W * 0.1, gy = H * 0.23, gw = W * 0.8, gh = H * 0.62;
+    var gl = ctx.createLinearGradient(0, gy, 0, gy + gh);
+    gl.addColorStop(0, '#eaf6f4'); gl.addColorStop(1, '#c3e2dd');
+    ctx.fillStyle = gl; roundRect(ctx, gx, gy, gw, gh, W * 0.03); ctx.fill();
+    ctx.strokeStyle = '#2a2118'; ctx.lineWidth = Math.max(1.6, W * 0.018); ctx.stroke();
+    // 기둥
+    ctx.fillStyle = '#e2a93b';
+    roundRect(ctx, gx - W * 0.035, gy - H * 0.03, W * 0.035, gh + H * 0.06, 2); ctx.fill(); ctx.stroke();
+    roundRect(ctx, gx + gw, gy - H * 0.03, W * 0.035, gh + H * 0.06, 2); ctx.fill(); ctx.stroke();
+    // 반사
+    ctx.save(); roundRect(ctx, gx, gy, gw, gh, W * 0.03); ctx.clip();
+    ctx.fillStyle = 'rgba(255,255,255,.35)';
+    ctx.beginPath(); ctx.moveTo(gx + gw * 0.16, gy); ctx.lineTo(gx + gw * 0.3, gy); ctx.lineTo(gx + gw * 0.06, gy + gh); ctx.lineTo(gx - gw * 0.08, gy + gh); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    // 레일 + 집게
+    var rail = gy + H * 0.05;
+    ctx.strokeStyle = '#2a2118'; ctx.lineWidth = Math.max(1.6, W * 0.02); ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(gx + W * 0.04, rail); ctx.lineTo(gx + gw - W * 0.04, rail); ctx.stroke();
+    var cx = gx + gw * 0.52, cy = gy + H * 0.26;
+    ctx.fillStyle = '#e2a93b'; roundRect(ctx, cx - W * 0.055, rail - H * 0.015, W * 0.11, H * 0.055, W * 0.015); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx, rail + H * 0.04); ctx.lineTo(cx, cy); ctx.stroke();
+    var span = W * 0.085, fl = H * 0.1;
+    ctx.beginPath(); ctx.moveTo(cx - W * 0.02, cy + H * 0.015); ctx.quadraticCurveTo(cx - span, cy + fl * 0.5, cx - span, cy + fl); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx + W * 0.02, cy + H * 0.015); ctx.quadraticCurveTo(cx + span, cy + fl * 0.5, cx + span, cy + fl); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx, cy + H * 0.015); ctx.lineTo(cx, cy + fl + 2); ctx.stroke();
+    // 잡힌 인형 (곰)
+    var pr = W * 0.1;
+    ctx.beginPath(); ctx.arc(cx, cy + pr * 0.35, pr, 0, TAU); ctx.fillStyle = '#c98a4b'; ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx - pr * 0.62, cy - pr * 0.28, pr * 0.36, 0, TAU); ctx.fillStyle = '#b9793f'; ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx + pr * 0.62, cy - pr * 0.28, pr * 0.36, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(cx, cy + pr * 0.62, pr * 0.36, pr * 0.27, 0, 0, TAU); ctx.fillStyle = '#f2ddb8'; ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#2a2118';
+    ctx.beginPath(); ctx.arc(cx - pr * 0.3, cy + pr * 0.2, pr * 0.11, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx + pr * 0.3, cy + pr * 0.2, pr * 0.11, 0, TAU); ctx.fill();
+    // 바닥 상품 + 출구
+    var floor = gy + gh;
+    ctx.fillStyle = '#3a2a20'; roundRect(ctx, gx + W * 0.03, floor - H * 0.1, W * 0.13, H * 0.1, W * 0.02); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#c9a15e'; ctx.fillRect(gx + W * 0.02, floor - H * 0.02, gw - W * 0.04, Math.max(2, H * 0.022));
+    ctx.strokeStyle = '#2a2118'; ctx.lineWidth = Math.max(1.6, W * 0.018);
+    ctx.beginPath(); ctx.moveTo(gx + W * 0.01, floor); ctx.lineTo(gx + gw - W * 0.01, floor); ctx.stroke();
+    // 작은 상품 3종 (딱지·지우개·로봇)
+    var items = [['#d2452f', '.66'], ['#fffdf5', '.78'], ['#9fc7c1', '.9']];
+    for (var k = 0; k < items.length; k++) {
+      var ix = gx + gw * parseFloat(items[k][1]), ir = W * 0.062, iy = floor - ir;
+      ctx.beginPath(); ctx.arc(ix, iy, ir, 0, TAU); ctx.fillStyle = items[k][0]; ctx.fill(); ctx.strokeStyle = '#2a2118'; ctx.lineWidth = Math.max(1.4, W * 0.016); ctx.stroke();
+      if (k === 2) { ctx.fillStyle = '#2a2118'; ctx.fillRect(ix - ir * 0.42, iy - ir * 0.3, ir * 0.3, ir * 0.28); ctx.fillRect(ix + ir * 0.12, iy - ir * 0.3, ir * 0.3, ir * 0.28); }
+      if (k === 1) { ctx.fillStyle = '#2f8f83'; ctx.fillRect(ix - ir * 0.6, iy - ir * 0.16, ir * 1.2, ir * 0.3); }
+      if (k === 0) { ctx.fillStyle = '#e2a93b'; ctx.fillRect(ix - ir * 0.3, iy - ir * 0.42, ir * 0.62, ir * 0.62); ctx.strokeRect(ix - ir * 0.3, iy - ir * 0.42, ir * 0.62, ir * 0.62); }
+    }
+  }
+
   function tileBadge(game, p) {
     return (game.preview && game.preview.kind === 'runebreak') ? runeBadge()
       : (game.preview && game.preview.kind === 'merge-kingdom') ? mergeBadge()
@@ -4050,6 +4121,7 @@
       else if (item.game.preview && item.game.preview.kind === 'number-baseball') paintNumberBaseballThumb(item.canvas);
       else if (item.game.preview && item.game.preview.kind === 'brick-blast') paintBrickBlastThumb(item.canvas);
       else if (item.game.preview && item.game.preview.kind === 'tuho') paintTuhoThumb(item.canvas);
+      else if (item.game.preview && item.game.preview.kind === 'ppopgi') paintPpopgiThumb(item.canvas);
       else paintStitchThumb(item.canvas, item.game.preview, animate);
     } else {
       paintSoonThumb(item.canvas);
